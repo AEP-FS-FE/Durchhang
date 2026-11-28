@@ -6983,15 +6983,22 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
       });
     }
     // Masslinie an der massgebenden Stelle: Leiter (massgebender Lastfall) ↔ Hindernis, Wert daneben
-    const bxp = cx(best.x), yl = cy(aY(best.x, catY(best.x, best.c))), yk = cy(best.uk);
+    // Vorschau: die Markierung zeigt vom Hindernis auf die Grenze des Mindestabstands
+    // (Leiter im massgebenden Lastfall ± a_min); dazwischen fein gestrichelt der Mindestabstand
+    const bxp = cx(best.x), yLeiter = aY(best.x, catY(best.x, best.c)), yk = cy(best.uk);
+    const mc = minClearance > 0 ? minClearance : null;
+    const yl = cy(mc ? yLeiter + (unten ? -mc : mc) : yLeiter), ylL = cy(yLeiter);
     ctx.strokeStyle = farbe; ctx.fillStyle = farbe; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(bxp, yk); ctx.lineTo(bxp, yl);
     ctx.moveTo(bxp - 5, yk); ctx.lineTo(bxp + 5, yk); ctx.moveTo(bxp - 5, yl); ctx.lineTo(bxp + 5, yl); ctx.stroke();
+    if (mc) { ctx.save(); ctx.setLineDash([2, 3]); ctx.globalAlpha = .55; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(bxp, yl); ctx.lineTo(bxp, ylL); ctx.stroke(); ctx.restore(); }
     ctx.beginPath(); ctx.arc(bxp, yl, 3, 0, 2 * Math.PI); ctx.fill();
     ctx.font = `600 10px ${DIAGRAMM_SCHRIFT}`;
-    const txt = `${h.name ? h.name + ': ' : ''}a = ${best.abstand.toFixed(2)} m ${nachweisZeichen(ok)}${ok === null ? ' ' + t('hind.mindest.fehlt.kurz') : ''}`;
+    const txt = `${h.name ? h.name + ': ' : ''}${nachweisText(best.abstand, ok)}`;
     const tw = ctx.measureText(txt).width, links = bxp + 8 + tw > padL + plotW;
-    const tx = links ? bxp - 8 - tw : bxp + 8, ty = (yk + yl) / 2 + 3.5;
+    // Mitte Hindernis ↔ Grenze; bei wenig Platz jenseits der Grenze (nicht über der Hinderniskante)
+    const tx = links ? bxp - 8 - tw : bxp + 8;
+    const ty = Math.abs(yk - yl) >= 40 ? (yk + yl) / 2 + 3.5 : (yl < yk ? Math.min(yl, yk) - 8 : Math.max(yl, yk) + 14);
     ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.strokeStyle = DF.hg1; ctx.lineJoin = 'round';
     ctx.strokeText(txt, tx, ty); ctx.fillText(txt, tx, ty);
     textBoxen.push({ x: tx - 2, y: ty - 11, w: tw + 4, h: 15 });
@@ -7421,6 +7428,15 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
   if (hasSok && minClearance !== null && _showMinClearance) {
     const cT2mc  = (sysMode === 'nfl' && c2_vem_draw) ? c2_vem_draw : c2;
     const offsets = isEl ? [+minClearance, -minClearance] : [+minClearance];
+    // Vorschau: mit Lastfällen beginnt das Band an der Lastfall-Grenze (höchste bzw. tiefste
+    // Leiterlage aller Lastfälle), sonst an der Linie T₂ — wie in der Zeichnung
+    const _hu = _nachweis.find(n => n.best && n.huelle)?.huelle;
+    const _basisMc = (x, off) => {
+      if (!_hu) return catYD(x, cT2mc);
+      const f = x / L * (_hu.length - 1), i = Math.max(0, Math.min(_hu.length - 2, Math.floor(f))), r = f - i;
+      const a0 = off > 0 ? _hu[i].max : _hu[i].min, a1 = off > 0 ? _hu[i + 1].max : _hu[i + 1].min;
+      return a0 + (a1 - a0) * r;
+    };
     ctx.save();
     // Clip auf Plot-Bereich
     ctx.beginPath();
@@ -7444,18 +7460,13 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
       ctx.beginPath();
       for (let i = 0; i <= 300; i++) {
         const x = (i / 300) * L;
-        const y = catYD(x, cT2mc) + off;
+        const y = _basisMc(x, off) + off;
         i === 0 ? ctx.moveTo(cx(x), cy(y)) : ctx.lineTo(cx(x), cy(y));
       }
-      if (!isEl && off > 0) {
-        // NFL/RFL: Gefahrenraum bis Diagrammunterrand
-        ctx.lineTo(cx(L), padT + plotH);
-        ctx.lineTo(cx(0), padT + plotH);
-      } else {
-        for (let i = 300; i >= 0; i--) {
-          const x = (i / 300) * L;
-          ctx.lineTo(cx(x), cy(catYD(x, cT2mc)));
-        }
+      // Band zwischen Leiter (bzw. Lastfall-Grenze) und Grenze des Mindestabstands
+      for (let i = 300; i >= 0; i--) {
+        const x = (i / 300) * L;
+        ctx.lineTo(cx(x), cy(_basisMc(x, off)));
       }
       ctx.closePath();
       ctx.globalAlpha = 0.15;
@@ -7472,13 +7483,13 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
       ctx.beginPath();
       for (let i = 0; i <= 300; i++) {
         const x = (i / 300) * L;
-        const y = catYD(x, cT2mc) + off;
+        const y = _basisMc(x, off) + off;
         i === 0 ? ctx.moveTo(cx(x), cy(y)) : ctx.lineTo(cx(x), cy(y));
       }
       ctx.stroke();
     });
-    // T3 (falls vorhanden) — Schraffur + gestrichelte Randlinie
-    if (showT3 && c3) {
+    // T3 (falls vorhanden) — Schraffur + gestrichelte Randlinie (mit Lastfällen enthält das Band T₃ schon)
+    if (showT3 && c3 && !_hu) {
       const _t3Rmc = parseFloat(document.getElementById('temp3')?.value);
       const _t3Vmc = isNaN(_t3Rmc) ? 80 : _t3Rmc;
       const t3Clr  = t2TempColor(_t3Vmc);
@@ -9344,20 +9355,22 @@ function _zeichnungBauen(stripInSvg) {
         obstSvg += `<polygon points="${ox.toFixed(2)},${(oy - seite * ta).toFixed(2)} ${(ox - tb).toFixed(2)},${(oy - seite * 0.2 * symSc).toFixed(2)} ${(ox + tb).toFixed(2)},${(oy - seite * 0.2 * symSc).toFixed(2)}" fill="${obsClr}" opacity="0.85"/>`;
       });
     }
-    const bx = sx(best.x), by = sy(best.uk), ly = sy(absY(best.x, catY(best.x, best.c)));
+    const _mcN = minClearance > 0 ? minClearance : null, _yLtr = absY(best.x, catY(best.x, best.c));
+    const bx = sx(best.x), by = sy(best.uk), ly = sy(_mcN ? _yLtr + (unten ? -_mcN : _mcN) : _yLtr), lyL = sy(_yLtr);
     // Masslinie an der massgebenden Stelle: Leiter ↔ Hindernis mit Endstrichen, Wert daneben
     const tk = 1.2 * symSc, msw = (0.45 * symSc).toFixed(3);
     obstSvg += `<line x1="${bx.toFixed(2)}" y1="${by.toFixed(2)}" x2="${bx.toFixed(2)}" y2="${ly.toFixed(2)}" stroke="${farbe}" stroke-width="${msw}"/>`
       + `<line x1="${(bx - tk).toFixed(2)}" y1="${by.toFixed(2)}" x2="${(bx + tk).toFixed(2)}" y2="${by.toFixed(2)}" stroke="${farbe}" stroke-width="${msw}"/>`
       + `<line x1="${(bx - tk).toFixed(2)}" y1="${ly.toFixed(2)}" x2="${(bx + tk).toFixed(2)}" y2="${ly.toFixed(2)}" stroke="${farbe}" stroke-width="${msw}"/>`
-      + `<circle cx="${bx.toFixed(2)}" cy="${ly.toFixed(2)}" r="${(0.9 * symSc).toFixed(2)}" fill="${farbe}"/>`;   // Leiter im massgebenden Lastfall
+      + (_mcN ? `<line x1="${bx.toFixed(2)}" y1="${ly.toFixed(2)}" x2="${bx.toFixed(2)}" y2="${lyL.toFixed(2)}" stroke="${farbe}" stroke-width="${(0.3 * symSc).toFixed(3)}" stroke-dasharray="${(0.6 * symSc).toFixed(2)} ${(0.9 * symSc).toFixed(2)}" opacity="0.6"/>` : '')
+      + `<circle cx="${bx.toFixed(2)}" cy="${ly.toFixed(2)}" r="${(0.9 * symSc).toFixed(2)}" fill="${farbe}"/>`;   // Grenze des Mindestabstands (massgebender Lastfall)
     const links = best.x > L * 0.7;
     // Zweizeilig: Abstand, darunter der massgebende Lastfall (die Zeile «massgebend …» unter dem
     // Diagramm ist in der Zeichnung nicht sichtbar). Zeile 2 folgt beim Ausweichen (tspan[data-zeile]).
     const _ax = (bx + (links ? -1.6 : 1.6) * symSc).toFixed(2), _ax2 = (bx + (links ? 1.6 : -1.6) * symSc).toFixed(2);
     const _ae = parseFloat(fs(2.2)), _fall = best.fall ? escHtml(_lastfallText(best.fall)) : '';
     const _ay = (by + ly) / 2 + 0.8 * symSc - (_fall ? _ae * 0.55 : 0);
-    obstSvg += `<text class="zl-schieb" data-x2="${_ax2}" data-a2="${links ? 'start' : 'end'}" x="${_ax}" y="${_ay.toFixed(2)}" text-anchor="${links ? 'end' : 'start'}" font-size="${fs(2.2)}" font-weight="700" fill="${farbe}" stroke="${Z.hg}" stroke-width="${(0.5 * symSc).toFixed(3)}" paint-order="stroke">${escHtml(h.name ? h.name + ': ' : '')}a = ${best.abstand.toFixed(2)} m ${nachweisZeichen(ok)}${_fall ? `<tspan data-zeile="2" x="${_ax}" dy="${(_ae * 1.15).toFixed(2)}" font-size="${fs(1.9)}" font-weight="500">${_fall}</tspan>` : ''}</text>`;
+    obstSvg += `<text class="zl-schieb" data-x2="${_ax2}" data-a2="${links ? 'start' : 'end'}" x="${_ax}" y="${_ay.toFixed(2)}" text-anchor="${links ? 'end' : 'start'}" font-size="${fs(2.2)}" font-weight="700" fill="${farbe}" stroke="${Z.hg}" stroke-width="${(0.5 * symSc).toFixed(3)}" paint-order="stroke">${escHtml(h.name ? h.name + ': ' : '')}${escHtml(nachweisText(best.abstand, ok))}${_fall ? `<tspan data-zeile="2" x="${_ax}" dy="${(_ae * 1.15).toFixed(2)}" font-size="${fs(1.9)}" font-weight="500">${_fall}</tspan>` : ''}</text>`;
   });
 
   // Footer: scale bars + legend (PDF only)
@@ -13750,4 +13763,11 @@ function mastFeldBearbeiten(seite) {
   box.querySelector('.mfe-ab').addEventListener('click', zu);
   box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } else if (e.key === 'Escape') { e.preventDefault(); zu(); } });
   box.querySelector('.mfe-n').focus(); box.querySelector('.mfe-n').select();
+}
+
+// Beschriftung der Nachweismarke: «a = 0.75 m ≥ 0.50 m ✓ · Reserve 0.25 m» bzw. «… < … ✗ · fehlt …»
+function nachweisText(a, ok) {
+  if (!(minClearance > 0)) return `a = ${a.toFixed(2)} m ${nachweisZeichen(ok)} ${t('hind.mindest.fehlt.kurz')}`;
+  const r = a - minClearance;
+  return `a = ${a.toFixed(2)} m ${r >= 0 ? '≥' : '<'} ${minClearance.toFixed(2)} m ${nachweisZeichen(ok)} · ${t(r >= 0 ? 'nw.reserve' : 'nw.fehlt')} ${Math.abs(r).toFixed(2)} m`;
 }
