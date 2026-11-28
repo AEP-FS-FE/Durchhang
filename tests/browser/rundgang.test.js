@@ -706,8 +706,8 @@ test('Bereich «H-Punkte» nur in der Ansicht Diagramm und nur mit SOK m ü. M.'
     setCanvasView('diagramm');
     return { ohneSok, mitSok, zeichnung, foto, zurueck, abschnittV };
   });
-  // v7: ohne SOK bleibt der Bereich sichtbar (Lastfälle: Schalter und Knopf), die H-Teile sind ausgeblendet
-  assert.deepEqual(r, { ohneSok: true, mitSok: true, zeichnung: false, foto: false, zurueck: true, abschnittV: false });
+  // v7.0.4: Lastfälle haben eine eigene Steuerung über den Messpunkten — der Bereich H-Punkte erst mit SOK
+  assert.deepEqual(r, { ohneSok: false, mitSok: true, zeichnung: false, foto: false, zurueck: true, abschnittV: false });
   assert.deepEqual(fehler, []);
   await kontext.close();
 });
@@ -1076,7 +1076,7 @@ test('Einzelleiter über Hindernis: Lage automatisch, Nachweis nach unten; Schal
       legende: document.getElementById('leg-lf-item').getClientRects().length > 0 };
     setLastfaelleAktiv(false);
     const aktuell = { a: _nachweis[0].best.abstand, ok: _nachweis[0].ok, text: document.getElementById('hind-erg-H').textContent,
-      band: !!_nachweis[0].huelle, knopfAus: document.querySelector('#obs-section button[onclick="openLastfaelle()"]').disabled };
+      band: !!_nachweis[0].huelle, knopfAus: document.getElementById('lf-knopf').disabled };   // v7.0.4: Knopf in der eigenen Zeile über den Messpunkten
     const gespeichert = getProjectState().lastfaelleAktiv;
     setLastfaelleAktiv(true);
     // Kettenwerk: gleiche Punkte darüber gelten als oberhalb

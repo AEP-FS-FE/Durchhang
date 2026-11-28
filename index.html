@@ -1143,6 +1143,11 @@
     <div class="probe-readout">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.4rem">
         <div class="probe-hint-small" id="probe-hint" data-i18n="canvas.probe.hint">Messpunkte: ins Diagramm klicken / ziehen oder x-Wert eingeben</div>
+        <!-- Lastfälle: eigene Steuerung, auch ohne H-Punkte (Bereich aller Lastfälle im Diagramm) -->
+        <span class="lf-steuer" id="lf-steuer">
+          <label class="schalter-zeile" title="Lastfälle: Bereich aller Leiterlagen und Abstandsprüfung über alle Lastfälle" data-i18n-title="lf.aktiv.titel"><input type="checkbox" role="switch" id="lastfaelle-aktiv" checked onchange="setLastfaelleAktiv(this.checked)"><span class="schalter" aria-hidden="true"></span><span data-i18n="lf.aktiv">Alle Lastfälle</span></label>
+          <button type="button" class="lf-knopf" id="lf-knopf" onclick="openLastfaelle()" data-i18n="lf.knopf">Lastfälle …</button>
+        </span>
         <!-- Bezug der Angabe am Messpunkt (Diagramm, Karten, Leiste, PDF) -->
         <select id="mp-bezug" class="mp-bezug" onchange="setMpBezug(this.value)" title="Bezug der Angabe am Messpunkt" data-i18n-title="mp.bezug.titel" aria-label="Bezug der Angabe am Messpunkt" data-i18n-aria="mp.bezug.titel">
           <option value="hoch" data-i18n="mp.bezug.hoch">Δh zum höchsten Punkt</option>

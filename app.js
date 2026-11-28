@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.0.3';
+const APP_VERSION = 'v7.0.4';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -609,7 +609,7 @@ function _hbFigur(fig) {
 // Abbildungen zur Abstandsprüfung (Kap. 6.12): Diagramm mit nummerierten Teilen, Tabelle der Lastfälle
 HB_ABB.abstand = { q: () => document.querySelector('.canvas-card'), beispiel: true,
   marken: [[{ bereich: 'band' }, 'ab.band'], [{ bereich: 'zone' }, 'ab.zone'], [{ bereich: 'hindernis' }, 'ab.hind'], [{ bereich: 'griff' }, 'ab.griff'],
-    [{ bereich: 'schild' }, 'ab.schild'], [{ bereich: 'mass' }, 'ab.mass'], ['.probe-h-zeile', 'ab.hzeile'], ['#obs-section', 'ab.obs']] };
+    [{ bereich: 'schild' }, 'ab.schild'], [{ bereich: 'mass' }, 'ab.mass'], ['.probe-h-zeile', 'ab.hzeile'], ['#obs-section', 'ab.obs'], ['#lf-steuer', 'ab.lfst']] };
 HB_ABB.abstandLf = { q: () => document.querySelector('#info-inhalt .lf-tab')?.closest('.info-abschnitt'), beispiel: true, schmal: true };
 // Teile des Diagramms für nummerierte Rahmen (Lage in CSS-Pixeln des Diagramms)
 function _hbBereich(name) {
@@ -4484,6 +4484,7 @@ function _setProjectStateIntern(s) {
   Ansicht.setDrawingHf(s.drawingHf === true);
   setDiagrammHf(s.diagrammHf === true);
   lastfaelleAktiv = s.lastfaelleAktiv !== false;
+  { const cb = document.getElementById('lastfaelle-aktiv'), kn = document.getElementById('lf-knopf'); if (cb) cb.checked = lastfaelleAktiv; if (kn) kn.disabled = !lastfaelleAktiv; }
 
   // T3-Vergleichskurve — NACH updateSysModeUI (das showT3 bei R-FL zurücksetzt)
   showT3 = (s.showT3 ?? false) && sysMode !== 'rfl';
@@ -8015,6 +8016,7 @@ function setLastfaelleAktiv(an) {
   lastfaelleAktiv = !!an;
   const cb = document.getElementById('lastfaelle-aktiv');
   if (cb) cb.checked = lastfaelleAktiv;
+  const kn = document.getElementById('lf-knopf'); if (kn) kn.disabled = !lastfaelleAktiv;
   renderObstacleList();
   berechnen();
   _triggerDrawingRebuild();
@@ -8112,9 +8114,8 @@ function _obsSichtbarkeit() {
   const sec = document.getElementById('obs-section');
   if (!sec) return;
   const hasSok = getSokMumLeft() !== null || getSokMumRight() !== null;
-  // Lastfälle (Schalter und Knopf) immer; Mindestabstand, Zone und Punkte verbinden nur mit SOK
-  zeigeElement(sec, _ansichtDiagramm);
-  sec.classList.toggle('ohne-sok', !hasSok);
+  // Die Lastfälle haben eine eigene Steuerung über den Messpunkten (auch ohne SOK)
+  zeigeElement(sec, _ansichtDiagramm && hasSok);
 }
 
 // H-Zeile an den SOK-Bezug anpassen: ohne SOK m ü. M. gesperrt (Link zu den
@@ -8221,9 +8222,7 @@ function renderObstacleList() {
         onchange="_showMinClearance=this.checked;quickDraw();_triggerDrawingRebuild()"><span class="schalter" aria-hidden="true"></span><span>${t('hind.zone')}</span></label>
       <label class="schalter-zeile hind-verb nur-sok" title="${escHtml(t('hind.verbinden.titel'))}"><input type="checkbox" role="switch" id="h-verbinden" ${hVerbinden ? 'checked' : ''}
         onchange="setHVerbinden(this.checked)"><span class="schalter" aria-hidden="true"></span><span>${t('hind.verbinden')}</span></label>
-      <label class="schalter-zeile hind-verb" title="${escHtml(t('lf.aktiv.titel'))}"><input type="checkbox" role="switch" id="lastfaelle-aktiv" ${lastfaelleAktiv ? 'checked' : ''}
-        onchange="setLastfaelleAktiv(this.checked)"><span class="schalter" aria-hidden="true"></span><span>${t('lf.aktiv')}</span></label>
-      <button onclick="openLastfaelle()" style="${knopf}"${lastfaelleAktiv ? '' : ' disabled'}>${t('lf.knopf')}</button>
+      <span class="hind-lf-hinweis">${t('lf.hind.hinweis')}</span>
     </div>
   </div>
   <p id="hind-sok-fehlt" class="hind-legende abs-fehlt" style="display:none">${t('hind.sok.hinweis')}</p>
@@ -13711,6 +13710,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.0.4', '2026-11-28', ['Lastfälle mit eigener Steuerung über den Messpunkten; Bereich H-Punkte erscheint erst mit SOK.', 'Cas de charge avec leur propre réglage au-dessus des points de mesure ; la zone des points H n’apparaît qu’avec le DRS.', 'Casi di carico con impostazione propria sopra i punti di misura; l’area dei punti H appare solo con il PRF.']],
   ['v7.0.3', '2026-11-28', ['Handbuch: Abbildungen zur Abstandsprüfung mit erklärten Teilen; veraltete Stellen nachgeführt.', 'Manuel : illustrations de la vérification de distance avec éléments expliqués ; passages obsolètes mis à jour.', 'Manuale: illustrazioni della verifica della distanza con parti spiegate; passaggi obsoleti aggiornati.']],
   ['v7.0.2', '2026-11-28', ['Lastfälle transparenter und standardmässig grau (Temperaturfarben im Fenster «Lastfälle» wählbar).', 'Cas de charge plus transparents et gris par défaut (couleurs de température au choix dans la fenêtre «Cas de charge»).', 'Casi di carico più trasparenti e grigi di default (colori di temperatura a scelta nella finestra «Casi di carico»).']],
   ['v7.0.1', '2026-11-28', ['Fenster «Datei»: Einträge einzeilig, flache Sortierknöpfe; sauberer Übergang unter der Kopfzeile der Eingabe.', 'Fenêtre «Fichier» : entrées sur une ligne, boutons de tri plus bas ; transition nette sous l’en-tête de la saisie.', 'Finestra «File»: voci su una riga, pulsanti di ordinamento più bassi; transizione pulita sotto l’intestazione dell’immissione.']],

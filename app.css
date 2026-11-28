@@ -2819,3 +2819,10 @@ details.gleitet { overflow: hidden; }
   background: linear-gradient(to bottom, var(--card), transparent); opacity: 0; transition: opacity var(--t-mittel); }
 .sidebar.scrolled-down .sidebar-scroll > .karten-leiste::after { opacity: 1; }
 .hb-ziel { pointer-events: none; visibility: hidden; }
+/* Lastfälle: eigene Steuerung über den Messpunkten (auch ohne H-Punkte und ohne SOK) */
+.lf-steuer { display: inline-flex; align-items: center; gap: .55rem; margin-left: auto; font-size: var(--fs-s); color: var(--text2); white-space: nowrap; }
+.lf-knopf { font: inherit; font-size: var(--fs-xs); height: 26px; padding: 0 .6rem; border-radius: var(--r-1); border: 1px solid var(--border2); background: var(--card); color: var(--text); cursor: pointer; min-height: 0; position: relative; }
+.lf-knopf:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+.lf-knopf:disabled { opacity: .45; cursor: default; }
+@media (any-pointer: coarse) { .lf-knopf::after { content: ''; position: absolute; inset: -7px -2px; } }
+.hind-lf-hinweis { font-size: var(--fs-xs); color: var(--muted); }
