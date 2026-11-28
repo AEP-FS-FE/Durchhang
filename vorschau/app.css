@@ -2506,3 +2506,32 @@ body [style*="font-style:italic"]:not(#hb-text *), body [style*="font-style: ita
   #scale-toolbar .zoom-btn::after, #scale-toolbar .zoom-reset-btn::after { content: ''; position: absolute; inset: -7px -3px; }
 }
 .proj-warning svg [stroke], .proj-warning svg path { stroke: var(--hinweis-punkt) !important; }
+
+/* ══ Vorschau · Fenster im neuen Stil ══ */
+.modal-card { border-radius: var(--r-3); }
+.modal-title { font-size: var(--fs-xl); font-weight: 600; }
+.rf-knoepfe { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+#rueckfrage .rf-btn, #lastfall-modal .rf-btn, .rgl-knopf {
+  height: 32px; padding: 0 .9rem; border-radius: var(--r-2); font: inherit; font-size: var(--fs-s); font-weight: 500; white-space: nowrap;
+  border: 1px solid var(--border2); background: var(--card); color: var(--text); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; transition: border-color var(--t-schnell), color var(--t-schnell), background var(--t-schnell);
+}
+#rueckfrage .rf-btn:hover, #lastfall-modal .rf-btn:hover, .rgl-knopf:hover { border-color: var(--primary); color: var(--primary); background: var(--card); }
+#rueckfrage .rf-btn.pri, #lastfall-modal .rf-btn.pri, .rgl-knopf-pri { background: var(--primary); border-color: var(--primary); color: var(--on-acc); font-weight: 600; }
+#rueckfrage .rf-btn.pri:hover, #lastfall-modal .rf-btn.pri:hover, .rgl-knopf-pri:hover { background: var(--primary-dk); border-color: var(--primary-dk); color: var(--on-acc); filter: none; }
+#reglage-modal .rgl-knopf:not(.rgl-knopf-pri) { height: 26px; padding: 0 .55rem; font-size: var(--fs-xs); border-radius: var(--r-1); }
+/* ══ Vorschau · Ansicht «Abschnitt» ══ */
+.abs-knopf { height: 26px; padding: 0 .55rem; border-radius: var(--r-1); font-size: var(--fs-xs); display: inline-flex; align-items: center; gap: .25rem; color: var(--text); position: relative;
+  transition: border-color var(--t-schnell), color var(--t-schnell); }
+.abs-knopf:hover:not(:disabled) { background: var(--card); border-color: var(--primary); color: var(--primary); }
+.abs-knopf.klein { height: 22px; padding: 0 .45rem; }
+.abs-knopf.haupt:hover:not(:disabled) { background: var(--primary-dk); color: var(--on-acc); filter: none; }
+@media (any-pointer: coarse) { .abs-knopf { min-height: 0 !important; } .abs-knopf::after { content: ''; position: absolute; inset: -7px -3px; } }
+.abs-titel { font-size: var(--fs-l); font-weight: 600; }
+.abs-h4 { font-size: var(--fs-xs) !important; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--primary) !important;
+  border-left: 3px solid var(--primary); padding-left: .5rem; margin: 1rem 0 .45rem !important; }
+.abs-inp { height: 26px; background: var(--card); border-color: var(--border); }
+.abs-inp:focus { border-color: var(--primary); outline: none; }
+.abs-hinweis { font-size: var(--fs-xs); color: var(--muted); }
+#rueckfrage .modal-card { max-width: 540px; }
+.abs-h4 > *:not(:first-child), .abs-h4 span { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--muted); }

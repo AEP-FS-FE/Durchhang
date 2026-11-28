@@ -8336,6 +8336,7 @@ function buildPdfSectionHtml(projName, canvasImg) {
      ${!isEl ? `&nbsp;|&nbsp; sh = ${sh} m` : ''}</p>
 </div></div>
 
+${_urteilPdf()}
 ${_annahmenPdf()}
 
 <!-- ── Eingabewerte ── -->
@@ -10967,7 +10968,7 @@ function renderAbschnitt() {
       <button class="${knopf}" onclick="abschnittExport('ifc')" ${m.length > 1 ? '' : 'disabled'}>${t('abs.ifc')}</button>
       <button class="${knopf}" onclick="abschnittExport('dxf')" ${m.length > 1 ? '' : 'disabled'}>${t('abs.dxf')}</button>
     </div>
-    <details class="abs-hinweis-box"${(_absHinweisOffen ?? !_handyBreite()) ? ' open' : ''} ontoggle="_absHinweisOffen = this.open"><summary>${t('abs.hinweis.titel')}</summary><p class="abs-hinweis">${t('abs.hinweis')}</p></details>`;
+    <details class="abs-hinweis-box"${(_absHinweisOffen ?? false) ? ' open' : ''} ontoggle="_absHinweisOffen = this.open"><summary>${t('abs.hinweis.titel')}</summary><p class="abs-hinweis">${t('abs.hinweis')}</p></details>`;
   if (m.length) html += _straengeHtml();
   if (!m.length) {
     html += `<p class="abs-leer">${t('abs.leer')}</p>`;
@@ -13149,3 +13150,14 @@ const BEISPIEL_H1 = 507.40;   // Unterkante Hindernis in m ü. M.
   d.querySelector('summary')?.addEventListener('click', e => e.preventDefault());
   d.addEventListener('toggle', () => { if (!d.open) d.open = true; });
 });
+
+
+// Vorschau: Urteil-Kasten zuoberst im Berechnungs-PDF (feste Papierfarben)
+function _urteilPdf() {
+  const u = _urteil();
+  if (!u.art) return '';
+  const f = { ok: ['#1f7a3c', '#eaf6ee'], nok: ['#a02020', '#fbeaea'], offen: ['#7a6114', '#fbf5e3'] }[u.art];
+  const n = (_nachweis || []).find(x => x && x.best);
+  const zusatz = n && minClearance > 0 ? ` (≥ ${fN(minClearance, 2)} m)` : '';
+  return `<div style="margin:4px 0 10px;padding:9px 13px;border:1.5px solid ${f[0]};border-radius:8px;background:${f[1]};color:${f[0]};font-weight:700;font-size:11pt">${escHtml(u.text)}${zusatz}</div>`;
+}
