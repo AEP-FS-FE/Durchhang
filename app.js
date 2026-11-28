@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.0.7';
+const APP_VERSION = 'v7.0.8';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -13677,10 +13677,10 @@ function _lastfallTabelle() {
     const lfText = mitFd ? [`${k.f.aktuell ? t('lf.aktuell') + ' ' : ''}${k.f.T < 0 ? '−' : k.f.T > 0 ? '+' : ''}${Math.abs(k.f.T)} °C`]
       .concat(k.f.zl > 0 ? [t('lf.eis.kurz').replace('{zl}', fN(k.f.zl, 0))] : []).join(', ') : _lastfallText(k.f);
     return `<tr class="lf-reihe${_lfAnsicht === i ? ' aktiv' : ''}${mass ? ' mass' : ''}" tabindex="0" role="button" aria-pressed="${_lfAnsicht === i}" onclick="lastfallZeigen(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();lastfallZeigen(${i})}">
-      <td><span class="lf-punkt" style="background:${lfFarben() ? lfTon(k.f.T) : 'var(--tertiary)'}"></span>${escHtml(lfText)}</td><td>${f3(k.c.sag)}</td><td>${fN(k.c.H, 0)}</td>${mitFd ? `<td>${abn} %</td><td>${hFd > 0 ? fN(hFd, 0) : '—'}</td>` : ''}${nw ? `<td>${a === null ? '—' : fN(a, 2)}</td>` : ''}</tr>`;
+      <td><span class="lf-punkt" style="background:${lfFarben() ? lfTon(k.f.T) : 'var(--tertiary)'}"></span>${escHtml(lfText)}</td><td>${f3(k.c.sag)}</td><td>${fN(k.c.H, 0)}</td>${mitFd ? `<td>${abn} %</td>` : ''}${nw ? `<td>${a === null ? '—' : fN(a, 2)}</td>` : ''}</tr>`;
   }).join('');
   return `<section class="info-abschnitt"><h2>${t('lf.tab.titel')}</h2>
-    <table class="info-tab lf-tab"><thead><tr><th>${t('exp3d.lastfall')}</th><th>f [m]</th><th>H [N]</th>${mitFd ? `<th title="${escHtml(t('lf.tab.abn.titel'))}">${t('lf.tab.abn')}</th><th title="${escHtml(t('lf.tab.hfd.titel'))}">${t('lf.tab.hfd')}</th>` : ''}${nw ? '<th>a [m]</th>' : ''}</tr></thead><tbody>${zeilen}</tbody></table>
+    <table class="info-tab lf-tab"><thead><tr><th>${t('exp3d.lastfall')}</th><th>f [m]</th><th>H [N]</th>${mitFd ? `<th title="${escHtml(t('lf.tab.abn.titel'))}">${t('lf.tab.abn')}</th>` : ''}${nw ? '<th>a [m]</th>' : ''}</tr></thead><tbody>${zeilen}</tbody></table>
     <p class="info-legende">${mitFd ? t('lf.tab.legende.fd') + ' ' : ''}${t('lf.tab.hinweis')}</p></section>`;
 }
 function lastfallZeigen(i) {
@@ -13724,6 +13724,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.0.8', '2026-11-28', ['Lastfälle-Tabelle ruhiger, ohne Spalte Zugkraft Fahrdraht.', 'Tableau des cas de charge plus sobre, sans colonne traction du fil de contact.', 'Tabella dei casi di carico più sobria, senza colonna tiro del filo di contatto.']],
   ['v7.0.7', '2026-11-28', ['Menü «Mehr» › Optionen: Startwerte markieren, Farbschema, Lastfall-Farbe, Ansicht und Seiten beim Start; Handbuch 6.4 mit erklärter Diagramm-Abbildung.', 'Menu «Plus» › Options : marquer les valeurs initiales, thème, couleur des cas de charge, vue et côtés au démarrage.', 'Menu «Altro» › Opzioni: evidenziare i valori iniziali, tema, colore dei casi di carico, vista e lati all’avvio.']],
   ['v7.0.6', '2026-11-28', ['Handbuch Kap. 7: Rechenbeispiel mit neutralen Beispieldaten neu gerechnet.', 'Manuel chap. 7 : exemple de calcul recalculé avec des données d’exemple neutres.', 'Manuale cap. 7: esempio di calcolo ricalcolato con dati di esempio neutri.']],
   ['v7.0.5', '2026-11-28', ['Auswahl «Bezug» in der Kopfzeile der Ansicht (Diagramm und Zeichnung).', 'Choix «Référence» dans l’en-tête de la vue (diagramme et dessin).', 'Scelta «Riferimento» nell’intestazione della vista (diagramma e disegno).']],

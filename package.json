@@ -1,6 +1,6 @@
 {
   "name": "durchhang",
-  "version": "7.0.7",
+  "version": "7.0.8",
   "private": true,
   "description": "Durchhang Kettenwerk N-FL / R-FL / Einzelleiter — Berechnung im Browser",
   "scripts": {

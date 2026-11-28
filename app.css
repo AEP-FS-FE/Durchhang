@@ -2842,3 +2842,10 @@ details.gleitet { overflow: hidden; }
 .opt-fuss { margin: .8rem 0 .2rem; font-size: var(--fs-xs); color: var(--muted); }
 #opt-modal .rf-knoepfe { display: flex; justify-content: flex-end; margin-top: .6rem; }
 @media (max-width: 640px) { .opt-zeile { flex-direction: column; align-items: flex-start; } }
+/* Lastfälle-Tabelle ruhiger: normale Schrift, gedämpfte Farben, Auswahl dezent */
+.lf-tab th { color: var(--muted) !important; font-weight: 500 !important; }
+.lf-tab td { color: var(--text2) !important; font-weight: 400 !important; }
+.lf-tab td:first-child { color: var(--text) !important; }
+.lf-tab .lf-punkt { width: 7px; height: 7px; opacity: .55; }
+.lf-tab tr.lf-reihe.aktiv td { background: var(--s2) !important; color: var(--text) !important; font-weight: 500 !important; }
+.lf-tab tr.mass td:first-child::after { color: var(--muted); }
