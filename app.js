@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.0.8';
+const APP_VERSION = 'v7.0.9';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -13709,8 +13709,9 @@ function _lastfallUeberlagern() {
   const sok = x => mitSok ? (sL ?? sR) + ((sR ?? sL) - (sL ?? sR)) * x / L : 0;
   const cx = x => view.padL + x * view.scaleX, cy = y => view.padT + (view.yHi - y) * view.scaleY;
   ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.strokeStyle = lfFarben() ? lfTon(k.f.T) : (getComputedStyle(document.documentElement).getPropertyValue('--text2').trim() || '#3a3c48');
-  ctx.lineWidth = 3; ctx.setLineDash([]); ctx.beginPath();
+  // ruhig: dünn, gedämpft, gestrichelt — hebt den Lastfall hervor, ohne die Kurven zu überdecken
+  ctx.strokeStyle = lfFarben() ? lfTon(k.f.T) : (getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#5f616c');
+  ctx.globalAlpha = .9; ctx.lineWidth = 1.8; ctx.setLineDash([7, 4]); ctx.beginPath();
   for (let i = 0; i <= 120; i++) { const x = L * i / 120, y = kettenY(k.c, x) + sok(x); i ? ctx.lineTo(cx(x), cy(y)) : ctx.moveTo(cx(x), cy(y)); }
   ctx.stroke(); ctx.restore();
   if (!box) {
@@ -13724,6 +13725,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.0.9', '2026-11-28', ['Angeklickter Lastfall im Diagramm ruhiger (feine gestrichelte Linie, schlichte Infobox).', 'Cas de charge sélectionné plus sobre dans le diagramme (ligne fine en tirets, encadré simple).', 'Caso di carico selezionato più sobrio nel diagramma (linea sottile tratteggiata, riquadro semplice).']],
   ['v7.0.8', '2026-11-28', ['Lastfälle-Tabelle ruhiger, ohne Spalte Zugkraft Fahrdraht.', 'Tableau des cas de charge plus sobre, sans colonne traction du fil de contact.', 'Tabella dei casi di carico più sobria, senza colonna tiro del filo di contatto.']],
   ['v7.0.7', '2026-11-28', ['Menü «Mehr» › Optionen: Startwerte markieren, Farbschema, Lastfall-Farbe, Ansicht und Seiten beim Start; Handbuch 6.4 mit erklärter Diagramm-Abbildung.', 'Menu «Plus» › Options : marquer les valeurs initiales, thème, couleur des cas de charge, vue et côtés au démarrage.', 'Menu «Altro» › Opzioni: evidenziare i valori iniziali, tema, colore dei casi di carico, vista e lati all’avvio.']],
   ['v7.0.6', '2026-11-28', ['Handbuch Kap. 7: Rechenbeispiel mit neutralen Beispieldaten neu gerechnet.', 'Manuel chap. 7 : exemple de calcul recalculé avec des données d’exemple neutres.', 'Manuale cap. 7: esempio di calcolo ricalcolato con dati di esempio neutri.']],
