@@ -156,7 +156,7 @@ else _appSymbolEinrichten();
 
 // Canvas-Koordinatensystem — wird bei jedem Zeichnen aktualisiert
 const view = {
-  padL: 52, padR: 20, padT: 32, padB: 38, // Randabstände in CSS-px
+  padL: 52, padR: 50, padT: 32, padB: 38, // Randabstände in CSS-px (Vorschau: rechts Platz für das Mastschild)
   cw: 700, ch: 380,                         // CSS-Abmessungen des Canvas
   yHi: 0, scaleX: 1, scaleY: 1,            // Skalierung Realwelt → Canvas-px
   h1x: 0, h1y: 0, h2x: 0, h2y: 0,         // Ankerposition für Treffertest
@@ -4181,7 +4181,8 @@ function getProjectState() {
     'mast-num-left','mast-num-right',
     'mast-km-left','mast-km-right',
     'mast-delta-sok-left','mast-delta-sok-right',
-    'koord-e-left','koord-n-left','koord-e-right','koord-n-right'
+    'koord-e-left','koord-n-left','koord-e-right','koord-n-right',
+    'anmerkung'   // Vorschau: eigene Anmerkungen (Hinweise zur Berechnung)
   ];
   const fields = {};
   FIELD_IDS.forEach(id => {
@@ -4361,7 +4362,8 @@ function _setProjectStateIntern(s) {
     'mast-num-left','mast-num-right',
     'mast-km-left','mast-km-right',
     'mast-delta-sok-left','mast-delta-sok-right',
-    'koord-e-left','koord-n-left','koord-e-right','koord-n-right'];
+    'koord-e-left','koord-n-left','koord-e-right','koord-n-right',
+    'anmerkung'];   // Vorschau: eigene Anmerkungen
   FIELDS.forEach(id => {
     const el = document.getElementById(id);
     if (el && flds[id] != null) el.value = flds[id];
@@ -6180,7 +6182,7 @@ function _annahmenPdf() {
   const L = annahmenListe();
   if (!L.length) return '';
   const farbe = { abw: '#9a6b00', krit: '#c0392b' };
-  return `<div class="step" style="border-left:3px solid ${L.some(x => x.art === 'krit') ? farbe.krit : L.some(x => x.art) ? farbe.abw : '#4a5cb8'}"><p style="margin:0"><strong>${t('ann.titel')}:</strong> `
+  return `<div class="step" style="border-left:3px solid #4a5cb8"><p style="margin:0"><strong>${t('ann.titel')}:</strong> `
     + L.map(x => x.art ? `<strong style="color:${farbe[x.art]}">${escHtml(x.txt)}</strong>` : escHtml(x.txt)).join(' &nbsp;·&nbsp; ')
     + `</p>${L.some(x => x.art) ? `<p class="sub2" style="margin:2px 0 0">${t('ann.legende')}</p>` : ''}</div>`;
 }
@@ -9498,7 +9500,7 @@ function _zeichnungBauen(stripInSvg) {
   <text x="${VW-3}" y="7.8" font-size="2.2" text-anchor="end" fill="#62656f">Durchhang ${APP_VERSION}  ·  ${dateS}  ·  ${escHtml(betreiberdatenText())}</text>
   ${_nameLine ? `<text x="3" y="12.5" font-size="2.7" fill="#3a3c48">${_nameLine}</text>` : ''}
   <text x="3" y="${_nameLine ? '17.5' : '13'}" font-size="2.45" fill="#5f616c">${_paramLine}</text>
-  <text x="3" y="${_nameLine ? '21.8' : '17.3'}" font-size="2.2" fill="#5f616c"><tspan font-weight="700">${escHtml(t('ann.titel'))}:</tspan> ${annahmenListe().map(x => x.art ? `<tspan fill="${x.art === 'krit' ? '#c0392b' : '#9a6b00'}" font-weight="700">${escHtml(x.txt)}</tspan>` : escHtml(x.txt)).join('  ·  ')}</text>` : '';
+  <text x="3" y="${_nameLine ? '21.8' : '17.3'}" font-size="2.2" fill="#5f616c"><tspan font-weight="700">${escHtml(t('ann.titel'))}:</tspan> ${annahmenListe().map(x => x.art ? `<tspan fill="${x.art === 'krit' ? '#c0392b' : '#9a6b00'}" font-weight="700">${escHtml(x.txt)}</tspan>` : escHtml(x.txt)).join('  ·  ')}${anmerkungText() ? `  ·  <tspan font-weight="700">${escHtml(t('anm.titel'))}:</tspan> ${escHtml(anmerkungText().replace(/\s+/g, ' '))}` : ''}</text>` : '';
 
   // Frame and Y-axis
   const frameSvg   = stripInSvg ? `<rect x="${drawX0}" y="${drawY0}" width="${drawW}" height="${drawH}" fill="none" stroke="#d8d8d8" stroke-width="0.3"/>` : '';
@@ -11422,8 +11424,9 @@ function _exp3dVerfuegbar(k) {
   if (k === 'messpunkte') return _probeXs().some(x => x !== null && x !== undefined);
   return true;
 }
-function export3dFragen(art) {
+function export3dFragen(art, mitWahl = false) {
   if (typeof closeShareMenu === 'function') closeShareMenu();
+  if (mitWahl) { try { art = localStorage.getItem('dh_exp3d_art') || art; } catch (_) { /* egal */ } }
   let gew = {}; try { gew = JSON.parse(localStorage.getItem(_EXP3D_KEY) || '{}'); } catch (_) { gew = {}; }
   let m = document.getElementById('exp3d-modal');
   if (!m) {
@@ -11440,6 +11443,7 @@ function export3dFragen(art) {
   m.innerHTML = `<div class="modal-card exp3d-karte">
     <div class="modal-header"><div class="modal-title" id="exp3d-titel">${t(art === 'dxf' ? 'exp3d.titel.dxf' : 'exp3d.titel.ifc')}</div>
       <button class="modal-close" type="button" onclick="document.getElementById('exp3d-modal').classList.remove('open')" title="${t('ui.schliessen')}" aria-label="${t('ui.schliessen')}">✕</button></div>
+    ${mitWahl ? `<div class="seg-ctrl exp3d-format" role="group" aria-label="${t('exp3d.format')}"><button type="button" class="seg-btn${art === 'ifc' ? ' active' : ''}" onclick="try{localStorage.setItem('dh_exp3d_art','ifc')}catch(_){};export3dFragen('ifc', true)">IFC (BIM)</button><button type="button" class="seg-btn${art === 'dxf' ? ' active' : ''}" onclick="try{localStorage.setItem('dh_exp3d_art','dxf')}catch(_){};export3dFragen('dxf', true)">3D-DXF</button></div>` : ''}
     <p class="exp3d-text">${t('exp3d.immer')}</p>
     <div class="exp3d-liste">${zeilen}</div>
     <div class="rf-knoepfe"><button class="rf-btn" type="button" onclick="document.getElementById('exp3d-modal').classList.remove('open')">${t('rf.abbrechen')}</button>
@@ -11626,7 +11630,8 @@ body { font-family: Inter, 'Segoe UI', Arial, sans-serif; font-size: 9pt; color:
 h2 { font-size: 9.5pt; font-weight: 700; color: var(--text); border-left: 3px solid var(--akz);
   padding-left: 8px; margin: 14px 0 6px; page-break-after: avoid; }
 h2.warm { border-left-color: var(--akz); }
-h2.green { border-left-color: var(--ok); }
+h2.green { border-left-color: var(--akz); }
+h2, h2[style] { border-left-color: var(--akz) !important; color: var(--text) !important; }   /* Vorschau: ein Akzent wie in der App */
 .step { background: #fff; border: 1px solid var(--rand); border-radius: 10px;
   padding: 8px 12px; margin-bottom: 7px; page-break-inside: avoid; }
 em   { font-style: italic; color: var(--akz-dk); }
@@ -12977,7 +12982,7 @@ function statuszeileAktualisieren() {
   infoSeiteAktualisieren();
   sz.innerHTML = `<span class="sz-urteil ${u.art}">${escHtml(u.text)}</span>`
     + `<span>T₂ <b>${T(c.T2)}</b></span><span>f <b>${f3(f)}</b> m</span><span>H <b>${fN(c.c2.H, 0)}</b> N</span>`
-    + `<span class="sz-rechts">${t('sz.daten')}: ${daten} · ${APP_VERSION}</span>`;
+    + `<span class="sz-rechts">${t('sz.daten')}: ${daten} · ${t('sz.herausgeber')}: Fachentwicklung FS · <button type="button" class="sz-version" onclick="protokollOeffnen()" title="${t('prot.titel')}">${APP_VERSION}</button></span>`;
 }
 var _sokOffen = false;   // SOK-Hinweis in der Ergebnis-Kachel aufgeklappt?
 // Kennzahlkarte als Urteil-Kachel (auch nach jedem Neuaufbau der Karte)
@@ -13106,9 +13111,7 @@ function infoSeiteAktualisieren() {
   const c = calcState, zeilen = [];
   const z = (n, v) => { if (v !== null && v !== undefined && v !== '') zeilen.push(`<tr><td>${n}</td><td>${v}</td></tr>`); };
   const ok = v => typeof v === 'number' && Number.isFinite(v);
-  if (ok(c.q_Ts)) z(sysMode === 'el' ? 'q' : 'q Ts', `${c.q_Ts.toFixed(3)} N/m`);
-  if (sysMode !== 'el' && ok(c.q_Fd)) z('q Fd', `${c.q_Fd.toFixed(3)} N/m`);
-  if (sysMode !== 'el' && ok(c.q_ges)) z(t('info.q.ges'), `${c.q_ges.toFixed(3)} N/m`);
+  if (sysMode === 'el' && ok(c.q_Ts)) z('q', `${c.q_Ts.toFixed(3)} N/m`);   // Kettenwerk: q steht im Block «Fahrdraht»
   if (ok(c.EA)) z('E·A', `${(c.EA / 1e6).toFixed(2)} MN`);
   if (ok(c.alpha)) z('α', `${(c.alpha * 1e6).toFixed(1)}·10⁻⁶ /K`);
   if (ok(c.H_Ts_ub)) z(t('info.hts'), `${fN(c.H_Ts_ub, 0)} N`);
@@ -13123,11 +13126,21 @@ function infoSeiteAktualisieren() {
   const epBox = document.getElementById('ep-box');
   if (epBox) epBox.innerHTML = `<h2>${t('ep.titel')}</h2><table class="info-tab ep-tab">${epZeilen}</table>`
     + (ep.some(p => p.art) ? `<p class="info-legende">${t('ann.legende')}</p>` : '');
-  el.innerHTML = ''
+  const anm = document.getElementById('anm-box'); anm?.remove();
+  el.innerHTML = _lastfallTabelle()
     + `<section class="info-abschnitt"><h2>${t('info.kennwerte')}</h2><table class="info-tab">${zeilen.join('')}</table></section>`
     + `<section class="info-abschnitt"><h2>${t('info.hinweise')}</h2><p class="info-text">${hinweise}</p></section>`
     + `<section class="info-abschnitt"><h2>${t('info.handbuch')}</h2><div class="info-links">${links}</div></section>`;
+  const hw = el.querySelectorAll('.info-abschnitt')[el.querySelectorAll('.info-abschnitt').length - 2];
+  hw?.appendChild(anm || _anmerkungBox());
 }
+function _anmerkungBox() {
+  const d = document.createElement('div'); d.id = 'anm-box'; d.className = 'anm-box';
+  d.innerHTML = `<label for="anmerkung" class="anm-label">${t('anm.titel')}</label><textarea id="anmerkung" rows="3" placeholder="${t('anm.platz')}" oninput="_anmGeaendert()"></textarea>`;
+  return d;
+}
+function anmerkungText() { return (document.getElementById('anmerkung')?.value || '').trim(); }
+function _anmGeaendert() { if (typeof berechnenEntprellt === 'function') { /* Statuszeile/PDF lesen den Text direkt */ } }
 // Eingabeparameter als Liste (Bezeichnung / Wert); art wie «Gerechnet mit»:
 // 'abw' = abweichend vom Standard, 'krit' = fehlt bzw. nur Beispielwerte
 function eingabeparameterListe() {
@@ -13270,18 +13283,19 @@ async function beispielAbstandLaden() {
   if (document.getElementById('handbuch-modal')?.classList.contains('open')) closeHandbuch();
   const w = ms => new Promise(r => setTimeout(r, ms));
   const setze = (id, v) => { const e = document.getElementById(id); if (!e) return; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
-  setSysMode('nfl'); await w(80);
+  setSysMode('el'); await w(80);
   if (spanMode !== 'single') { setSpanMode('single'); await w(40); }
   setze('span', '48'); setze('h1', '7.00'); setze('h2', '7.20'); setze('temp1', '10'); setze('temp2', '40');
   setze('mast-num-left', '101'); setze('mast-num-right', '102'); setze('mast-km-left', '12.300'); setze('mast-km-right', '12.348');
   setze('sok-mum-left', '500.00'); onSokMumLeftInput();
   setze('sok-mum-right', '500.20'); onSokMumRightInput();
-  _mpSetzen({ x: [20, null, null, null], h: [BEISPIEL_H1, null, null, null], verbinden: false });
+  // Hindernis unterhalb des Leiters (z. B. Dach eines Gebäudes), zwei Punkte verbunden
+  _mpSetzen({ x: [14, 34, null, null], h: [BEISPIEL_H[0], BEISPIEL_H[1], null, null], verbinden: true });
   setMindestabstand('0.5');
   ungeprueftAlleBestaetigen(); berechnen(); setCanvasView('diagramm');
   meldung(t('bsp.geladen'), 'info', 8000);
 }
-const BEISPIEL_H1 = 507.40;   // Unterkante Hindernis in m ü. M.
+const BEISPIEL_H = [505.20, 505.40];   // Oberkante Hindernis in m ü. M. (unter dem Leiter)
 
 // Infofeld der Kombination bzw. des Leiters immer offen (nicht zuklappbar)
 ['combo-info', 'el-reglage-info'].forEach(id => {
@@ -13295,6 +13309,11 @@ const BEISPIEL_H1 = 507.40;   // Unterkante Hindernis in m ü. M.
 
 // Vorschau: Urteil-Kasten zuoberst im Berechnungs-PDF (feste Papierfarben)
 function _urteilPdf() {
+  const anm = anmerkungText();
+  const anmHtml = anm ? `<div class="step" style="border-left:3px solid #4a5cb8"><p style="margin:0"><strong>${t('anm.titel')}:</strong> ${escHtml(anm).replace(/\n/g, '<br>')}</p></div>` : '';
+  return _urteilKasten() + anmHtml;
+}
+function _urteilKasten() {
   const u = _urteil();
   if (!u.art) return '';
   const f = { ok: ['#1f7a3c', '#eaf6ee'], nok: ['#a02020', '#fbeaea'], offen: ['#7a6114', '#fbf5e3'] }[u.art];
@@ -13363,3 +13382,87 @@ function _mpSortieren() {
   new MutationObserver(() => { if (!rf) rf = requestAnimationFrame(begrenzen); })
     .observe(c, { childList: true, subtree: true, attributes: true, attributeFilter: ['viewBox'] });
 })();
+
+
+// ── Lastfälle als Tabelle in der Übersicht; Klick zeigt den Fall im Diagramm ──
+var _lfAnsicht = null;
+function _lastfallTabelle() {
+  const kurven = _lastfallKurven();
+  if (kurven.length < 2) return '';
+  const nw = (_nachweis || []).find(n => n.best);
+  const sL = getSokMumLeft(), sR = getSokMumRight(), L = calcState?.L;
+  const sok = sL !== null || sR !== null ? (x => (sL ?? sR) + ((sR ?? sL) - (sL ?? sR)) * x / L) : null;
+  const zeilen = kurven.map((k, i) => {
+    let a = null;
+    if (nw && sok) { const r = abstandHindernis(x => kettenY(k.c, x) + sok(x), nw.h.punkte, nw.h.verbinden, L, nw.unten); a = r ? r.abstand : null; }
+    const mass = nw?.best?.fall === k.f || (nw?.best && Math.abs((a ?? 1e9) - nw.best.abstand) < 1e-9);
+    return `<tr class="lf-reihe${_lfAnsicht === i ? ' aktiv' : ''}${mass ? ' mass' : ''}" tabindex="0" role="button" aria-pressed="${_lfAnsicht === i}" onclick="lastfallZeigen(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();lastfallZeigen(${i})}">
+      <td>${escHtml(_lastfallText(k.f))}</td><td>${f3(k.c.sag)}</td><td>${fN(k.c.H, 0)}</td>${nw ? `<td>${a === null ? '—' : fN(a, 2)}</td>` : ''}</tr>`;
+  }).join('');
+  return `<section class="info-abschnitt"><h2>${t('lf.tab.titel')}</h2>
+    <table class="info-tab lf-tab"><thead><tr><th>${t('exp3d.lastfall')}</th><th>f [m]</th><th>H [N]</th>${nw ? '<th>a [m]</th>' : ''}</tr></thead><tbody>${zeilen}</tbody></table>
+    <p class="info-legende">${t('lf.tab.hinweis')}</p></section>`;
+}
+function lastfallZeigen(i) {
+  _lfAnsicht = _lfAnsicht === i ? null : i;
+  infoSeiteAktualisieren();
+  if (typeof setCanvasView === 'function' && document.getElementById('main-canvas')?.offsetParent === null) setCanvasView('diagramm');
+  quickDraw();
+}
+function lastfallZuruecksetzen() { _lfAnsicht = null; infoSeiteAktualisieren(); quickDraw(); }
+const _drawCanvasOrig = drawCanvas;
+drawCanvas = function () {
+  const r = _drawCanvasOrig.apply(this, arguments);
+  try { _lastfallUeberlagern(); } catch (e) { _spur('Lastfall-Anzeige', e, 'debug'); }
+  return r;
+};
+function _lastfallUeberlagern() {
+  let box = document.getElementById('lf-infobox');
+  const kurven = _lfAnsicht === null ? [] : _lastfallKurven();
+  const k = kurven[_lfAnsicht];
+  if (!k || !calcState) { box?.remove(); return; }
+  const cv = document.getElementById('main-canvas'), ctx = cv.getContext('2d'), dpr = window.devicePixelRatio || 1;
+  const L = calcState.L, sL = getSokMumLeft(), sR = getSokMumRight(), mitSok = sL !== null || sR !== null;
+  const sok = x => mitSok ? (sL ?? sR) + ((sR ?? sL) - (sL ?? sR)) * x / L : 0;
+  const cx = x => view.padL + x * view.scaleX, cy = y => view.padT + (view.yHi - y) * view.scaleY;
+  ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--warn').trim() || '#9a7b1a';
+  ctx.lineWidth = 3; ctx.setLineDash([]); ctx.beginPath();
+  for (let i = 0; i <= 120; i++) { const x = L * i / 120, y = kettenY(k.c, x) + sok(x); i ? ctx.lineTo(cx(x), cy(y)) : ctx.moveTo(cx(x), cy(y)); }
+  ctx.stroke(); ctx.restore();
+  if (!box) {
+    box = document.createElement('div'); box.id = 'lf-infobox'; box.className = 'lf-infobox'; box.setAttribute('role', 'status');
+    cv.parentElement.style.position = 'relative'; cv.after(box);
+  }
+  box.style.top = (cv.offsetTop + 10) + 'px'; box.style.left = (cv.offsetLeft + view.padL + 10) + 'px';
+  box.innerHTML = `<strong>${t('exp3d.lastfall')}:</strong> ${escHtml(_lastfallText(k.f))} · f = ${f3(k.c.sag)} m · H = ${fN(k.c.H, 0)} N
+    <button type="button" class="lf-reset" onclick="lastfallZuruecksetzen()">${t('lf.reset')}</button>`;
+}
+
+// ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
+const PROTOKOLL = [
+  ['Vorschau', '2026-11-28', ['Neues Design: drei Bereiche, Übersicht mit Ergebnis und Eingabeparametern, Statuszeile, Griffe, 3D-Export mit Auswahl und Mindestabstand-Zylinder, Lastfälle als Tabelle, eigene Anmerkungen.', 'Nouveau design : trois zones, aperçu avec résultat et paramètres, ligne d’état, poignées, export 3D avec choix et cylindre de distance minimale, cas de charge en tableau, remarques personnelles.', 'Nuovo design: tre aree, panoramica con risultato e parametri, riga di stato, maniglie, esportazione 3D con scelta e cilindro della distanza minima, casi di carico in tabella, note proprie.']],
+  ['v6.7', '2026-11-28', ['Systemdesign wie «Vierendeel», Systemschrift, Schriftstufen; Zoom-Tasten der Zeichnung repariert.', 'Design système comme «Vierendeel», police système, niveaux de taille ; boutons de zoom du dessin réparés.', 'Design di sistema come «Vierendeel», carattere di sistema, livelli di dimensione; pulsanti di zoom del disegno riparati.']],
+  ['v6.6', '2026-11-27', ['Handbuch als eigener Knopf mit Abbildungen aus der App; Hinweise in eigener Farbe.', 'Manuel avec bouton propre et illustrations tirées de l’application ; remarques en couleur propre.', 'Manuale con pulsante proprio e illustrazioni dall’applicazione; note con colore proprio.']],
+  ['v6.5', '2026-11-27', ['«Gerechnet mit», markierte Startwerte, Rückfrage vor PDF mit Beispielwerten; Mindestabstand a ist Pflicht für den Nachweis.', '«Calculé avec», valeurs de départ marquées, confirmation avant PDF avec valeurs d’exemple ; la distance minimale a est obligatoire.', '«Calcolato con», valori iniziali evidenziati, conferma prima del PDF con valori di esempio; la distanza minima a è obbligatoria.']],
+  ['v6.4', '2026-11-27', ['Befunde der Gesamtprüfung behoben, Messpunkt-Vermassung in der Zeichnung, Leitersystem der Stränge sichtbar.', 'Constats de la revue corrigés, cotation des points de mesure dans le dessin, système des lignes visible.', 'Rilievi della revisione corretti, quotatura dei punti di misura nel disegno, sistema delle linee visibile.']],
+  ['v6.3', '2026-11-27', ['Zeichnung überarbeitet, Hinweis auf das Datenpaket.', 'Dessin revu, indication du paquet de données.', 'Disegno rivisto, indicazione del pacchetto dati.']],
+  ['v6.2', '2026-11-27', ['Betreiberdaten aus einer Datei statt fest im Programm.', 'Données de l’exploitant depuis un fichier au lieu du programme.', 'Dati del gestore da un file invece che nel programma.']],
+  ['v6.1', '2026-11-27', ['Foto-Messung nur im Entwicklermodus.', 'Mesure par photo seulement en mode développeur.', 'Misura da foto solo in modalità sviluppatore.']],
+  ['v6.0', '2026-11-13', ['Produktiv: Reglage im Projekt, Messpunkt-Bezug, ohne Wasserzeichen.', 'Productif : réglage dans le projet, référence des points de mesure, sans filigrane.', 'Produttivo: regolazione nel progetto, riferimento dei punti di misura, senza filigrana.']],
+];
+function protokollOeffnen() {
+  const li = currentLang === 'fr' ? 1 : currentLang === 'it' ? 2 : 0;
+  let m = document.getElementById('prot-modal');
+  if (!m) {
+    m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'prot-modal';
+    m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'prot-titel');
+    m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+    document.body.appendChild(m);
+  }
+  m.innerHTML = `<div class="modal-card prot-karte"><div class="modal-header"><div class="modal-title" id="prot-titel">${t('prot.titel')}</div>
+    <button class="modal-close" type="button" onclick="document.getElementById('prot-modal').classList.remove('open')" aria-label="${t('ui.schliessen')}" title="${t('ui.schliessen')}">✕</button></div>
+    <p class="exp3d-text">${t('sz.herausgeber')}: Fachentwicklung FS · ${t('prot.aktuell')}: ${APP_VERSION}</p>
+    <table class="info-tab prot-tab"><tbody>${PROTOKOLL.map(([v, d, tx]) => `<tr><td><strong>${v}</strong><br><span class="prot-datum">${d.split('-').reverse().join('.')}</span></td><td>${escHtml(tx[li])}</td></tr>`).join('')}</tbody></table></div>`;
+  m.classList.add('open');
+}
