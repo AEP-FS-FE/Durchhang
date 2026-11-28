@@ -553,7 +553,7 @@ window.DH_VORSCHAU = true;
       <!-- Optionale Mastangaben: eingeklappt, öffnen sich automatisch, sobald
            ein Wert vorhanden ist (siehe _mastangabenOeffnenFallsBelegt) -->
       <details id="mastangaben" class="mast-details">
-        <summary data-i18n="ui.mastangaben">Mastangaben: SOK m ü. M., Name, KM, Koordinaten</summary>
+        <summary data-i18n="ui.mastangaben">Stützpunkte: SOK m ü. M., Name, KM, Koordinaten</summary>
       <!-- SOK m ü. M. (optional) -->
       <div style="margin-top:.65rem">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.3rem">
@@ -784,11 +784,11 @@ window.DH_VORSCHAU = true;
             <div style="font-size:.72rem;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:.3rem">
               <span>⊕</span> <span id="three-pt-hdr" data-i18n="par.3pt.hdr">3-Punkte-Messung</span>
             </div>
-            <div id="three-pt-subtitle" data-i18n="par.3pt.sub" style="font-size:.67rem;font-weight:400;color:var(--tertiary);margin-top:.15rem">Punkt C zwischen den Masten</div>
+            <div id="three-pt-subtitle" data-i18n="par.3pt.sub" style="font-size:.67rem;font-weight:400;color:var(--tertiary);margin-top:.15rem">Punkt C zwischen den Stützpunkten</div>
           </div>
           <!-- Felder untereinander -->
           <div class="field">
-            <label><span data-i18n-html="ui.position.xc">Position x<sub>C</sub></span> <span id="xC-from-label" data-i18n="par.3pt.xC" style="font-weight:400;color:var(--tertiary)">ab Mast A</span></label>
+            <label><span data-i18n-html="ui.position.xc">Position x<sub>C</sub></span> <span id="xC-from-label" data-i18n="par.3pt.xC" style="font-weight:400;color:var(--tertiary)">ab Stützpunkt A</span></label>
             <div class="input-wrap">
               <input type="number" id="xC" value="" placeholder="—" step="0.5" min="0"
                 oninput="on3ptInput()" onchange="on3ptInput()">
@@ -883,19 +883,6 @@ window.DH_VORSCHAU = true;
           </div>
           <!-- Trennlinie -->
           <span style="width:1px;height:14px;background:var(--border);flex-shrink:0"></span>
-          <!-- Bezug der Durchhang-Vermassung (gekoppelt mit der Auswahl im Diagramm) -->
-          <div style="display:flex;align-items:center;gap:.3rem;font-size:.7rem;color:var(--muted)">
-            <span id="drawing-bezug-lbl" data-i18n="draw.bezug" style="white-space:nowrap">Bezug</span>
-            <select id="draw-mp-bezug" aria-labelledby="drawing-bezug-lbl" onpointerdown="this.dataset.maus = '1'" onchange="setMpBezug(this.value); if (this.dataset.maus) { this.dataset.maus = ''; this.blur(); }"
-              title="Bezug der Angabe am Messpunkt" data-i18n-title="mp.bezug.titel"
-              style="font-size:.72rem;padding:.15rem .3rem;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);cursor:pointer">
-              <option value="hoch" data-i18n="mp.bezug.hoch">Δh zum höchsten Punkt</option>
-              <option value="links" data-i18n="mp.bezug.links">Δh zum linken Punkt</option>
-              <option value="rechts" data-i18n="mp.bezug.rechts">Δh zum rechten Punkt</option>
-              <option value="sehne" data-i18n="mp.bezug.sehne">Durchhang (Sehne)</option>
-            </select>
-          </div>
-          <span style="width:1px;height:14px;background:var(--border);flex-shrink:0"></span>
           <!-- Darstellung (vertikaler Ausschnitt) -->
           <div style="display:flex;align-items:center;gap:.3rem;font-size:.7rem;color:var(--muted)">
             <span id="drawing-darstellung-lbl" data-i18n="draw.darstellung" style="white-space:nowrap">Darstellung</span>
@@ -912,6 +899,7 @@ window.DH_VORSCHAU = true;
           </label>
         </div>
       </div>
+      <input type="hidden" id="nw-schild-pos" value="">
       <div id="drawing-viewport">
         <div id="scale-svg-container"></div>
         <div id="edge-indicators-left"  class="edge-strip edge-left"></div>
@@ -1291,7 +1279,7 @@ window.DH_VORSCHAU = true;
   <div class="info-fuss">
     <button type="button" class="info-pdf haupt" onclick="pdfMitPruefung('berechnung')"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4z M9.5 1.5V5H13 M6 8.5h5 M6 11h5"/></svg><span data-i18n="info.bericht">Bericht</span></button>
     <button type="button" class="info-pdf" onclick="pdfMitPruefung('zeichnung')"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1.5 4.5C5 11 11 11 14.5 4.5 M1.5 13.5h13"/></svg><span data-i18n="info.zeichnung">Zeichnung</span></button>
-    <button type="button" class="info-pdf" onclick="export3dFragen('ifc', true)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l6 3.5v5L8 14l-6-3.5v-5z M8 2v12 M2 5.5l6 3.5 6-3.5"/></svg><span data-i18n="info.modell">Modell</span></button>
+    <button type="button" class="info-pdf" onclick="export3dFragen('dxf', true)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l6 3.5v5L8 14l-6-3.5v-5z M8 2v12 M2 5.5l6 3.5 6-3.5"/></svg><span data-i18n="info.modell">Modell</span></button>
   </div>
 </aside>
 <div id="statuszeile" role="status" aria-live="polite"></div>
@@ -1336,6 +1324,12 @@ window.DH_VORSCHAU = true;
       <div class="lf-zeile" id="lf-abn-zeile">
         <label style="display:flex;align-items:center;gap:.4rem"><input type="checkbox" id="lf-abn" onchange="_lastfallAusFormular();_lastfallFormular()"> <span data-i18n="lf.abnutzung">Fahrdraht neu und abgenutzt prüfen</span></label>
       </div>
+      <div class="lf-zeile lf-farbe-zeile"><span id="lf-farbe-lbl" data-i18n="lf.farbe" style="min-width:9rem">Darstellung</span>
+        <div class="seg-ctrl" id="lf-farbe" role="group" aria-labelledby="lf-farbe-lbl">
+          <button type="button" class="seg-btn active" data-art="temperatur" onclick="lfFarbeSetzen('temperatur')" data-i18n="lf.farbe.temp">Temperaturfarben</button>
+          <button type="button" class="seg-btn" data-art="grau" onclick="lfFarbeSetzen('grau')" data-i18n="lf.farbe.grau">Grau</button>
+        </div></div>
+      <p style="margin:-.3rem 0 .5rem 9.5rem;font-size:.66rem;color:var(--tertiary)" data-i18n="lf.farbe.hinweis">Bereich der Lastfälle und Schraffur des Mindestabstands: oben kalt (blau), unten warm (rot).</p>
       <p id="lf-anzahl" style="margin:.4rem 0 .8rem;font-size:.72rem;color:var(--muted)"></p>
       <div style="display:flex;gap:.5rem;justify-content:flex-end">
         <button class="rf-btn" onclick="lastfallVorgabe()" data-i18n="lf.vorgabe">Vorgabe</button>
@@ -1371,7 +1365,7 @@ window.DH_VORSCHAU = true;
 
 <!-- ── Modal: Projekte ── -->
 <div class="modal-overlay" id="projects-modal" role="dialog" aria-modal="true" aria-labelledby="proj-modal-title-txt" onclick="if(event.target===this)closeProjectsModal()">
-  <div class="modal-card" style="max-width:560px">
+  <div class="modal-card proj-karte">
     <div class="modal-header">
       <div class="modal-title">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="vertical-align:-.15em;margin-right:.4rem"><path d="M1.5 4.5A1.5 1.5 0 013 3h3.586a1 1 0 01.707.293l.914.914H13A1.5 1.5 0 0114.5 5.5v6A1.5 1.5 0 0113 13H3a1.5 1.5 0 01-1.5-1.5v-7z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
@@ -1385,6 +1379,13 @@ window.DH_VORSCHAU = true;
       <span id="proj-warning-txt"><strong id="proj-warning-title">Lokale Speicherung:</strong> Projektdaten werden im Browser-Cache gespeichert und gehen beim Löschen der Browserdaten verloren. Regelmässig mit «Alles sichern» eine Sicherungsdatei erstellen.</span>
     </div>
 
+    <!-- Vorschlag A: links Projekte, rechts Speichern und Angaben zur gewählten Berechnung -->
+    <div class="proj-raster">
+      <div class="proj-links">
+    <!-- Projektliste -->
+    <div id="proj-list-container" class="proj-list"></div>
+      </div>
+      <div class="proj-rechts">
     <!-- Berechnung speichern -->
     <div class="proj-save-block">
       <div class="proj-save-section-title" id="proj-save-title" data-i18n="proj.save.title">Neue Berechnung speichern</div>
@@ -1408,9 +1409,9 @@ window.DH_VORSCHAU = true;
       <button class="proj-btn cta" id="proj-save-cta" data-i18n="proj.save.btn" onclick="saveCurrentCalc()">Speichern</button>
     </div>
 
-    <!-- Projektliste -->
-    <div id="proj-list-container" class="proj-list" style="max-height:360px"></div>
-
+        <section id="proj-detail" class="proj-detail" aria-live="polite"></section>
+      </div>
+    </div>
     <hr class="proj-separator">
 
     <div class="proj-footer">

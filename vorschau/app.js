@@ -85,6 +85,7 @@ function diagrammBildHell() {
   if (!cv) return '';
   const stil = cv.style.cssText;
   cv.style.width = DIAGRAMM_DRUCK.breite + 'px'; cv.style.height = DIAGRAMM_DRUCK.hoehe + 'px';
+  cv.style.flex = 'none'; cv.style.minHeight = '0';   // Vorschau: Layout (flex) darf die Druckhöhe nicht übersteuern
   _diagrammDruck = true;
   try { quickDraw(); return cv.toDataURL('image/png'); }
   finally { _diagrammDruck = false; cv.style.cssText = stil; quickDraw(); }
@@ -110,7 +111,7 @@ function _pdfDiagrammLegende() {
     teile.push(e(linie(F.fd, 'dotted', 2), t('pdf.leg.fd.soll')), e(linie(F.fd, 'solid', 1), t('pdf.leg.fd.ist')));
     teile.push(e(flaeche(F.hfBand, 'rgba(47,158,84,.45)'), 'hf<sub>min</sub> … hf<sub>max</sub>'));
   }
-  if (_nachweis.some(n => n.best && n.huelle)) teile.push(e(flaeche(F.lastfallBand), t('leg.lastfaelle')));
+  if (_nachweis.some(n => n.best && n.huelle)) teile.push(e(flaeche(lfLegendeHintergrund(F.lastfallBand)), t('leg.lastfaelle')));
   if (_nachweis.some(n => n.best)) teile.push(e(linie(F.hindernis, 'solid', 2), t('pdf.leg.hindernis')));
   const hasSok = getSokMumLeft() !== null || getSokMumRight() !== null;
   teile.push(`<span style="color:#62656f">Y: m ${hasSok ? t('pdf.mum.short') : t('pdf.sok.short')}</span>`);
@@ -156,7 +157,7 @@ else _appSymbolEinrichten();
 
 // Canvas-Koordinatensystem — wird bei jedem Zeichnen aktualisiert
 const view = {
-  padL: 52, padR: 50, padT: 32, padB: 38, // Randabstände in CSS-px (Vorschau: rechts Platz für das Mastschild)
+  padL: 52, padR: 50, padT: 28, padB: 58, // Randabstände in CSS-px (Vorschau: rechts Platz für das Mastschild)
   cw: 700, ch: 380,                         // CSS-Abmessungen des Canvas
   yHi: 0, scaleX: 1, scaleY: 1,            // Skalierung Realwelt → Canvas-px
   h1x: 0, h1y: 0, h2x: 0, h2y: 0,         // Ankerposition für Treffertest
@@ -529,7 +530,10 @@ function _handbuchLaden() {
 // ist nicht bedienbar (inert), ohne ids und ohne Markierungen.
 const HB_ABB = {
   kopf:       { q: () => document.querySelector('.header'), maxBreite: 900 },
-  bildschirm: { q: () => document.querySelector('.layout') },   // ganzer Arbeitsbereich, verkleinert
+  bildschirm: { q: () => document.querySelector('.layout'),    // ganzer Arbeitsbereich, verkleinert
+    // nummerierte Rahmen mit Erklärung beim Anklicken (Selektor im Original, Textschlüssel hb.mk.<name>)
+    marken: [['.sidebar', 'eingabe'], ['.canvas-view-seg', 'reiter'], ['#main-canvas', 'diagramm'], ['.probe-m-zeile', 'mess'],
+      ['#fullscreen-btn', 'voll'], ['#highlight-card', 'ergebnis'], ['#ep-box', 'ep'], ['#results', 'info'], ['.info-fuss', 'ausgabe']] },
   uebersicht: { q: () => document.getElementById('info-seite'), schmal: true },   // als schmale Kopfzeile kopiert, gut lesbar
   system:     { q: () => document.getElementById('card-title-sys')?.closest('.card'), schmal: true },
   temperatur: { q: () => document.getElementById('temp-card'), schmal: true },
@@ -552,6 +556,7 @@ function _hbAbbKopie(orig) {
     if (e.tagName === 'CANVAS') {
       const img = document.createElement('img'); img.alt = '';
       try { img.src = e.toDataURL('image/png'); } catch (_) { /* leer lassen */ }
+      if (e.dataset.hbMark) img.dataset.hbMark = e.dataset.hbMark;   // Markierung im Handbuch
       n.replaceWith(img);
     }
   });
@@ -566,15 +571,25 @@ function _hbAbbildungen() {
     const rahmen = document.createElement('div');
     rahmen.className = 'hb-abb-rahmen' + (art.schmal ? ' schmal' : '');
     rahmen.inert = true; rahmen.setAttribute('aria-hidden', 'true');
+    // Ziele der Markierungen im Original kennzeichnen (die Kopie übernimmt das Kennzeichen)
+    const markiert = [];
+    (art.marken || []).forEach(([sel, , eltern], i) => {
+      let e = orig.querySelector(sel); if (e && eltern) e = e.parentElement;
+      if (e && e.getClientRects().length) { e.dataset.hbMark = String(i + 1); markiert.push(e); }
+    });
     const kopie = _hbAbbKopie(orig), breite = Math.min(orig.getBoundingClientRect().width, art.maxBreite || Infinity);
+    markiert.forEach(e => delete e.dataset.hbMark);
     kopie.style.width = breite + 'px';
     rahmen.appendChild(kopie);
     const unter = document.createElement('figcaption');
-    unter.textContent = t('hb.abb.' + fig.dataset.abb) + ' — ' + t('hb.abb.hinweis');
-    fig.append(rahmen, unter);
+    unter.textContent = t('hb.abb.' + fig.dataset.abb) + ' — ' + t('hb.abb.hinweis') + (art.marken ? ' · ' + t('hb.mk.hinweis') : '');
+    const buehne = document.createElement('div'); buehne.className = 'hb-abb-buehne';
+    buehne.appendChild(rahmen);
+    fig.append(buehne, unter);
     // zu breit (z. B. am Handy): als verkleinertes Abbild zeigen
     const platz = rahmen.clientWidth - 16;
     if (platz > 0 && breite > platz) kopie.style.zoom = (platz / breite).toFixed(3);
+    if (art.marken) _hbMarken(fig, buehne, kopie, art.marken);
   });
 }
 
@@ -3505,8 +3520,9 @@ function updateSysModeUI(mode) {
   // Belastet-Anzeige: nur N-FL
   zeigeElement(document.getElementById('h-belastet-display'), isNfl);
 
-  // Systemhöhe sh: nur N-FL und R-FL
-  zeigeElement(document.getElementById('sh-field'), !(isEl));
+  // Systemhöhe sh: fester Wert des Kettenwerks (Betreiberdaten / eigenes Kettenwerk),
+  // in der Eingabe nicht änderbar — steht in der Übersicht unter «Eingabeparameter»
+  zeigeElement(document.getElementById('sh-field'), false);
 
   // Temperaturfelder: T1 bei R-FL ausblenden, T2 auch bei R-FL zeigen (für Eislast-Bedingung)
   zeigeElement(document.getElementById('t1-field'), !(isRfl));
@@ -4182,7 +4198,8 @@ function getProjectState() {
     'mast-km-left','mast-km-right',
     'mast-delta-sok-left','mast-delta-sok-right',
     'koord-e-left','koord-n-left','koord-e-right','koord-n-right',
-    'anmerkung'   // Vorschau: eigene Anmerkungen (Hinweise zur Berechnung)
+    'anmerkung',   // Vorschau: eigene Anmerkungen (Hinweise zur Berechnung)
+    'nw-schild-pos'   // Vorschau: Lage des Nachweis-Schilds in der Zeichnung
   ];
   const fields = {};
   FIELD_IDS.forEach(id => {
@@ -4363,7 +4380,7 @@ function _setProjectStateIntern(s) {
     'mast-km-left','mast-km-right',
     'mast-delta-sok-left','mast-delta-sok-right',
     'koord-e-left','koord-n-left','koord-e-right','koord-n-right',
-    'anmerkung'];   // Vorschau: eigene Anmerkungen
+    'anmerkung', 'nw-schild-pos'];   // Vorschau: eigene Anmerkungen, Lage Nachweis-Schild
   FIELDS.forEach(id => {
     const el = document.getElementById(id);
     if (el && flds[id] != null) el.value = flds[id];
@@ -6861,9 +6878,10 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
   ctx.textAlign = 'center'; ctx.fillStyle = DF.achse; ctx.font = `10px ${DIAGRAMM_SCHRIFT}`;
   // An den Masten stehen bei Mastangaben Name/KM — dort keine Achsenzahl (überlappten sich)
   const _mkLx = _buildMastParts('left'), _mkRx = _buildMastParts('right');
+  // Vorschau: an den Achsen steht immer das Schild (bzw. das leere Eingabefeld) — keine Achsenzahl
   [0, .25, .5, .75, 1].forEach(t => {
-    if (t === 0 && (_mkLx.num || _mkLx.km)) return;
-    if (t === 1 && (_mkRx.num || _mkRx.km)) return;
+    if (t === 0 && (_mkLx.num || _mkLx.km || !_diagrammDruck)) return;
+    if (t === 1 && (_mkRx.num || _mkRx.km || !_diagrammDruck)) return;
     const xv = t * L;
     ctx.fillText(xv.toFixed(1), cx(xv), padT + plotH + 18);
   });
@@ -6932,18 +6950,42 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
   // Bereich aller Lastfälle als leichtes Band (höchste bis tiefste Leiterlage)
   const _huelle = _nachweis.find(n => n.best && n.huelle)?.huelle;
   zeigeElement(document.getElementById('leg-lf-item'), !!_huelle);
+  { const d = document.querySelector('#leg-lf-item .legend-dot'); if (d) d.style.background = lfLegendeHintergrund(); }
   if (_huelle) {
     ctx.save(); ctx.beginPath(); ctx.rect(padL, padT, plotW, plotH); ctx.clip();
-    ctx.fillStyle = DF.lastfallBand;
-    ctx.beginPath();
-    _huelle.forEach((p, i) => i ? ctx.lineTo(cx(p.x), cy(p.max)) : ctx.moveTo(cx(p.x), cy(p.max)));
-    [..._huelle].reverse().forEach(p => ctx.lineTo(cx(p.x), cy(p.min)));
-    ctx.closePath(); ctx.fill(); ctx.restore();
+    // Vorschau: Temperaturfarben von oben (kalt, blau) nach unten (warm, rot) — oder grau
+    lfStreifen(_huelle).forEach(({ o, u, farbe }) => {
+      ctx.fillStyle = farbe || DF.lastfallBand; ctx.globalAlpha = farbe ? LF_BAND_DECKUNG : 1;
+      ctx.beginPath();
+      _huelle.forEach((p, i) => { const y = cy(p.max + (p.min - p.max) * o); i ? ctx.lineTo(cx(p.x), y) : ctx.moveTo(cx(p.x), y); });
+      [..._huelle].reverse().forEach(p => ctx.lineTo(cx(p.x), cy(p.max + (p.min - p.max) * u)));
+      ctx.closePath(); ctx.fill();
+    });
+    ctx.globalAlpha = 1; ctx.restore();
   }
+  view.hGriffe = [];   // H-Punkte zum Ziehen (Bildschirm-Lage, Messpunkt-Nummer)
   _nachweis.forEach(({ h, best, ok, unten }) => {
     if (!best) return;
     const farbe = ok === true ? DF.gut : ok === false ? DF.fehler : DF.warn;
     const P = hindernisPunkte(h.punkte);
+    // Vorschau: jeder H-Punkt mit Kote beschriftet und als Griff zum Ziehen (Raster 0.10 m)
+    (h.punkte || []).filter(p => Number.isFinite(p?.x) && Number.isFinite(p?.h) && p.x >= 0 && p.x <= L).forEach(p => {
+      const px = cx(p.x), py = cy(p.h), sp = unten ? 1 : -1;
+      if (!_diagrammDruck && p.m) view.hGriffe.push({ m: p.m, px, py });
+      ctx.save();
+      ctx.font = `600 10px ${DIAGRAMM_SCHRIFT}`;
+      const txt = `${p.m ? 'H' + p.m + ' ' : ''}${p.h.toFixed(2)}`;
+      const tw = ctx.measureText(txt).width, tx = Math.min(Math.max(px - tw / 2, padL + 2), padL + plotW - tw - 2);
+      const ty = Math.min(Math.max(py + sp * 22 + 3.5, padT + 10), padT + plotH - 3);
+      ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeStyle = DF.hg1; ctx.fillStyle = DF.hindernis;
+      ctx.strokeText(txt, tx, ty); ctx.fillText(txt, tx, ty);
+      textBoxen.push({ x: tx - 2, y: ty - 11, w: tw + 4, h: 15 });
+      if (!_diagrammDruck) {   // Griff: kleiner Ring auf dem Punkt
+        ctx.beginPath(); ctx.arc(px, py, 4.5, 0, 2 * Math.PI);
+        ctx.fillStyle = DF.hg1; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = DF.hindernis; ctx.stroke();
+      }
+      ctx.restore();
+    });
     const seite = unten ? 1 : -1;   // Schraffur auf der Seite des Hindernisses
     ctx.strokeStyle = DF.hindernis; ctx.fillStyle = DF.hindernis;
     if (h.verbinden && P.length > 1) {
@@ -6967,18 +7009,41 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
       });
     }
     // Masslinie an der massgebenden Stelle: Leiter (massgebender Lastfall) ↔ Hindernis, Wert daneben
-    const bxp = cx(best.x), yl = cy(aY(best.x, catY(best.x, best.c))), yk = cy(best.uk);
+    // Vorschau: die Markierung zeigt vom Hindernis auf die Grenze des Mindestabstands
+    // (Leiter im massgebenden Lastfall ± a_min); dazwischen fein gestrichelt der Mindestabstand
+    const bxp = cx(best.x), yLeiter = aY(best.x, catY(best.x, best.c)), yk = cy(best.uk);
+    const mc = minClearance > 0 ? minClearance : null;
+    const yl = cy(mc ? yLeiter + (unten ? -mc : mc) : yLeiter), ylL = cy(yLeiter);
     ctx.strokeStyle = farbe; ctx.fillStyle = farbe; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(bxp, yk); ctx.lineTo(bxp, yl);
     ctx.moveTo(bxp - 5, yk); ctx.lineTo(bxp + 5, yk); ctx.moveTo(bxp - 5, yl); ctx.lineTo(bxp + 5, yl); ctx.stroke();
+    if (mc) { ctx.save(); ctx.setLineDash([2, 3]); ctx.globalAlpha = .55; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(bxp, yl); ctx.lineTo(bxp, ylL); ctx.stroke(); ctx.restore(); }
     ctx.beginPath(); ctx.arc(bxp, yl, 3, 0, 2 * Math.PI); ctx.fill();
-    ctx.font = `600 10px ${DIAGRAMM_SCHRIFT}`;
-    const txt = `${h.name ? h.name + ': ' : ''}a = ${best.abstand.toFixed(2)} m ${nachweisZeichen(ok)}${ok === null ? ' ' + t('hind.mindest.fehlt.kurz') : ''}`;
-    const tw = ctx.measureText(txt).width, links = bxp + 8 + tw > padL + plotW;
-    const tx = links ? bxp - 8 - tw : bxp + 8, ty = (yk + yl) / 2 + 3.5;
-    ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.strokeStyle = DF.hg1; ctx.lineJoin = 'round';
-    ctx.strokeText(txt, tx, ty); ctx.fillText(txt, tx, ty);
-    textBoxen.push({ x: tx - 2, y: ty - 11, w: tw + 4, h: 15 });
+    // Vorschau: Hauptaussage als Schild wie bei den Messpunkten — oben gross «a = … ✓/✗»,
+    // darunter Mindestabstand und Reserve. Liegt jenseits der Grenze (verdeckt das Hindernis nicht).
+    const [z1, z2] = nachweisZeilen(best.abstand, ok, h.name);
+    ctx.font = `bold 14px ${DIAGRAMM_SCHRIFT}`; const w1 = ctx.measureText(z1).width;
+    ctx.font = `600 10px ${DIAGRAMM_SCHRIFT}`; const w2 = ctx.measureText(z2).width;
+    const boxW = Math.max(w1, w2) + 18, boxH = 40;
+    const rechts = bxp + 10 + boxW <= padL + plotW;
+    const bx = rechts ? bxp + 10 : bxp - 10 - boxW;
+    let by = yl < yk ? yl - 10 - boxH : yl + 10;   // Hindernis unten → Schild über der Grenze, sonst darunter
+    by = Math.max(padT + 4, Math.min(by, padT + plotH - boxH - 4));
+    // Schild zuletzt zeichnen (über Schraffur, Band und Kurven): als Auftrag merken
+    const _T = ctx.getTransform();
+    (_nwSchilder || (_nwSchilder = [])).push(() => {
+    ctx.save(); ctx.setTransform(_T); ctx.setLineDash([]);
+    ctx.fillStyle = DF.box; ctx.strokeStyle = farbe; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(bx, by, boxW, boxH, 6); ctx.fill(); ctx.stroke();
+    // feine Verbindung vom Schild zum Punkt an der Grenze
+    ctx.lineWidth = 1; ctx.globalAlpha = .7; ctx.beginPath();
+    ctx.moveTo(rechts ? bx : bx + boxW, Math.max(by + 6, Math.min(yl, by + boxH - 6))); ctx.lineTo(bxp + (rechts ? 3 : -3), yl); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.textAlign = 'left';
+    ctx.font = `bold 14px ${DIAGRAMM_SCHRIFT}`; ctx.fillStyle = farbe; ctx.fillText(z1, bx + 9, by + 17);
+    ctx.font = `600 10px ${DIAGRAMM_SCHRIFT}`; ctx.fillStyle = DF.achse; ctx.fillText(z2, bx + 9, by + 32);
+    ctx.restore();
+    });
+    textBoxen.push({ x: bx - 2, y: by - 2, w: boxW + 4, h: boxH + 4 });
   });
 
   // ── Chord ──
@@ -7149,43 +7214,49 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
   heightLabel(h1px, h1py, h1d, h1, 'left');
   heightLabel(h2px, h2py, h2d, h2, 'right');
 
-  // ── Mastbezeichnungen (optional) ──
+  // ── Stützpunkt-Bezeichnungen: Schild mittig unter der Aufhängeachse ──
+  // Ohne Name/KM steht am Bildschirm ein gestricheltes, leeres Feld: Klick öffnet die Eingabe.
   const _mkL = _buildMastParts('left');
   const _mkR = _buildMastParts('right');
-  if ((_mkL.num || _mkL.km) || (_mkR.num || _mkR.km)) {
-    ctx.save();
-    const lineH = 13;
-    [[_mkL, cx(0)], [_mkR, cx(L)]].forEach(([parts, npx]) => {
-      if (!parts.num && !parts.km) return;
-      const rows = [];
-      if (parts.num) rows.push({ text: parts.num,          bold: true,  size: 9 });
-      if (parts.km)  rows.push({ text: 'KM ' + parts.km,  bold: false, size: 8 });
-      let maxW = 0;
-      rows.forEach(r => {
-        ctx.font = `${r.bold ? 'bold ' : ''}${r.size}px ${DIAGRAMM_SCHRIFT}`;
-        maxW = Math.max(maxW, ctx.measureText(r.text).width);
-      });
-      const boxH = rows.length * lineH + 4;
-      const boxW = maxW + 10;
-      const nmY  = padT + plotH + 5;
-      const boxX = Math.max(padL, Math.min(npx - boxW/2, CW - padR - boxW));
-      const txtX = boxX + boxW/2;
-      ctx.fillStyle = DF.boxLeicht;
-      ctx.beginPath();
-      ctx.roundRect(boxX, nmY, boxW, boxH, 3);
-      ctx.fill();
-      ctx.strokeStyle = DF.rahmen; ctx.lineWidth = 0.8;
-      ctx.stroke();
+  view.mastFeld = {};
+  ctx.save();
+  [[_mkL, cx(0), 'left'], [_mkR, cx(L), 'right']].forEach(([parts, npx, seite]) => {
+    const leer = !parts.num && !parts.km;
+    if (leer && _diagrammDruck) return;
+    const rows = [];
+    if (parts.num) rows.push({ text: parts.num,         bold: true,  size: 12 });
+    if (parts.km)  rows.push({ text: 'KM ' + parts.km, bold: false, size: 10 });
+    const lineH = 15;
+    let maxW = 0;
+    rows.forEach(r => { ctx.font = `${r.bold ? '600 ' : ''}${r.size}px ${DIAGRAMM_SCHRIFT}`; maxW = Math.max(maxW, ctx.measureText(r.text).width); });
+    const boxW = leer ? 44 : Math.max(36, maxW + 16);
+    const boxH = leer ? 22 : rows.length * lineH + 7;
+    const nmY  = padT + plotH + 7;
+    const boxX = Math.max(2, Math.min(npx - boxW / 2, CW - boxW - 2));   // mittig auf der Achse
+    // kurzer Strich von der Achse zum Schild
+    ctx.strokeStyle = DF.rahmen; ctx.lineWidth = 1; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(npx, padT + plotH); ctx.lineTo(npx, nmY); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(boxX, nmY, boxW, boxH, 5);
+    if (leer) {
+      ctx.setLineDash([3, 3]); ctx.strokeStyle = DF.dim; ctx.globalAlpha = .55; ctx.lineWidth = 1; ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = .7;
+      ctx.fillStyle = DF.dim; ctx.font = `10px ${DIAGRAMM_SCHRIFT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(t('mast.feld.leer'), boxX + boxW / 2, nmY + boxH / 2 + .5);
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = DF.boxLeicht; ctx.fill();
+      ctx.strokeStyle = DF.rahmen; ctx.lineWidth = 1; ctx.stroke();
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
       rows.forEach((r, i) => {
-        ctx.font = `${r.bold ? 'bold ' : ''}${r.size}px ${DIAGRAMM_SCHRIFT}`;
-        ctx.fillStyle = r.bold ? DF.text2 : DF.dim;
-        ctx.fillText(r.text, txtX, nmY + 2 + i * lineH);
+        ctx.font = `${r.bold ? '600 ' : ''}${r.size}px ${DIAGRAMM_SCHRIFT}`;
+        ctx.fillStyle = r.bold ? DF.text : DF.dim;
+        ctx.fillText(r.text, boxX + boxW / 2, nmY + 4 + i * lineH + (r.bold ? 0 : 1));
       });
-    });
-    ctx.textBaseline = 'alphabetic';
-    ctx.restore();
-  }
+    }
+    view.mastFeld[seite] = { x: boxX, y: nmY, w: boxW, h: boxH };
+  });
+  ctx.textBaseline = 'alphabetic';
+  ctx.restore();
 
   // Store anchor canvas positions for hit testing
   view.h1x = h1px; view.h1y = h1py;
@@ -7399,6 +7470,15 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
   if (hasSok && minClearance !== null && _showMinClearance) {
     const cT2mc  = (sysMode === 'nfl' && c2_vem_draw) ? c2_vem_draw : c2;
     const offsets = isEl ? [+minClearance, -minClearance] : [+minClearance];
+    // Vorschau: mit Lastfällen beginnt das Band an der Lastfall-Grenze (höchste bzw. tiefste
+    // Leiterlage aller Lastfälle), sonst an der Linie T₂ — wie in der Zeichnung
+    const _hu = _nachweis.find(n => n.best && n.huelle)?.huelle;
+    const _basisMc = (x, off) => {
+      if (!_hu) return catYD(x, cT2mc);
+      const f = x / L * (_hu.length - 1), i = Math.max(0, Math.min(_hu.length - 2, Math.floor(f))), r = f - i;
+      const a0 = off > 0 ? _hu[i].max : _hu[i].min, a1 = off > 0 ? _hu[i + 1].max : _hu[i + 1].min;
+      return a0 + (a1 - a0) * r;
+    };
     ctx.save();
     // Clip auf Plot-Bereich
     ctx.beginPath();
@@ -7417,27 +7497,32 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     pctx.moveTo(patSz/2, patSz * 1.5); pctx.lineTo(patSz * 1.5, patSz/2);
     pctx.stroke();
     const pat = ctx.createPattern(patC, 'repeat');
+    // Vorschau: mit Lastfällen oben in der kalten, unten in der warmen Farbe (bzw. grau)
+    const _lfF = _hu ? lfFarben() : undefined;
+    const _mcFarbe = off => _lfF === undefined ? t2Clr : _lfF === null ? DF.dim : (off > 0 ? _lfF.oben : _lfF.unten);
+    const _mcMuster = off => {
+      if (_lfF === undefined) return pat;
+      const c = document.createElement('canvas'); c.width = c.height = patSz; const g = c.getContext('2d');
+      g.strokeStyle = _mcFarbe(off); g.lineWidth = 0.7; g.beginPath();
+      g.moveTo(0, patSz); g.lineTo(patSz, 0); g.moveTo(-patSz/2, patSz/2); g.lineTo(patSz/2, -patSz/2); g.moveTo(patSz/2, patSz * 1.5); g.lineTo(patSz * 1.5, patSz/2);
+      g.stroke(); return ctx.createPattern(c, 'repeat');
+    };
     // Schraffierte Fläche T2
     offsets.forEach(off => {
       ctx.beginPath();
       for (let i = 0; i <= 300; i++) {
         const x = (i / 300) * L;
-        const y = catYD(x, cT2mc) + off;
+        const y = _basisMc(x, off) + off;
         i === 0 ? ctx.moveTo(cx(x), cy(y)) : ctx.lineTo(cx(x), cy(y));
       }
-      if (!isEl && off > 0) {
-        // NFL/RFL: Gefahrenraum bis Diagrammunterrand
-        ctx.lineTo(cx(L), padT + plotH);
-        ctx.lineTo(cx(0), padT + plotH);
-      } else {
-        for (let i = 300; i >= 0; i--) {
-          const x = (i / 300) * L;
-          ctx.lineTo(cx(x), cy(catYD(x, cT2mc)));
-        }
+      // Band zwischen Leiter (bzw. Lastfall-Grenze) und Grenze des Mindestabstands
+      for (let i = 300; i >= 0; i--) {
+        const x = (i / 300) * L;
+        ctx.lineTo(cx(x), cy(_basisMc(x, off)));
       }
       ctx.closePath();
-      ctx.globalAlpha = 0.15;
-      ctx.fillStyle = pat;
+      ctx.globalAlpha = _lfF ? 0.22 : 0.15;
+      ctx.fillStyle = _mcMuster(off);
       ctx.fill();
       ctx.globalAlpha = 1;
     });
@@ -7446,17 +7531,17 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     ctx.lineWidth = 1;
     ctx.globalAlpha = 0.35;
     offsets.forEach(off => {
-      ctx.strokeStyle = t2Clr;
+      ctx.strokeStyle = _mcFarbe(off);
       ctx.beginPath();
       for (let i = 0; i <= 300; i++) {
         const x = (i / 300) * L;
-        const y = catYD(x, cT2mc) + off;
+        const y = _basisMc(x, off) + off;
         i === 0 ? ctx.moveTo(cx(x), cy(y)) : ctx.lineTo(cx(x), cy(y));
       }
       ctx.stroke();
     });
-    // T3 (falls vorhanden) — Schraffur + gestrichelte Randlinie
-    if (showT3 && c3) {
+    // T3 (falls vorhanden) — Schraffur + gestrichelte Randlinie (mit Lastfällen enthält das Band T₃ schon)
+    if (showT3 && c3 && !_hu) {
       const _t3Rmc = parseFloat(document.getElementById('temp3')?.value);
       const _t3Vmc = isNaN(_t3Rmc) ? 80 : _t3Rmc;
       const t3Clr  = t2TempColor(_t3Vmc);
@@ -8107,6 +8192,7 @@ function lastfallUebernehmen() {
 
 function hitTarget(px, py) {
   const R = 18;
+  for (const g of (view.hGriffe || [])) if ((px - g.px) ** 2 + (py - g.py) ** 2 < 10 * 10) return 'hp' + g.m;
   if ((px - view.h1x) ** 2 + (py - view.h1y) ** 2 < R * R) return 'h1';
   if ((px - view.h2x) ** 2 + (py - view.h2y) ** 2 < R * R) return 'h2';
   if (view.probe1CX !== null && Math.abs(px - view.probe1CX) < 8) return 'probe1';
@@ -8135,6 +8221,13 @@ function startDrag(e) {
   const { x, y } = canvasPt(e);
   const which = hitTarget(x, y);
 
+  if (/^hp[1-4]$/.test(which || '')) {
+    const i = +which.slice(2);
+    if (probeSperre[i - 1]) { meldung(t('probe.gesperrt'), 'info', 2500); return; }
+    drag = { which, startCY: y, startCX: x, startH: probeHWerte[i - 1], startX: _probeXs()[i - 1] };
+    canvas.style.cursor = 'move';
+    return;
+  }
   if (which === 'h1' || which === 'h2') {
     const startVal = parseFloat(document.getElementById(which).value) || 0;
     drag = { which, startCY: y, startVal };
@@ -8171,7 +8264,8 @@ function moveDrag(e) {
 
   if (!drag) {
     const hit = hitTarget(x, y);
-    if (hit === 'h1' || hit === 'h2')   canvas.style.cursor = 'ns-resize';
+    if (/^hp[1-4]$/.test(hit || ''))    canvas.style.cursor = 'move';
+    else if (hit === 'h1' || hit === 'h2')   canvas.style.cursor = 'ns-resize';
     else if (['probe1','probe2','probe3','probe4'].includes(hit)) canvas.style.cursor = 'ew-resize';
     else if (inPlotArea(x, y))          canvas.style.cursor = 'crosshair';
     else                                canvas.style.cursor = 'default';
@@ -8179,6 +8273,26 @@ function moveDrag(e) {
   }
 
   const snap = v => Math.round(v / 0.1) * 0.1;
+  if (/^hp[1-4]$/.test(drag.which)) {
+    // H-Punkt: Kote und Lage x im Raster 0.10 m; x bleibt zwischen den Nachbar-Messpunkten
+    const i = +drag.which.slice(2), xs = _probeXs();
+    const hNeu = +snap(drag.startH - (y - drag.startCY) / view.scaleY).toFixed(2);
+    let xNeu = snap(Math.max(0, Math.min(calcState?.L ?? Infinity, drag.startX + (x - drag.startCX) / view.scaleX)));
+    const links = xs.slice(0, i - 1).filter(v => v !== null && v !== undefined);
+    const rechts = xs.slice(i).filter(v => v !== null && v !== undefined);
+    const lo = links.length ? Math.max(...links) + 0.1 : -Infinity, hi = rechts.length ? Math.min(...rechts) - 0.1 : Infinity;
+    if (lo <= hi) xNeu = Math.min(hi, Math.max(lo, xNeu));
+    xNeu = +xNeu.toFixed(2);
+    probeHWerte[i - 1] = hNeu;
+    xs[i - 1] = xNeu; _probeXsSetzen(xs);
+    const hx = document.getElementById(`probe-h${i}`); if (hx) hx.value = hNeu.toFixed(2);
+    berechnenEntprellt();
+    tooltip.style.display = 'block';
+    tooltip.style.left = (clientX - tooltip.offsetWidth / 2) + 'px';
+    tooltip.style.top  = (clientY - 44) + 'px';
+    tooltip.textContent = `H${i} = ${hNeu.toFixed(2)} ${t('bp.mum.abbrev')} · x = ${xNeu.toFixed(2)} m`;
+    return;
+  }
   if (['probe1','probe2','probe3','probe4'].includes(drag.which)) {
     let rx = snap(realX(x));
     // Vorschau: nur zwischen den Nachbarn verschieben (M2 bleibt zwischen M1 und M3),
@@ -8223,7 +8337,9 @@ function moveDrag(e) {
 function endDrag() {
   if (!drag) return;
   const wasProbe = ['probe1','probe2','probe3','probe4'].includes(drag.which);
+  const wasH = /^hp[1-4]$/.test(drag.which);
   drag = null;
+  if (wasH) { zeigeElement(tooltip, false); canvas.style.cursor = 'default'; berechnen(); updateAllMesspunkte(); _triggerDrawingRebuild(); return; }
   zeigeElement(tooltip, false);
   canvas.style.cursor = 'default';
   if (wasProbe) {
@@ -9038,10 +9154,14 @@ function _zeichnungBauen(stripInSvg) {
       `<line x1="0" y1="${_ph}" x2="${_ph}" y2="0" stroke="${clr}" stroke-width="${_psw}"/>` +
       `<line x1="${-_hh}" y1="${_hh}" x2="${_hh}" y2="${-_hh}" stroke="${clr}" stroke-width="${_psw}"/>` +
       `<line x1="${_hh}" y1="${_ph + _hh}" x2="${_ph + _hh}" y2="${_hh}" stroke="${clr}" stroke-width="${_psw}"/>`;
+    const _lfFZ = _nachweis.some(n => n.best && n.huelle) ? lfFarben() : undefined;
+    const _mcClrZ = off => _lfFZ === undefined ? t2clr : _lfFZ === null ? Z.dim || '#8b8d97' : (off > 0 ? _lfFZ.oben : _lfFZ.unten);
     minClearDefsSvg = `<defs>
       <pattern id="${_pid2}" x="0" y="0" width="${_psz}" height="${_psz}" patternUnits="userSpaceOnUse">
         ${_hatchLines(t2clr)}
       </pattern>
+      <pattern id="mcp-lf-o" x="0" y="0" width="${_psz}" height="${_psz}" patternUnits="userSpaceOnUse">${_hatchLines(_mcClrZ(1))}</pattern>
+      <pattern id="mcp-lf-u" x="0" y="0" width="${_psz}" height="${_psz}" patternUnits="userSpaceOnUse">${_hatchLines(_mcClrZ(-1))}</pattern>
       ${c3data ? `<pattern id="${_pid3}" x="0" y="0" width="${_psz}" height="${_psz}" patternUnits="userSpaceOnUse">
         ${_hatchLines(t3clr)}
       </pattern>` : ''}
@@ -9082,8 +9202,9 @@ function _zeichnungBauen(stripInSvg) {
         let d = '';
         for (let i = 0; i <= N; i++) { const x = L * i / N; d += (i === 0 ? 'M' : 'L') + sx(x).toFixed(2) + ',' + sy(_basis(x, off) + off).toFixed(2) + ' '; }
         for (let i = N; i >= 0; i--) { const x = L * i / N; d += `L${sx(x).toFixed(2)},${sy(_basis(x, off)).toFixed(2)} `; }
-        s += `<path d="${d.trim()}Z" fill="url(#${pid})" opacity="0.35" stroke="none"/>`;
-        s += makePath(x => _basis(x, off) + off, _mcDash, _mcSw) + ` stroke="${clr}" opacity="0.45"/>`;
+        const _pidS = _hu ? (off > 0 ? 'mcp-lf-o' : 'mcp-lf-u') : pid, _clrS = _hu ? _mcClrZ(off) : clr;
+        s += `<path d="${d.trim()}Z" fill="url(#${_pidS})" opacity="0.35" stroke="none"/>`;
+        s += makePath(x => _basis(x, off) + off, _mcDash, _mcSw) + ` stroke="${_clrS}" opacity="0.45"/>`;
       });
       return s;
     };
@@ -9294,7 +9415,11 @@ function _zeichnungBauen(stripInSvg) {
   if (_huelle) {
     const pts = [..._huelle.map(p => `${sx(p.x).toFixed(2)},${sy(p.max).toFixed(2)}`),
                  ...[..._huelle].reverse().map(p => `${sx(p.x).toFixed(2)},${sy(p.min).toFixed(2)}`)];
-    lastfallSvg = `<polygon class="lastfall-band" points="${pts.join(' ')}" fill="${Z.lastfallBand}" stroke="none"/>`;
+    lastfallSvg = lfStreifen(_huelle).map(({ o, u, farbe }) => {
+      const p = [..._huelle.map(q => `${sx(q.x).toFixed(2)},${sy(q.max + (q.min - q.max) * o).toFixed(2)}`),
+                 ...[..._huelle].reverse().map(q => `${sx(q.x).toFixed(2)},${sy(q.max + (q.min - q.max) * u).toFixed(2)}`)];
+      return `<polygon class="lastfall-band" points="${p.join(' ')}" fill="${farbe || Z.lastfallBand}"${farbe ? ` fill-opacity="${LF_BAND_DECKUNG}"` : ''} stroke="none"/>`;
+    }).join('');
   }
   _nachweis.forEach(({ h, best, ok, unten }) => {
     if (!best) return;
@@ -9322,20 +9447,24 @@ function _zeichnungBauen(stripInSvg) {
         obstSvg += `<polygon points="${ox.toFixed(2)},${(oy - seite * ta).toFixed(2)} ${(ox - tb).toFixed(2)},${(oy - seite * 0.2 * symSc).toFixed(2)} ${(ox + tb).toFixed(2)},${(oy - seite * 0.2 * symSc).toFixed(2)}" fill="${obsClr}" opacity="0.85"/>`;
       });
     }
-    const bx = sx(best.x), by = sy(best.uk), ly = sy(absY(best.x, catY(best.x, best.c)));
+    const _mcN = minClearance > 0 ? minClearance : null, _yLtr = absY(best.x, catY(best.x, best.c));
+    const bx = sx(best.x), by = sy(best.uk), ly = sy(_mcN ? _yLtr + (unten ? -_mcN : _mcN) : _yLtr), lyL = sy(_yLtr);
     // Masslinie an der massgebenden Stelle: Leiter ↔ Hindernis mit Endstrichen, Wert daneben
     const tk = 1.2 * symSc, msw = (0.45 * symSc).toFixed(3);
     obstSvg += `<line x1="${bx.toFixed(2)}" y1="${by.toFixed(2)}" x2="${bx.toFixed(2)}" y2="${ly.toFixed(2)}" stroke="${farbe}" stroke-width="${msw}"/>`
       + `<line x1="${(bx - tk).toFixed(2)}" y1="${by.toFixed(2)}" x2="${(bx + tk).toFixed(2)}" y2="${by.toFixed(2)}" stroke="${farbe}" stroke-width="${msw}"/>`
       + `<line x1="${(bx - tk).toFixed(2)}" y1="${ly.toFixed(2)}" x2="${(bx + tk).toFixed(2)}" y2="${ly.toFixed(2)}" stroke="${farbe}" stroke-width="${msw}"/>`
-      + `<circle cx="${bx.toFixed(2)}" cy="${ly.toFixed(2)}" r="${(0.9 * symSc).toFixed(2)}" fill="${farbe}"/>`;   // Leiter im massgebenden Lastfall
+      + (_mcN ? `<line x1="${bx.toFixed(2)}" y1="${ly.toFixed(2)}" x2="${bx.toFixed(2)}" y2="${lyL.toFixed(2)}" stroke="${farbe}" stroke-width="${(0.3 * symSc).toFixed(3)}" stroke-dasharray="${(0.6 * symSc).toFixed(2)} ${(0.9 * symSc).toFixed(2)}" opacity="0.6"/>` : '')
+      + `<circle cx="${bx.toFixed(2)}" cy="${ly.toFixed(2)}" r="${(0.9 * symSc).toFixed(2)}" fill="${farbe}"/>`;   // Grenze des Mindestabstands (massgebender Lastfall)
     const links = best.x > L * 0.7;
     // Zweizeilig: Abstand, darunter der massgebende Lastfall (die Zeile «massgebend …» unter dem
     // Diagramm ist in der Zeichnung nicht sichtbar). Zeile 2 folgt beim Ausweichen (tspan[data-zeile]).
     const _ax = (bx + (links ? -1.6 : 1.6) * symSc).toFixed(2), _ax2 = (bx + (links ? 1.6 : -1.6) * symSc).toFixed(2);
     const _ae = parseFloat(fs(2.2)), _fall = best.fall ? escHtml(_lastfallText(best.fall)) : '';
     const _ay = (by + ly) / 2 + 0.8 * symSc - (_fall ? _ae * 0.55 : 0);
-    obstSvg += `<text class="zl-schieb" data-x2="${_ax2}" data-a2="${links ? 'start' : 'end'}" x="${_ax}" y="${_ay.toFixed(2)}" text-anchor="${links ? 'end' : 'start'}" font-size="${fs(2.2)}" font-weight="700" fill="${farbe}" stroke="${Z.hg}" stroke-width="${(0.5 * symSc).toFixed(3)}" paint-order="stroke">${escHtml(h.name ? h.name + ': ' : '')}a = ${best.abstand.toFixed(2)} m ${nachweisZeichen(ok)}${_fall ? `<tspan data-zeile="2" x="${_ax}" dy="${(_ae * 1.15).toFixed(2)}" font-size="${fs(1.9)}" font-weight="500">${_fall}</tspan>` : ''}</text>`;
+    // Vorschau: Nachweis als Schild wie im Diagramm — per Ziehen verschiebbar (Lage im Projekt
+    // gespeichert, gilt auch im PDF), Doppelklick setzt zurück. Feine Linie zum Punkt an der Grenze.
+    obstSvg += _nwSchildSvg({ bx, ly, by, links, farbe, fs, Z, symSc, zeilen: [...nachweisZeilen(best.abstand, ok, h.name), _fall ? _lastfallText(best.fall) : null].filter(Boolean) });
   });
 
   // Footer: scale bars + legend (PDF only)
@@ -9395,7 +9524,9 @@ function _zeichnungBauen(stripInSvg) {
       lx += 34;
     }
     if (_huelle) {
-      s += `<rect x="${lx.toFixed(1)}" y="${(lY - 1.2).toFixed(1)}" width="${lw}" height="2.4" fill="${Z.lastfallBand}" stroke="#ccc" stroke-width="0.2"/>`;
+      { const F = lfFarben();
+        s += F ? `<rect x="${lx.toFixed(1)}" y="${(lY - 1.2).toFixed(1)}" width="${lw}" height="1.2" fill="${F.oben}" fill-opacity="0.45"/><rect x="${lx.toFixed(1)}" y="${lY.toFixed(1)}" width="${lw}" height="1.2" fill="${F.unten}" fill-opacity="0.45"/>`
+          : `<rect x="${lx.toFixed(1)}" y="${(lY - 1.2).toFixed(1)}" width="${lw}" height="2.4" fill="${Z.lastfallBand}" stroke="#ccc" stroke-width="0.2"/>`; }
       s += `<text x="${(lx+lw+2).toFixed(1)}" y="${ltY}" font-size="2.2" fill="#888">${t('leg.lastfaelle')}</text>`;
       lx += 34;
     }
@@ -9460,7 +9591,7 @@ function _zeichnungBauen(stripInSvg) {
     if (showFd) legHtml += `<div class="dl-item">${_legLine(fdClr, '', false, true)} <span>${t('leg.fd2')}</span></div>`;
     if (c3data) legHtml += `<div class="dl-item">${_legLine(t3clr, '4 2.5')} <span style="color:${t3clr}">${t(_el ? 'leg.leiter3' : 'leg.ts3')} = ${t3v}°C</span></div>`;
     else if (t3gleichT2) legHtml += `<div class="dl-item"><span style="color:var(--muted)">${t(_el ? 'leg.leiter3' : 'leg.ts3')} = ${(v => isNaN(v) ? 80 : v)(parseFloat(document.getElementById('temp3')?.value))}°C ${t('draw.t3.gleich')}</span></div>`;
-    if (_huelle) legHtml += `<div class="dl-item"><span style="display:inline-block;width:22px;height:9px;border-radius:2px;background:${Z.lastfallBand};border:1px solid var(--border)"></span> <span>${t('leg.lastfaelle')}</span></div>`;
+    if (_huelle) legHtml += `<div class="dl-item"><span style="display:inline-block;width:22px;height:9px;border-radius:2px;background:${lfLegendeHintergrund(Z.lastfallBand)};border:1px solid var(--border)"></span> <span>${t('leg.lastfaelle')}</span></div>`;
     if (hfOk) legHtml += `<div class="dl-item">${_legLine(Z.hfMin, '4 2')} <span style="color:${Z.hfMin}">hf<sub>min</sub></span> / <span style="color:${Z.hfMax}">hf<sub>max</sub></span> <span style="color:var(--muted)">(${escHtml(sysName(hfEingabe.typ))}, c = ${hfEingabe.c} m)</span></div>`;
     else if (hfZ?.fehler) legHtml += `<div class="dl-item"><span style="color:${Z.schlecht}">${escHtml(t('draw.hf.fehler'))}</span></div>`;
     // Massstab am Bildschirm (wie im PDF)
@@ -11443,7 +11574,7 @@ function export3dFragen(art, mitWahl = false) {
   m.innerHTML = `<div class="modal-card exp3d-karte">
     <div class="modal-header"><div class="modal-title" id="exp3d-titel">${t(art === 'dxf' ? 'exp3d.titel.dxf' : 'exp3d.titel.ifc')}</div>
       <button class="modal-close" type="button" onclick="document.getElementById('exp3d-modal').classList.remove('open')" title="${t('ui.schliessen')}" aria-label="${t('ui.schliessen')}">✕</button></div>
-    ${mitWahl ? `<div class="seg-ctrl exp3d-format" role="group" aria-label="${t('exp3d.format')}"><button type="button" class="seg-btn${art === 'ifc' ? ' active' : ''}" onclick="try{localStorage.setItem('dh_exp3d_art','ifc')}catch(_){};export3dFragen('ifc', true)">IFC (BIM)</button><button type="button" class="seg-btn${art === 'dxf' ? ' active' : ''}" onclick="try{localStorage.setItem('dh_exp3d_art','dxf')}catch(_){};export3dFragen('dxf', true)">3D-DXF</button></div>` : ''}
+    ${mitWahl ? `<div class="seg-ctrl exp3d-format" role="group" aria-label="${t('exp3d.format')}"><button type="button" class="seg-btn${art === 'dxf' ? ' active' : ''}" onclick="try{localStorage.setItem('dh_exp3d_art','dxf')}catch(_){};export3dFragen('dxf', true)">3D-DXF</button><button type="button" class="seg-btn${art === 'ifc' ? ' active' : ''}" onclick="try{localStorage.setItem('dh_exp3d_art','ifc')}catch(_){};export3dFragen('ifc', true)">IFC (BIM)</button></div>` : ''}
     <p class="exp3d-text">${t('exp3d.immer')}</p>
     <div class="exp3d-liste">${zeilen}</div>
     <div class="rf-knoepfe"><button class="rf-btn" type="button" onclick="document.getElementById('exp3d-modal').classList.remove('open')">${t('rf.abbrechen')}</button>
@@ -11464,7 +11595,7 @@ function _exp3dLos(art) {
 function _lastfallKurven() {
   if (!lastfaelleAktiv) return [];
   return lastfaelle(lastfallEinst, sysMode).map(f => {
-    try { const r = rechneFall({ T2: f.T, wearPct: f.abgenutzt ? currentWearMax : 0, zl: f.zl }); return r.oben ? { f, c: r.oben } : null; }
+    try { const r = rechneFall({ T2: f.T, wearPct: f.abgenutzt ? currentWearMax : 0, zl: f.zl }); return r.oben ? { f, c: r.oben, z: r.z, e: r.e } : null; }
     catch (_) { return null; }
   }).filter(Boolean);
 }
@@ -11488,8 +11619,8 @@ function exportDxf(opt = {}) {
     punkte: Array.from({ length: N + 1 }, (_, i) => { const x = L * i / N; return P(x, catY(x, c1)); }) });
   if (opt.masten !== false) {
     if (!achse) {   // Masten nur ohne Koordinaten: mit Koordinaten ist der Mast nicht am Aufhängepunkt
-      linien.push({ layer: 'MAST', punkte: [P(0, 0), P(0, h1)] });
-      linien.push({ layer: 'MAST', punkte: [P(L, 0), P(L, h2)] });
+      linien.push({ layer: 'STUETZPUNKT', punkte: [P(0, 0), P(0, h1)] });
+      linien.push({ layer: 'STUETZPUNKT', punkte: [P(L, 0), P(L, h2)] });
     }
     if (hasSok) linien.push({ layer: 'SOK', punkte: [P(0, 0), P(L, 0)] });
   }
@@ -13051,7 +13182,9 @@ function _kartenTitel() {
 }
 (function () {
   const hw = document.getElementById('ungeprueft-hw'), leiste = document.querySelector('.karten-leiste');
-  if (hw && leiste) leiste.after(hw);
+  // Startwert-Hinweis schwebt unter der Kopfzeile der Eingabe (nimmt keinen Platz ein,
+  // nichts springt beim Ein- und Ausblenden); Klick auf den Hinweis legt ihn in den i-Knopf
+  if (hw && leiste) { leiste.appendChild(hw); hw.addEventListener('click', () => { clearTimeout(_hwTimer); _hwEinklappen(); }); }
   // Abschnitte sind nicht mehr einklappbar (Wunsch des Nutzers): alter Zustand weg
   try { localStorage.removeItem(_KARTEN_KEY); } catch (_) { /* egal */ }
   if (typeof calcState !== 'undefined' && calcState) statuszeileAktualisieren();
@@ -13117,6 +13250,20 @@ function infoSeiteAktualisieren() {
   if (ok(c.H_Ts_ub)) z(t('info.hts'), `${fN(c.H_Ts_ub, 0)} N`);
   if (sysMode !== 'el' && ok(c.H_Fd)) z(t('info.hfd'), `${fN(c.H_Fd, 0)} N`);
   if (ok(c.Lm) && c.spanMode === 'ruling') z(t('info.lm'), `${f3(c.Lm)} m`);
+  // Änderung T₂ gegenüber dem Ausgangszustand T₁ (früher als Leiste unter den Ergebnissen)
+  let deltaLeg = '';
+  if (c.c1 && c.c2) {
+    const vz = v => (v > 0 ? '+' : v < 0 ? '−' : '±');
+    const pct = (v, r) => r ? ` (${vz(v)}${Math.abs(v / r * 100).toFixed(1)} %)` : '';
+    const f2 = (c.flCombo && c.c2_vem) ? c.c2_vem.sag : c.c2.sag;
+    const df = f2 - c.c1.sag, dH = c.c2.H - c.c1.H;
+    const ts = sysMode === 'el' ? '' : ' Ts';
+    z(t('kw.delta.f') + ts, `${vz(df)}${f3(Math.abs(df))} m${pct(df, c.c1.sag)}`);
+    z(t('kw.delta.h') + ts, `${vz(dH)}${fN(Math.abs(dH), 0)} N${pct(dH, c.c1.H)}`);
+    if (ok(c.alpha) && ok(c.deltaT)) z('α·ΔT', `${vz(c.alpha * c.deltaT)}${Math.abs(c.alpha * c.deltaT * 1e6).toFixed(1)}·10⁻⁶`);
+    const tf = v => `${vz(v)}${Math.abs(v)} °C`;
+    deltaLeg = `<p class="info-legende">${t('kw.delta.leg').replace('{t2}', tf(c.T2)).replace('{t1}', tf(c.T1)).replace('{dt}', `${vz(c.deltaT)}${Math.abs(c.deltaT)}`)}</p>`;
+  }
   const wb = document.getElementById('warn-box');
   const hinweise = wb && !wb.classList.contains('hidden') && wb.textContent.trim() ? escHtml(wb.innerText.trim()).replace(/\n/g, '<br>') : t('info.keine');
   const links = [['hb-eingabe', 'hb.toc.2'], ['hb-verfahren', 'hb.toc.3'], ['hb-werkzeuge', 'hb.toc.6'], ['hb-beispiel', 'hb.toc.7']]
@@ -13128,7 +13275,7 @@ function infoSeiteAktualisieren() {
     + (ep.some(p => p.art) ? `<p class="info-legende">${t('ann.legende')}</p>` : '');
   const anm = document.getElementById('anm-box'); anm?.remove();
   el.innerHTML = _lastfallTabelle()
-    + `<section class="info-abschnitt"><h2>${t('info.kennwerte')}</h2><table class="info-tab">${zeilen.join('')}</table></section>`
+    + `<section class="info-abschnitt"><h2>${t('info.kennwerte')}</h2><table class="info-tab">${zeilen.join('')}</table>${deltaLeg}</section>`
     + `<section class="info-abschnitt"><h2>${t('info.hinweise')}</h2><p class="info-text">${hinweise}</p></section>`
     + `<section class="info-abschnitt"><h2>${t('info.handbuch')}</h2><div class="info-links">${links}</div></section>`;
   const hw = el.querySelectorAll('.info-abschnitt')[el.querySelectorAll('.info-abschnitt').length - 2];
@@ -13155,6 +13302,7 @@ function eingabeparameterListe() {
   const ausProjekt = !!opt?.dataset?.ausProjekt, eigen = !isEl && String(sel?.value || '').startsWith('custom_');
   add(t('card.system'), sysName(sysMode));
   add(t(isEl ? 'sys.material' : 'sys.kombination'), leiter + (ausProjekt ? ` (${t('bd.aus.projekt')})` : eigen ? ` (${t('ann.eigen')})` : ''), ausProjekt || eigen ? 'abw' : '');
+  if (!isEl && c.sh > 0) add(t('par.sh'), `${fN(c.sh, 2)} m`);
   if (isNfl || isEl) add(t('ep.ba'), t(elBerechnungsart === 'starr' ? 'par.ba.starr' : 'par.ba.ausg'), elBerechnungsart === 'starr' ? 'abw' : '');
   if (spanMode === 'ruling') add(t('info.lm'), `${fN(c.Lm, 2)} m (${t('ann.felder').replace('{n}', spanCount)})`);
   else add(t('val.feld.L'), `${fN(c.L, 2)} m`);
@@ -13193,32 +13341,33 @@ ungeprueftAnzeigen = function () { const r = _ungeprueftAnzeigenOrig.apply(this,
 function _hwEinklappen() {
   const hw = document.getElementById('ungeprueft-hw'), k = document.getElementById('hw-knopf');
   if (!hw || !k || _hwZu) return;
-  const fertig = () => { _hwZu = true; _hwStand(); k.classList.remove('hw-puls'); void k.offsetWidth; k.classList.add('hw-puls'); };
-  if (hw.classList.contains('hw-weg') || hw.style.display === 'none' || !hw.getClientRects().length) { fertig(); return; }
-  k.hidden = false;
+  const puls = () => { k.classList.remove('hw-puls'); void k.offsetWidth; k.classList.add('hw-puls'); };
+  const sichtbar = !hw.classList.contains('hw-weg') && hw.style.display !== 'none' && hw.getClientRects().length;
+  if (!sichtbar || !hw.animate || _bewegungAus()) { _hwZu = true; _hwStand(); puls(); return; }
+  // Der schwebende Hinweis fliegt in den i-Knopf (er liegt über dem Inhalt — nichts verschiebt sich)
+  k.hidden = false; k.style.visibility = 'hidden';
   const a = hw.getBoundingClientRect(), b = k.getBoundingClientRect();
-  if (!hw.animate || matchMedia('(prefers-reduced-motion: reduce)').matches || !b.width) { fertig(); return; }
+  if (!b.width) { k.style.visibility = ''; _hwZu = true; _hwStand(); puls(); return; }
   const dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2);
-  k.style.visibility = 'hidden';
+  hw.getAnimations().forEach(x => x.cancel());
   hw.animate([
-    { transform: 'none', opacity: 1, borderRadius: '6px' },
-    { transform: `translate(${dx}px, ${dy}px) scale(${(b.width / a.width).toFixed(3)}, ${(b.height / a.height).toFixed(3)})`, opacity: .2, borderRadius: '50%' },
-  ], { duration: 550, easing: 'cubic-bezier(.4, 0, .2, 1)' }).onfinish = () => { k.style.visibility = ''; fertig(); };
+    { transform: 'none', opacity: 1, borderRadius: '10px' },
+    { transform: `translate(${dx}px, ${dy}px) scale(${(b.width / a.width).toFixed(3)}, ${(b.height / a.height).toFixed(3)})`, opacity: .15, borderRadius: '50%' },
+  ], { duration: 560, easing: 'cubic-bezier(.4, 0, .2, 1)' }).onfinish = () => { k.style.visibility = ''; _hwZu = true; _hwStand(); puls(); };
 }
 function hwOeffnen() {
   const hw = document.getElementById('ungeprueft-hw'), k = document.getElementById('hw-knopf');
   const b = k && !k.hidden ? k.getBoundingClientRect() : null;
   _hwZu = false; _hwStand();
-  // Umkehrung des Einklappens: der Hinweis wächst aus dem i-Knopf heraus
-  if (hw && b && b.width && hw.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  // Umkehrung: der Hinweis wächst schwebend aus dem i-Knopf heraus
+  if (hw && b && b.width && hw.animate && !_bewegungAus() && hw.getClientRects().length) {
     const a = hw.getBoundingClientRect();
-    if (a.width) {
-      const dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2);
-      hw.animate([
-        { transform: `translate(${dx}px, ${dy}px) scale(${(b.width / a.width).toFixed(3)}, ${(b.height / a.height).toFixed(3)})`, opacity: .2, borderRadius: '50%' },
-        { transform: 'none', opacity: 1, borderRadius: '6px' },
-      ], { duration: 450, easing: 'cubic-bezier(.22, 1, .3, 1)' });
-    }
+    const dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2);
+    hw.getAnimations().forEach(x => x.cancel());
+    hw.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(${(b.width / a.width).toFixed(3)}, ${(b.height / a.height).toFixed(3)})`, opacity: .15, borderRadius: '50%' },
+      { transform: 'none', opacity: 1, borderRadius: '10px' },
+    ], { duration: 480, easing: 'cubic-bezier(.22, 1, .3, 1)' });
   }
   clearTimeout(_hwTimer); _hwTimer = setTimeout(_hwEinklappen, 6000);
 }
@@ -13230,7 +13379,7 @@ var _hindInfoOffen = false;
 function hindInfoUmschalten() {
   _hindInfoOffen = !_hindInfoOffen;
   const p = document.getElementById('hind-legende'), k = document.getElementById('hind-info-knopf');
-  if (p) p.hidden = !_hindInfoOffen;
+  if (p) { if (_hindInfoOffen) { p.hidden = false; _gleitEin(p); } else _gleitAus(p, () => { p.hidden = true; }); }
   if (k) k.setAttribute('aria-expanded', String(_hindInfoOffen));
 }
 
@@ -13392,16 +13541,21 @@ function _lastfallTabelle() {
   const nw = (_nachweis || []).find(n => n.best);
   const sL = getSokMumLeft(), sR = getSokMumRight(), L = calcState?.L;
   const sok = sL !== null || sR !== null ? (x => (sL ?? sR) + ((sR ?? sL) - (sL ?? sR)) * x / L) : null;
+  const mitFd = sysMode !== 'el';   // Fahrdraht nur bei Kettenwerk
   const zeilen = kurven.map((k, i) => {
     let a = null;
     if (nw && sok) { const r = abstandHindernis(x => kettenY(k.c, x) + sok(x), nw.h.punkte, nw.h.verbinden, L, nw.unten); a = r ? r.abstand : null; }
     const mass = nw?.best?.fall === k.f || (nw?.best && Math.abs((a ?? 1e9) - nw.best.abstand) < 1e-9);
+    const abn = k.f.abgenutzt ? currentWearMax : 0, hFd = k.e?.H_Fd;
+    // Lastfall-Text ohne «neu / abgenutzt» — das steht in der Spalte Abnutzung
+    const lfText = mitFd ? [`${k.f.aktuell ? t('lf.aktuell') + ' ' : ''}${k.f.T < 0 ? '−' : k.f.T > 0 ? '+' : ''}${Math.abs(k.f.T)} °C`]
+      .concat(k.f.zl > 0 ? [t('lf.eis.kurz').replace('{zl}', fN(k.f.zl, 0))] : []).join(', ') : _lastfallText(k.f);
     return `<tr class="lf-reihe${_lfAnsicht === i ? ' aktiv' : ''}${mass ? ' mass' : ''}" tabindex="0" role="button" aria-pressed="${_lfAnsicht === i}" onclick="lastfallZeigen(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();lastfallZeigen(${i})}">
-      <td>${escHtml(_lastfallText(k.f))}</td><td>${f3(k.c.sag)}</td><td>${fN(k.c.H, 0)}</td>${nw ? `<td>${a === null ? '—' : fN(a, 2)}</td>` : ''}</tr>`;
+      <td><span class="lf-punkt" style="background:${lfFarben() ? lfTon(k.f.T) : 'var(--tertiary)'}"></span>${escHtml(lfText)}</td><td>${f3(k.c.sag)}</td><td>${fN(k.c.H, 0)}</td>${mitFd ? `<td>${abn} %</td><td>${hFd > 0 ? fN(hFd, 0) : '—'}</td>` : ''}${nw ? `<td>${a === null ? '—' : fN(a, 2)}</td>` : ''}</tr>`;
   }).join('');
   return `<section class="info-abschnitt"><h2>${t('lf.tab.titel')}</h2>
-    <table class="info-tab lf-tab"><thead><tr><th>${t('exp3d.lastfall')}</th><th>f [m]</th><th>H [N]</th>${nw ? '<th>a [m]</th>' : ''}</tr></thead><tbody>${zeilen}</tbody></table>
-    <p class="info-legende">${t('lf.tab.hinweis')}</p></section>`;
+    <table class="info-tab lf-tab"><thead><tr><th>${t('exp3d.lastfall')}</th><th>f [m]</th><th>H [N]</th>${mitFd ? `<th title="${escHtml(t('lf.tab.abn.titel'))}">${t('lf.tab.abn')}</th><th title="${escHtml(t('lf.tab.hfd.titel'))}">${t('lf.tab.hfd')}</th>` : ''}${nw ? '<th>a [m]</th>' : ''}</tr></thead><tbody>${zeilen}</tbody></table>
+    <p class="info-legende">${mitFd ? t('lf.tab.legende.fd') + ' ' : ''}${t('lf.tab.hinweis')}</p></section>`;
 }
 function lastfallZeigen(i) {
   _lfAnsicht = _lfAnsicht === i ? null : i;
@@ -13412,8 +13566,11 @@ function lastfallZeigen(i) {
 function lastfallZuruecksetzen() { _lfAnsicht = null; infoSeiteAktualisieren(); quickDraw(); }
 const _drawCanvasOrig = drawCanvas;
 drawCanvas = function () {
+  _nwSchilder = [];
   const r = _drawCanvasOrig.apply(this, arguments);
   try { _lastfallUeberlagern(); } catch (e) { _spur('Lastfall-Anzeige', e, 'debug'); }
+  try { _nwSchilder.forEach(f => f()); } catch (e) { _spur('Nachweis-Schild', e, 'debug'); }
+  _nwSchilder = [];
   return r;
 };
 function _lastfallUeberlagern() {
@@ -13426,7 +13583,7 @@ function _lastfallUeberlagern() {
   const sok = x => mitSok ? (sL ?? sR) + ((sR ?? sL) - (sL ?? sR)) * x / L : 0;
   const cx = x => view.padL + x * view.scaleX, cy = y => view.padT + (view.yHi - y) * view.scaleY;
   ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--warn').trim() || '#9a7b1a';
+  ctx.strokeStyle = lfFarben() ? lfTon(k.f.T) : (getComputedStyle(document.documentElement).getPropertyValue('--text2').trim() || '#3a3c48');
   ctx.lineWidth = 3; ctx.setLineDash([]); ctx.beginPath();
   for (let i = 0; i <= 120; i++) { const x = L * i / 120, y = kettenY(k.c, x) + sok(x); i ? ctx.lineTo(cx(x), cy(y)) : ctx.moveTo(cx(x), cy(y)); }
   ctx.stroke(); ctx.restore();
@@ -13441,7 +13598,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
-  ['Vorschau', '2026-11-28', ['Neues Design: drei Bereiche, Übersicht mit Ergebnis und Eingabeparametern, Statuszeile, Griffe, 3D-Export mit Auswahl und Mindestabstand-Zylinder, Lastfälle als Tabelle, eigene Anmerkungen.', 'Nouveau design : trois zones, aperçu avec résultat et paramètres, ligne d’état, poignées, export 3D avec choix et cylindre de distance minimale, cas de charge en tableau, remarques personnelles.', 'Nuovo design: tre aree, panoramica con risultato e parametri, riga di stato, maniglie, esportazione 3D con scelta e cilindro della distanza minima, casi di carico in tabella, note proprie.']],
+  ['Vorschau', '2026-11-28', ['Neues Design: drei Bereiche, Übersicht mit Ergebnis und Eingabeparametern, Statuszeile, Griffe, 3D-Export mit Auswahl und Mindestabstand-Zylinder, Lastfälle als Tabelle in Temperaturfarben, eigene Anmerkungen, weiche Bewegungen, Stützpunkt statt Mast, H-Punkte mit Kote zum Ziehen, Nachweis mit Reserve.', 'Nouveau design : trois zones, aperçu avec résultat et paramètres, ligne d’état, poignées, export 3D avec choix et cylindre de distance minimale, cas de charge en tableau et en couleurs de température, notes personnelles, mouvements fluides, support au lieu de mât, points H cotés et déplaçables, vérification avec réserve.', 'Nuovo design: tre aree, panoramica con risultato e parametri, riga di stato, maniglie, esportazione 3D con scelta e cilindro della distanza minima, casi di carico in tabella e in colori di temperatura, annotazioni proprie, movimenti fluidi, sostegno invece di palo, punti H quotati e trascinabili, verifica con riserva.']],
   ['v6.7', '2026-11-28', ['Systemdesign wie «Vierendeel», Systemschrift, Schriftstufen; Zoom-Tasten der Zeichnung repariert.', 'Design système comme «Vierendeel», police système, niveaux de taille ; boutons de zoom du dessin réparés.', 'Design di sistema come «Vierendeel», carattere di sistema, livelli di dimensione; pulsanti di zoom del disegno riparati.']],
   ['v6.6', '2026-11-27', ['Handbuch als eigener Knopf mit Abbildungen aus der App; Hinweise in eigener Farbe.', 'Manuel avec bouton propre et illustrations tirées de l’application ; remarques en couleur propre.', 'Manuale con pulsante proprio e illustrazioni dall’applicazione; note con colore proprio.']],
   ['v6.5', '2026-11-27', ['«Gerechnet mit», markierte Startwerte, Rückfrage vor PDF mit Beispielwerten; Mindestabstand a ist Pflicht für den Nachweis.', '«Calculé avec», valeurs de départ marquées, confirmation avant PDF avec valeurs d’exemple ; la distance minimale a est obligatoire.', '«Calcolato con», valori iniziali evidenziati, conferma prima del PDF con valori di esempio; la distanza minima a è obbligatoria.']],
@@ -13466,3 +13623,438 @@ function protokollOeffnen() {
     <table class="info-tab prot-tab"><tbody>${PROTOKOLL.map(([v, d, tx]) => `<tr><td><strong>${v}</strong><br><span class="prot-datum">${d.split('-').reverse().join('.')}</span></td><td>${escHtml(tx[li])}</td></tr>`).join('')}</tbody></table></div>`;
   m.classList.add('open');
 }
+
+// ── Bewegung: weich gleiten statt springen ──────────────────────────────────
+// Hinweise und Blöcke in den Seitenleisten öffnen und schliessen mit einer
+// Höhenbewegung; der Inhalt darunter gleitet mit. Der Zustand (sichtbar/verborgen)
+// gilt sofort — beim Schliessen schrumpft nur ein Platzhalter mit einer Kopie.
+function _bewegungAus() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+let _gleitBereit = false;
+setTimeout(() => { _gleitBereit = true; }, 1500);
+const _GLEIT_KURVE = 'cubic-bezier(.22, 1, .3, 1)';
+function _gleitKopie(el) {
+  const k = el.cloneNode(true);
+  k.removeAttribute('id'); k.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  k.setAttribute('aria-hidden', 'true'); k.inert = true;
+  return k;
+}
+function _gleitEin(el, opt = {}) {
+  if (!el || !el.animate || _bewegungAus()) return;
+  el.getAnimations().forEach(a => a.cancel());
+  const h = el.offsetHeight; if (!h) return;
+  const cs = getComputedStyle(el);
+  const alt = el.style.overflow, altF = el.style.flexShrink; el.style.overflow = 'hidden'; el.style.flexShrink = '0';
+  const an = el.animate([
+    { height: '0px', paddingTop: '0px', paddingBottom: '0px', marginTop: '0px', marginBottom: '0px', boxSizing: 'border-box', opacity: 0 },
+    { height: h + 'px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, marginTop: cs.marginTop, marginBottom: cs.marginBottom, boxSizing: 'border-box', opacity: opt.verdeckt ? 0 : 1 },
+  ], { duration: opt.dauer || 340, easing: _GLEIT_KURVE });
+  const ende = () => { el.style.overflow = alt; el.style.flexShrink = altF; };
+  an.onfinish = ende; an.oncancel = ende;
+  return an;
+}
+function _gleitAus(el, verstecken, opt = {}) {
+  if (!el || !el.animate || _bewegungAus() || !el.getClientRects().length) { verstecken(); return; }
+  el.getAnimations().forEach(a => a.cancel());
+  const cs = getComputedStyle(el), h = el.offsetHeight;
+  const mt = cs.marginTop, mb = cs.marginBottom;
+  const platz = document.createElement('div');
+  platz.className = 'gleit-platz'; platz.setAttribute('aria-hidden', 'true');
+  Object.assign(platz.style, { height: h + 'px', marginTop: mt, marginBottom: mb, marginLeft: cs.marginLeft, marginRight: cs.marginRight });
+  if (!opt.ohneKopie) { const k = _gleitKopie(el); k.style.margin = '0'; platz.appendChild(k); }
+  el.before(platz);
+  verstecken();
+  platz.animate([
+    { height: h + 'px', marginTop: mt, marginBottom: mb, opacity: 1 },
+    { height: '0px', marginTop: '0px', marginBottom: '0px', opacity: 0 },
+  ], { duration: opt.dauer || 300, easing: 'cubic-bezier(.4, 0, .2, 1)' }).onfinish = () => platz.remove();
+}
+function _gleitDarf(el) {
+  if (!_gleitBereit || !el.isConnected || _bewegungAus() || !el.animate) return false;
+  if (!el.closest('.sidebar, #info-seite, .modal-card')) return false;
+  if (/absolute|fixed/.test(getComputedStyle(el).position)) return false;   // schwebend: verschiebt nichts
+  if (/^(TR|TD|TH|TBODY|THEAD|SPAN|BUTTON|OPTION|LABEL|INPUT|SELECT|svg|SUB|SUP|B|STRONG|EM|A)$/.test(el.tagName)) return false;
+  const par = el.parentElement;
+  if (!par || !par.getClientRects().length) return false;
+  const pd = getComputedStyle(par);
+  return pd.display === 'block' || pd.display === 'flow-root' || (/flex/.test(pd.display) && pd.flexDirection.startsWith('column'));
+}
+const _zeigeElementOrig = zeigeElement;
+zeigeElement = function (el, sichtbar) {
+  if (!el || !_gleitDarf(el)) return _zeigeElementOrig(el, sichtbar);
+  const war = el.style.display !== 'none' && el.getClientRects().length > 0;
+  if (!!sichtbar === war) return _zeigeElementOrig(el, sichtbar);
+  if (sichtbar) { _zeigeElementOrig(el, true); if (el.getClientRects().length) _gleitEin(el); }
+  else _gleitAus(el, () => _zeigeElementOrig(el, false));
+};
+// Aufklappbare Blöcke (<details>) in Seitenleisten, Übersicht und Fenstern
+document.addEventListener('click', e => {
+  const s = e.target.closest('summary'); const d = s?.parentElement;
+  if (!d || d.tagName !== 'DETAILS' || e.defaultPrevented || !d.closest('.sidebar, #info-seite, .modal-card') || _bewegungAus() || !d.animate) return;
+  e.preventDefault();
+  d.getAnimations().forEach(a => a.cancel());
+  const h0 = d.offsetHeight, oeffnen = !d.open;
+  d.open = true; const hAuf = d.offsetHeight;
+  d.open = false; const hZu = d.offsetHeight;
+  d.open = true;
+  d.classList.add('gleitet');
+  const an = d.animate([{ height: h0 + 'px', boxSizing: 'border-box' }, { height: (oeffnen ? hAuf : hZu) + 'px', boxSizing: 'border-box' }],
+    { duration: oeffnen ? 360 : 280, easing: oeffnen ? _GLEIT_KURVE : 'cubic-bezier(.4, 0, .2, 1)' });
+  an.onfinish = () => { d.classList.remove('gleitet'); if (!oeffnen) d.open = false; };
+  an.oncancel = () => d.classList.remove('gleitet');
+});
+
+// Auswahlleisten: ein «Daumen» gleitet zur gewählten Taste (statt umzuspringen)
+(function () {
+  const offen = new Set(); let geplant = 0;
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(e => e.forEach(x => vormerken(x.target.closest('.seg-ctrl')))) : null;
+  function setzen(seg) {
+    if (!seg || !seg.isConnected) return;
+    let d = seg.querySelector(':scope > .seg-daumen');
+    if (!d) {
+      d = document.createElement('span'); d.className = 'seg-daumen'; d.setAttribute('aria-hidden', 'true');
+      seg.prepend(d); seg.classList.add('mit-daumen');
+      if (ro) { ro.observe(seg); }
+    }
+    if (ro) seg.querySelectorAll(':scope > .seg-btn').forEach(b => { if (!b._daumenRo) { b._daumenRo = true; ro.observe(b); } });
+    const b = seg.querySelector(':scope > .seg-btn.active');
+    if (!b || !b.offsetWidth) { d.style.opacity = '0'; return; }
+    const unter = seg.classList.contains('canvas-view-seg');
+    const x = b.offsetLeft, w = b.offsetWidth, y = unter ? b.offsetTop + b.offsetHeight - 2 : b.offsetTop, h = unter ? 2 : b.offsetHeight;
+    Object.assign(d.style, { width: w + 'px', height: h + 'px', transform: `translate(${x}px, ${y}px)`, opacity: '1' });
+    if (!seg.classList.contains('daumen-bereit')) requestAnimationFrame(() => requestAnimationFrame(() => seg.classList.add('daumen-bereit')));
+  }
+  function vormerken(seg) {
+    if (!seg) return; offen.add(seg);
+    if (!geplant) geplant = requestAnimationFrame(() => { geplant = 0; const l = [...offen]; offen.clear(); l.forEach(setzen); });
+  }
+  function start() {
+    document.querySelectorAll('.seg-ctrl').forEach(vormerken);
+    new MutationObserver(liste => {
+      for (const m of liste) {
+        if (m.type === 'attributes') { if (m.target.classList?.contains('seg-btn')) vormerken(m.target.parentElement?.closest('.seg-ctrl')); continue; }
+        if (m.target.classList?.contains('seg-ctrl')) { vormerken(m.target); continue; }
+        m.addedNodes.forEach(n => { if (n.nodeType !== 1) return;
+          if (n.classList.contains('seg-ctrl')) vormerken(n);
+          else if (n.firstElementChild) n.querySelectorAll('.seg-ctrl').forEach(vormerken); });
+      }
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
+// ── Handbuch: nummerierte Rahmen in der Abbildung «Aufbau des Bildschirms» ──
+// Klick auf eine Nummer (oder auf einen Eintrag der Legende) zeigt die Erklärung
+// in einem kleinen Fenster neben dem Rahmen.
+function _hbMarken(fig, buehne, kopie, marken) {
+  // erst setzen, wenn die Bilder (Diagramm) geladen sind — vorher stimmt die Lage nicht
+  const bilder = [...kopie.querySelectorAll('img')].map(i => (i.decode ? i.decode() : Promise.resolve()).catch(() => {}));
+  Promise.all(bilder).then(() => requestAnimationFrame(() => { if (buehne.isConnected) _hbMarkenSetzen(fig, buehne, kopie, marken); }));
+}
+// sichtbarer Teil eines Elements: an Bereichen mit Bildlauf/Abschnitt der Kopie beschneiden
+function _hbSichtbar(e, kopie, rB) {
+  let r = e.getBoundingClientRect(), l = r.left, o = r.top, re = r.right, u = r.bottom;
+  for (let a = e.parentElement; a && a !== kopie.parentElement; a = a.parentElement) {
+    const cs = getComputedStyle(a);
+    if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+      const q = a.getBoundingClientRect(); l = Math.max(l, q.left); o = Math.max(o, q.top); re = Math.min(re, q.right); u = Math.min(u, q.bottom);
+    }
+  }
+  l = Math.max(l, rB.left); o = Math.max(o, rB.top); re = Math.min(re, rB.right); u = Math.min(u, rB.bottom);
+  return { left: l, top: o, width: re - l, height: u - o };
+}
+function _hbMarkenSetzen(fig, buehne, kopie, marken) {
+  const r0 = buehne.getBoundingClientRect();
+  const ebene = document.createElement('div'); ebene.className = 'hb-marken';
+  const liste = document.createElement('ol'); liste.className = 'hb-marken-liste';
+  [...kopie.querySelectorAll('[data-hb-mark]')].sort((a, b) => a.dataset.hbMark - b.dataset.hbMark).forEach(e => {
+    const n = +e.dataset.hbMark, key = marken[n - 1][1];
+    const r = _hbSichtbar(e, kopie, r0); if (r.width < 6 || r.height < 6) return;
+    const m = document.createElement('button');
+    m.type = 'button'; m.className = 'hb-marke'; m.dataset.n = n;
+    Object.assign(m.style, { left: (r.left - r0.left) + 'px', top: (r.top - r0.top) + 'px', width: r.width + 'px', height: r.height + 'px' });
+    m.innerHTML = `<span class="hb-marke-nr">${n}</span>`;
+    m.setAttribute('aria-label', `${n}: ${t('hb.mk.' + key + '.t')}`);
+    m.addEventListener('click', ev => { ev.stopPropagation(); _hbMarkeZeigen(buehne, n, key); });
+    ebene.appendChild(m);
+    const li = document.createElement('li');
+    li.innerHTML = `<button type="button" class="hb-marken-eintrag"><span class="hb-marke-nr">${n}</span><span><strong>${escHtml(t('hb.mk.' + key + '.t'))}</strong> — ${escHtml(t('hb.mk.' + key + '.x'))}</span></button>`;
+    li.firstElementChild.addEventListener('click', () => { _hbMarkeZeigen(buehne, n, key); buehne.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+    liste.appendChild(li);
+  });
+  buehne.appendChild(ebene);
+  buehne.addEventListener('click', ev => { if (!ev.target.closest('.hb-pop')) _hbMarkeZeigen(buehne, null); });
+  fig.appendChild(liste);
+}
+function _hbMarkeZeigen(buehne, n, key) {
+  buehne.querySelector('.hb-pop')?.remove();
+  const alt = buehne.querySelector('.hb-marke.aktiv');
+  buehne.querySelectorAll('.hb-marke.aktiv').forEach(m => m.classList.remove('aktiv'));
+  if (n === null || (alt && +alt.dataset.n === n)) return;
+  const m = buehne.querySelector(`.hb-marke[data-n="${n}"]`); if (!m) return;
+  m.classList.add('aktiv');
+  const pop = document.createElement('div'); pop.className = 'hb-pop'; pop.setAttribute('role', 'note');
+  pop.innerHTML = `<div class="hb-pop-kopf"><span class="hb-marke-nr">${n}</span><strong>${escHtml(t('hb.mk.' + key + '.t'))}</strong>
+    <button type="button" class="hb-pop-zu" aria-label="${escHtml(t('ui.schliessen'))}" title="${escHtml(t('ui.schliessen'))}">✕</button></div><p>${escHtml(t('hb.mk.' + key + '.x'))}</p>`;
+  pop.querySelector('.hb-pop-zu').addEventListener('click', () => _hbMarkeZeigen(buehne, null));
+  buehne.appendChild(pop);
+  // neben den Rahmen legen: rechts, sonst links, sonst darunter — immer innerhalb der Abbildung
+  const B = buehne.clientWidth, H = buehne.clientHeight, w = pop.offsetWidth, h = pop.offsetHeight;
+  const x = m.offsetLeft, y = m.offsetTop, mw = m.offsetWidth, mh = m.offsetHeight;
+  let left = x + mw + 10, top = y + Math.min(12, mh / 2);
+  if (left + w > B - 6) left = x - w - 10;
+  if (left < 6) { left = Math.min(Math.max(6, x + 12), B - w - 6); top = y + Math.min(mh, 40) + 8; }
+  top = Math.max(6, Math.min(top, H - h - 6));
+  Object.assign(pop.style, { left: left + 'px', top: top + 'px' });
+}
+// Fensterbreite geändert, Handbuch offen: Abbildungen (und Rahmen) neu aufbauen
+let _hbGroesseT = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(_hbGroesseT);
+  _hbGroesseT = setTimeout(() => { if (document.getElementById('handbuch-modal')?.classList.contains('open')) { try { _hbAbbildungen(); } catch (_) { /* egal */ } } }, 250);
+});
+
+// ── Stützpunkt-Schild im Diagramm: Klick öffnet die Eingabe von Name und KM ──
+(function () {
+  const cv = document.getElementById('main-canvas'); if (!cv) return;
+  const treffer = e => {
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    for (const seite of ['left', 'right']) {
+      const f = view.mastFeld?.[seite];
+      if (f && x >= f.x - 3 && x <= f.x + f.w + 3 && y >= f.y - 3 && y <= f.y + f.h + 3) return seite;
+    }
+    return null;
+  };
+  const sperren = e => { if (treffer(e)) { e.stopImmediatePropagation(); e.preventDefault(); } };
+  cv.addEventListener('mousedown', sperren, true);
+  cv.addEventListener('click', e => { const s = treffer(e); if (s) { e.stopImmediatePropagation(); e.preventDefault(); mastFeldBearbeiten(s); } }, true);
+  cv.parentElement?.addEventListener('mousemove', e => { if (e.target === cv && treffer(e)) cv.style.cursor = 'pointer'; });
+  cv.addEventListener('touchend', e => {
+    const p = e.changedTouches?.[0]; if (!p) return;
+    const s = treffer(p); if (s) { e.preventDefault(); mastFeldBearbeiten(s); }
+  }, { capture: true, passive: false });
+})();
+function mastFeldBearbeiten(seite) {
+  document.getElementById('mast-feld-edit')?.remove();
+  const cv = document.getElementById('main-canvas'), f = view.mastFeld?.[seite]; if (!cv || !f) return;
+  const r = cv.getBoundingClientRect();
+  const idN = seite === 'left' ? 'mast-num-left' : 'mast-num-right', idK = seite === 'left' ? 'mast-km-left' : 'mast-km-right';
+  const n = document.getElementById(idN), k = document.getElementById(idK);
+  const box = document.createElement('div'); box.id = 'mast-feld-edit'; box.className = 'mast-feld-edit';
+  box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', t(seite === 'left' ? 'mast.feld.li' : 'mast.feld.re'));
+  box.innerHTML = `<div class="mfe-titel">${t(seite === 'left' ? 'mast.feld.li' : 'mast.feld.re')}</div>
+    <label>${t('mast.feld.name')}<input type="text" class="mfe-n" value="${escHtml(n?.value || '')}" placeholder="Nr." autocomplete="off"></label>
+    <label>KM<input type="text" class="mfe-k" value="${escHtml(k?.value || '')}" placeholder="000.000" autocomplete="off"></label>
+    <div class="mfe-knoepfe"><button type="button" class="rf-btn mfe-ab">${t('rf.abbrechen')}</button><button type="button" class="rf-btn pri mfe-ok">OK</button></div>`;
+  document.body.appendChild(box);
+  const bw = box.offsetWidth, bh = box.offsetHeight;
+  let left = r.left + f.x + f.w / 2 - bw / 2, top = r.top + f.y - bh - 8;
+  left = Math.max(8, Math.min(left, innerWidth - bw - 8)); if (top < 8) top = r.top + f.y + f.h + 8;
+  Object.assign(box.style, { left: left + 'px', top: top + 'px' });
+  const zu = () => { box.remove(); document.removeEventListener('pointerdown', aussen, true); };
+  const ok = () => {
+    if (n) { n.value = box.querySelector('.mfe-n').value.trim(); n.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (k) { const v = box.querySelector('.mfe-k').value.trim(); k.value = v ? kmFormat(v) : ''; k.dispatchEvent(new Event('change', { bubbles: true })); }
+    zu(); if (typeof berechnen === 'function') berechnen();
+  };
+  const aussen = e => { if (!box.contains(e.target)) zu(); };
+  setTimeout(() => document.addEventListener('pointerdown', aussen, true), 0);
+  box.querySelector('.mfe-ok').addEventListener('click', ok);
+  box.querySelector('.mfe-ab').addEventListener('click', zu);
+  box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } else if (e.key === 'Escape') { e.preventDefault(); zu(); } });
+  box.querySelector('.mfe-n').focus(); box.querySelector('.mfe-n').select();
+}
+
+// Beschriftung der Nachweismarke: «a = 0.75 m ≥ 0.50 m ✓ · Reserve 0.25 m» bzw. «… < … ✗ · fehlt …»
+function nachweisText(a, ok) {
+  if (!(minClearance > 0)) return `a = ${a.toFixed(2)} m ${nachweisZeichen(ok)} ${t('hind.mindest.fehlt.kurz')}`;
+  const r = a - minClearance;
+  return `a = ${a.toFixed(2)} m ${r >= 0 ? '≥' : '<'} ${minClearance.toFixed(2)} m ${nachweisZeichen(ok)} · ${t(r >= 0 ? 'nw.reserve' : 'nw.fehlt')} ${Math.abs(r).toFixed(2)} m`;
+}
+
+// ── Lastfälle in Temperaturfarben (oben kalt = blau, unten warm = rot) oder grau ──
+// Einstellung im Fenster «Lastfälle», bleibt im Gerät.
+const LF_BAND_DECKUNG = 0.2;
+function _lfGrau() { try { return localStorage.getItem('dh_lf_farbe') === 'grau'; } catch (_) { return false; } }
+// null = grau; sonst Farben der kältesten (oben) und wärmsten (unten) Temperatur
+function lfFarben() {
+  if (_lfGrau()) return null;
+  const T = (lastfaelle(lastfallEinst, sysMode) || []).map(f => f.T).filter(Number.isFinite);
+  if (!T.length) return null;
+  const kalt = Math.min(...T), warm = Math.max(...T);
+  return { kalt, warm, oben: lfTon(kalt), unten: lfTon(warm), bei: f => lfTon(kalt + (warm - kalt) * f) };
+}
+// Band in Streifen von oben (o = 0, höchste Leiterlage) nach unten (u = 1); farbe null = grau
+function lfStreifen(huelle, n = 10) {
+  const F = lfFarben();
+  if (!F || !huelle) return [{ o: 0, u: 1, farbe: null }];
+  return Array.from({ length: n }, (_, k) => ({ o: k / n, u: (k + 1) / n, farbe: F.bei((k + .5) / n) }));
+}
+function lfLegendeHintergrund(grau = 'rgba(95,97,108,.35)') {
+  const F = lfFarben();
+  return F ? `linear-gradient(to bottom, color-mix(in srgb, ${F.oben} 45%, transparent), color-mix(in srgb, ${F.unten} 45%, transparent))` : grau;
+}
+function lfFarbeSetzen(art) {
+  try { localStorage.setItem('dh_lf_farbe', art === 'grau' ? 'grau' : 'temperatur'); } catch (_) { /* voll */ }
+  document.querySelectorAll('#lf-farbe .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.art === (art === 'grau' ? 'grau' : 'temperatur')));
+  quickDraw();
+  if (typeof _triggerDrawingRebuild === 'function') _triggerDrawingRebuild();
+  if (typeof infoSeiteAktualisieren === 'function') infoSeiteAktualisieren();
+}
+(function () {
+  const o = window.openLastfaelle;
+  if (typeof o === 'function') window.openLastfaelle = function () { const r = o.apply(this, arguments); lfFarbeSetzen(_lfGrau() ? 'grau' : 'temperatur'); return r; };
+})();
+
+// Schild der Nachweismarke: Zeile 1 «a = 0.67 m ✓», Zeile 2 «≥ 0.50 m · Reserve 0.17 m · H-Punkte»
+function nachweisZeilen(a, ok, name) {
+  const z1 = `a = ${a.toFixed(2)} m ${nachweisZeichen(ok)}`;
+  const n = name ? ' · ' + name : '';
+  if (!(minClearance > 0)) return [z1, t('hind.mindest.fehlt.kurz') + n];
+  const r = a - minClearance;
+  return [z1, `${r >= 0 ? '≥' : '<'} ${minClearance.toFixed(2)} m · ${t(r >= 0 ? 'nw.reserve' : 'nw.fehlt')} ${Math.abs(r).toFixed(2)} m${n}`];
+}
+
+// Lastfall-Farben: Temperaturfarbe, leicht entsättigt (ruhiger als die Kurvenfarben)
+var _nwSchilder;   // Aufträge für Nachweis-Schilder (siehe drawCanvas-Hülle)
+function lfTon(T) { return t2TempColor(T).replace(/hsl\((\d+),(\d+)%/, (_, h, sat) => `hsl(${h},${Math.round(sat * 0.8)}%`); }
+
+// ── Fenster «Datei» (Vorschlag A): links Projekte, rechts Angaben zur gewählten Berechnung ──
+// Die Liste baut das Modul Projekte; hier wird sie nach jedem Aufbau ergänzt
+// (Auswahl per Klick, Doppelklick lädt) und rechts die Angaben gezeigt.
+let _projWahl = null;
+function _projIdAus(item) {
+  const b = item.querySelector('[onclick*="loadProjectById"]');
+  return b ? (b.getAttribute('onclick').match(/loadProjectById\('([^']+)'\)/) || [])[1] || null : null;
+}
+function _projListeErgaenzen() {
+  const c = document.getElementById('proj-list-container'); if (!c) return;
+  const meta = Projekte.getProjMeta();
+  if (_projWahl && !meta.some(m => m.id === _projWahl)) _projWahl = null;
+  if (!_projWahl) _projWahl = Projekte.aktuelleProjektId && meta.some(m => m.id === Projekte.aktuelleProjektId) ? Projekte.aktuelleProjektId : null;
+  c.querySelectorAll('.proj-item').forEach(it => {
+    const id = _projIdAus(it); if (!id) return;
+    it.dataset.id = id;
+    it.classList.toggle('gewaehlt', id === _projWahl);
+    if (!it.dataset.wahl) {
+      it.dataset.wahl = '1';
+      it.addEventListener('click', e => { if (e.target.closest('button, input, select')) return; projWaehlen(id); });
+      it.addEventListener('dblclick', e => { if (e.target.closest('button, input, select')) return; loadProjectById(id); });
+      // Tastatur: der Name ist bedienbar (Eingabe wählt aus)
+      const n = it.querySelector('.proj-item-name');
+      if (n) { n.tabIndex = 0; n.setAttribute('role', 'button');
+        n.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); projWaehlen(id); } }); }
+    }
+  });
+  _projDetail();
+}
+function projWaehlen(id) {
+  _projWahl = id;
+  document.querySelectorAll('#proj-list-container .proj-item').forEach(it => it.classList.toggle('gewaehlt', it.dataset.id === id));
+  _projDetail();
+}
+function _projDetail() {
+  const el = document.getElementById('proj-detail'); if (!el) return;
+  const meta = Projekte.getProjMeta(), m = meta.find(x => x.id === _projWahl);
+  if (!m) { el.innerHTML = `<h3 class="proj-det-titel">${t('proj.det.titel')}</h3><p class="proj-det-leer">${t('proj.det.leer')}</p>`; return; }
+  let st = null; try { st = JSON.parse(localStorage.getItem('dh_project_' + m.id) || 'null'); } catch (_) { st = null; }
+  const f = st?.fields || {}, gruppe = meta.find(g => g.id === m.parentId);
+  const zahl = (v, d = 2, e = '') => (v !== undefined && v !== '' && Number.isFinite(+v) ? `${(+v).toFixed(d)}${e}` : null);
+  const temp = v => (v !== undefined && v !== '' && Number.isFinite(+v) ? `${+v > 0 ? '+' : +v < 0 ? '−' : ''}${Math.abs(+v)} °C` : null);
+  const sys = st?.sysMode;
+  const selId = sys === 'el' ? 'el-material-select' : 'preset-select', wert = f[selId];
+  const opt = wert ? [...(document.getElementById(selId)?.options || [])].find(o => o.value === wert) : null;
+  const zeilen = [
+    [t('card.system'), sys ? sysName(sys) : null],
+    [t(sys === 'el' ? 'sys.material' : 'sys.kombination'), opt ? opt.textContent.trim().replace(/^★\s*/, '') : (wert || null)],
+    [t('val.feld.L'), zahl(f.span, 2, ' m')],
+    ['h₁ / h₂', f.h1 !== undefined ? `${zahl(f.h1) ?? '—'} / ${zahl(f.h2) ?? '—'} m` : null],
+    ['T₁ / T₂', f.temp1 !== undefined ? `${temp(f.temp1) ?? '—'} / ${temp(f.temp2) ?? '—'}` : null],
+    [t('proj.det.a'), zahl(f['hind-min'], 2, ' m')],
+    [t('proj.det.stp'), [f['mast-num-left'], f['mast-num-right']].some(Boolean) ? `${f['mast-num-left'] || '—'} – ${f['mast-num-right'] || '—'}` : null],
+  ].filter(([, v]) => v !== null && v !== undefined && v !== '');
+  const anm = (f.anmerkung || '').trim();
+  const aktiv = m.id === Projekte.aktuelleProjektId;
+  const gruppen = meta.filter(g => g.isGroup && g.id !== m.parentId);
+  el.innerHTML = `<h3 class="proj-det-titel">${t('proj.det.titel')}</h3>
+    <div class="proj-det-kopf"><strong class="proj-det-name">${escHtml(m.name)}</strong>${aktiv ? `<span class="proj-det-aktiv">${t('proj.det.geladen')}</span>` : ''}
+      <button type="button" class="proj-rename-btn" onclick="renameEntry('${m.id}')" title="${escHtml(t('ui.umbenennen'))}" aria-label="${escHtml(t('ui.umbenennen'))}"><svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M11.5 2.5l2 2-8 8H3.5v-2l8-8z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button></div>
+    <p class="proj-det-meta">${escHtml(gruppe ? gruppe.name : t('proj.det.ohne'))} · ${t('ui.gespeichert.am')} ${new Date(m.updatedAt).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })}</p>
+    ${zeilen.length ? `<table class="info-tab proj-det-tab">${zeilen.map(([a, b]) => `<tr><td>${escHtml(a)}</td><td>${escHtml(b)}</td></tr>`).join('')}</table>` : ''}
+    ${anm ? `<p class="proj-det-anm"><span>${t('anm.titel')}</span>${escHtml(anm)}</p>` : ''}
+    <div class="proj-det-knoepfe">
+      <button type="button" class="proj-btn pri" onclick="loadProjectById('${m.id}')">${t('ui.laden')}</button>
+      <button type="button" class="proj-btn" onclick="exportProjectById('${m.id}')">${t('ui.export')}</button>
+      ${gruppen.length ? `<select class="proj-move-sel" aria-label="${escHtml(t('ui.zu.projekt.titel'))}" onchange="moveToGroup('${m.id}',this.value);this.value=''"><option value="">${t('ui.zu.projekt')}</option>${gruppen.map(g => `<option value="${escHtml(g.id)}">${escHtml(g.name)}</option>`).join('')}</select>` : ''}
+      <button type="button" class="proj-btn danger" onclick="deleteProjectById('${m.id}')">${t('ui.loeschen')}</button>
+    </div>`;
+}
+(function () {
+  const o = window.openProjectsModal;
+  window.openProjectsModal = function () { _projWahl = null; const r = o.apply(this, arguments); _projListeErgaenzen(); return r; };
+  // Das Fenster steht im HTML nach dem Skript: Beobachter erst nach dem Laden der Seite setzen
+  const start = () => { const c = document.getElementById('proj-list-container'); if (c) new MutationObserver(() => _projListeErgaenzen()).observe(c, { childList: true }); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
+// ── Nachweis-Schild in der Zeichnung (SVG) ──
+// Lage: Standard jenseits der Grenze des Mindestabstands; Versatz in Schrift-Einheiten
+// (fs(1)) aus dem Feld #nw-schild-pos («dx,dy»), damit Bildschirm und PDF gleich liegen.
+function _nwSchildVersatz() {
+  const v = (document.getElementById('nw-schild-pos')?.value || '').split(',').map(Number);
+  return v.length === 2 && v.every(Number.isFinite) ? { dx: v[0], dy: v[1] } : { dx: 0, dy: 0 };
+}
+function _nwSchildSvg({ bx, ly, by, links, farbe, fs, Z, symSc, zeilen }) {
+  const u = parseFloat(fs(1)), e1 = parseFloat(fs(2.6)), e2 = parseFloat(fs(1.9));
+  const pad = 1.1 * u, zh1 = e1 * 1.15, zh2 = e2 * 1.3;
+  const w = Math.max(zeilen[0].length * e1 * 0.56, ...zeilen.slice(1).map(z => z.length * e2 * 0.53)) + 2 * pad;
+  const h = pad * 1.6 + zh1 + (zeilen.length - 1) * zh2;
+  const v = _nwSchildVersatz();
+  let x0 = links ? bx - 2 * u - w : bx + 2 * u;
+  let y0 = ly < by ? ly - 1.5 * u - h : ly + 1.5 * u;
+  x0 += v.dx * u; y0 += v.dy * u;
+  const zx = Math.max(x0, Math.min(bx, x0 + w)), zy = Math.max(y0, Math.min(ly, y0 + h));   // nächster Randpunkt
+  const sw = (0.35 * symSc).toFixed(3);
+  let t = `<g class="nw-schild" data-u="${u.toFixed(4)}" style="cursor:move">`
+    + `<line x1="${zx.toFixed(2)}" y1="${zy.toFixed(2)}" x2="${bx.toFixed(2)}" y2="${ly.toFixed(2)}" stroke="${farbe}" stroke-width="${(0.25 * symSc).toFixed(3)}" opacity="0.7"/>`
+    + `<rect x="${x0.toFixed(2)}" y="${y0.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(0.9 * u).toFixed(2)}" fill="${Z.hg}" stroke="${farbe}" stroke-width="${sw}"/>`;
+  let yy = y0 + pad * 0.8 + e1 * 0.95;
+  t += `<text x="${(x0 + pad).toFixed(2)}" y="${yy.toFixed(2)}" font-size="${fs(2.6)}" font-weight="700" fill="${farbe}">${escHtml(zeilen[0])}</text>`;
+  zeilen.slice(1).forEach(z => { yy += zh2; t += `<text x="${(x0 + pad).toFixed(2)}" y="${yy.toFixed(2)}" font-size="${fs(1.9)}" font-weight="500" fill="${Z.massL}">${escHtml(z)}</text>`; });
+  return t + '</g>';
+}
+// Ziehen am Bildschirm (Zeichnung): Maus/Finger, Lage als Versatz merken und neu zeichnen
+(function () {
+  let zug = null;
+  const start = () => {
+    const c = document.getElementById('scale-svg-container'); if (!c) return;
+    c.addEventListener('pointerdown', e => {
+      const g = e.target.closest('.nw-schild'); if (!g) return;
+      e.stopPropagation(); e.preventDefault();
+      const svg = g.ownerSVGElement, m = svg.getScreenCTM();
+      zug = { g, x: e.clientX, y: e.clientY, k: m ? m.a : 1, u: parseFloat(g.dataset.u) || 1, v: _nwSchildVersatz(), id: e.pointerId };
+      g.setPointerCapture?.(e.pointerId);
+    }, true);
+    c.addEventListener('mousedown', e => { if (e.target.closest('.nw-schild')) e.stopPropagation(); }, true);
+    c.addEventListener('pointermove', e => {
+      if (!zug) return; e.preventDefault();
+      const dx = (e.clientX - zug.x) / zug.k, dy = (e.clientY - zug.y) / zug.k;
+      zug.g.setAttribute('transform', `translate(${dx.toFixed(2)},${dy.toFixed(2)})`);
+      zug.d = { dx, dy };
+    }, true);
+    const ende = () => {
+      if (!zug) return;
+      const d = zug.d; const v = zug.v; const u = zug.u; zug = null;
+      if (!d) return;
+      const f = document.getElementById('nw-schild-pos');
+      if (f) f.value = `${(v.dx + d.dx / u).toFixed(2)},${(v.dy + d.dy / u).toFixed(2)}`;
+      _triggerDrawingRebuild();
+    };
+    c.addEventListener('pointerup', ende, true); c.addEventListener('pointercancel', ende, true);
+    c.addEventListener('dblclick', e => {
+      if (!e.target.closest('.nw-schild')) return;
+      const f = document.getElementById('nw-schild-pos'); if (f) f.value = '';
+      _triggerDrawingRebuild();
+    }, true);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
