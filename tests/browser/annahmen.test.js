@@ -157,6 +157,8 @@ test('Handbuch: eigener Knopf in der Kopfzeile; Abbildungen aus der App, nicht b
     assert.equal(await knopf.isVisible(), true);
     await knopf.click();
     await seite.waitForFunction(() => document.querySelector('#hb-text figure.hb-abb:not([hidden]) .hb-abb-rahmen'));
+    // v7: Abbildungen zur Abstandsprüfung rechnen kurz das Beispiel — warten, bis die Eingaben zurück sind
+    await seite.waitForFunction(() => !_hbBeispielLaeuft);
     const r = await seite.evaluate(() => {
       const figs = [...document.querySelectorAll('#hb-text figure.hb-abb')];
       const sichtbar = figs.filter(f => f.getClientRects().length);
