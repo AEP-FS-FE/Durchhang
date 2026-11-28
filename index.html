@@ -135,6 +135,11 @@
     <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 1 1.1 3.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><polyline points="2.5,4.5 2.5,8 6,8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span data-i18n="ui.reset">Zurücksetzen</span>
   </button>
+  <div class="kopf-menu-trenner" role="separator"></div>
+  <button class="share-item" type="button" onclick="beispielAbstandLaden()">
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1.5 5C5 11 11 11 14.5 5M8 1.5v4M6 3.5h4"/></svg>
+    <span data-i18n="bsp.menue">Beispiel: Abstandsnachweis</span>
+  </button>
 </div>
 
 <div id="share-menu" style="display:none;position:fixed;z-index:1100;background:var(--bg);border:1px solid var(--border);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.12);min-width:215px;overflow:hidden">
@@ -142,19 +147,20 @@
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3 12h10M8 3v7m0 0L5 7m3 3 3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               Berechnung PDF
             </button>
-            <button class="share-item" onclick="exportDxf();closeShareMenu()">
-              <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2L14 5.5V10.5L8 14L2 10.5V5.5L8 2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 2V14M2 5.5L14 5.5M2 10.5L14 10.5" stroke="currentColor" stroke-width="1" stroke-linejoin="round" opacity="0.5"/></svg>
-              <span data-i18n="exp.dxf">3D-DXF</span>
-            </button>
-            <button class="share-item" onclick="exportIfc();closeShareMenu()">
-              <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2L14 5.5V10.5L8 14L2 10.5V5.5L8 2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 8L14 5.5M8 8L2 5.5M8 8V14" stroke="currentColor" stroke-width="1" stroke-linejoin="round" opacity="0.5"/></svg>
-              <span data-i18n="exp.ifc">IFC4 (BIM)</span>
-            </button>
-            <div style="height:1px;background:var(--border);margin:.1rem 0"></div>
-            <button class="share-item" id="share-item-draw-pdf" onclick="closeShareMenu();pdfMitPruefung('zeichnung')">
+<button class="share-item" id="share-item-draw-pdf" onclick="closeShareMenu();pdfMitPruefung('zeichnung')">
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3 12h10M8 3v7m0 0L5 7m3 3 3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               Zeichnung PDF
             </button>
+            <div style="height:1px;background:var(--border);margin:.1rem 0"></div>
+            <button class="share-item" onclick="export3dFragen('dxf')">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2L14 5.5V10.5L8 14L2 10.5V5.5L8 2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 2V14M2 5.5L14 5.5M2 10.5L14 10.5" stroke="currentColor" stroke-width="1" stroke-linejoin="round" opacity="0.5"/></svg>
+              <span data-i18n="exp.dxf">3D-DXF</span>
+            </button>
+            <button class="share-item" onclick="export3dFragen('ifc')">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2L14 5.5V10.5L8 14L2 10.5V5.5L8 2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 8L14 5.5M8 8L2 5.5M8 8V14" stroke="currentColor" stroke-width="1" stroke-linejoin="round" opacity="0.5"/></svg>
+              <span data-i18n="exp.ifc">IFC4 (BIM)</span>
+            </button>
+            
             <button class="share-item" id="share-foto-dl" onclick="fotoSaveImage();closeShareMenu()" style="display:none">
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3 12h10M8 3v7m0 0L5 7m3 3 3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               Fotoaufnahme PNG
@@ -166,10 +172,11 @@
   <!-- ── Sidebar ── -->
   <aside class="sidebar">
     <div class="sidebar-scroll">
+    <div class="karten-leiste"><span class="panel-name" data-i18n="seite.eingabe">Eingabe</span><button type="button" class="seite-knopf" onclick="seiteKlappen('links')" data-i18n-title="seite.links.zu" title="Eingabe einklappen" data-i18n-aria="seite.links.zu" aria-label="Eingabe einklappen"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2.5L4 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" id="hw-knopf" class="hw-knopf" onclick="hwOeffnen()" hidden data-i18n-title="ungeprueft.knopf" title="Hinweis zu den Startwerten" data-i18n-aria="ungeprueft.knopf" aria-label="Hinweis zu den Startwerten"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.3" stroke="currentColor" stroke-width="1.4"/><path d="M8 7.2v4M8 4.8v.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
 
     <!-- 1. System & Kombination -->
     <div class="card">
-      <p id="ungeprueft-hw" class="ungeprueft-hw" role="note" style="display:none" data-i18n-html="ungeprueft.hw">Werte in <span class="ungeprueft-muster">grauer Schrift</span> sind noch Startwerte — bitte prüfen (antippen genügt, wenn der Wert stimmt).</p>
+      <p id="ungeprueft-hw" class="ungeprueft-hw" role="note" style="display:none" data-i18n-html="ungeprueft.hw">Markierte Felder enthalten noch Startwerte — bitte prüfen (antippen genügt, wenn der Wert stimmt).</p>
       <div class="card-title" id="card-title-sys" data-i18n="card.system">System</div>
       <div class="seg-ctrl">
         <button class="seg-btn"        id="seg-el" data-i18n="sys.el"  onclick="sysWaehlen('el')">Einzelleiter</button>
@@ -191,7 +198,7 @@
           </div>
         </div>
         <div class="rgl-wrap">
-        <details id="combo-info" class="reglage-info-box" style="display:none;margin-top:.5rem">
+        <details id="combo-info" class="reglage-info-box" open style="display:none;margin-top:.5rem">
           <summary><span class="info-title" id="combo-title"></span></summary>
           <div class="info-note" id="combo-note"></div>
         </details>
@@ -236,7 +243,7 @@
 
       <!-- Einzelleiter: Reglagewert-Info — gleich gestaltet wie die Kombination (N-FL / R-FL) -->
       <div class="rgl-wrap">
-      <details id="el-reglage-info" class="reglage-info-box" style="display:none;margin-top:.5rem">
+      <details id="el-reglage-info" class="reglage-info-box" open style="display:none;margin-top:.5rem">
         <summary><span class="info-title" id="el-reglage-title"></span></summary>
         <div class="info-note" id="el-reglage-note"></div>
         <div id="el-reglage-edit-panel" style="display:none"></div>
@@ -524,7 +531,7 @@
       <!-- Optionale Mastangaben: eingeklappt, öffnen sich automatisch, sobald
            ein Wert vorhanden ist (siehe _mastangabenOeffnenFallsBelegt) -->
       <details id="mastangaben" class="mast-details">
-        <summary data-i18n="ui.mastangaben">Mastangaben: SOK m ü. M., Name, KM, Koordinaten</summary>
+        <summary data-i18n="ui.mastangaben">Stützpunkte: SOK m ü. M., Name, KM, Koordinaten</summary>
       <!-- SOK m ü. M. (optional) -->
       <div style="margin-top:.65rem">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.3rem">
@@ -755,11 +762,11 @@
             <div style="font-size:.72rem;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:.3rem">
               <span>⊕</span> <span id="three-pt-hdr" data-i18n="par.3pt.hdr">3-Punkte-Messung</span>
             </div>
-            <div id="three-pt-subtitle" data-i18n="par.3pt.sub" style="font-size:.67rem;font-weight:400;color:var(--tertiary);margin-top:.15rem">Punkt C zwischen den Masten</div>
+            <div id="three-pt-subtitle" data-i18n="par.3pt.sub" style="font-size:.67rem;font-weight:400;color:var(--tertiary);margin-top:.15rem">Punkt C zwischen den Stützpunkten</div>
           </div>
           <!-- Felder untereinander -->
           <div class="field">
-            <label><span data-i18n-html="ui.position.xc">Position x<sub>C</sub></span> <span id="xC-from-label" data-i18n="par.3pt.xC" style="font-weight:400;color:var(--tertiary)">ab Mast A</span></label>
+            <label><span data-i18n-html="ui.position.xc">Position x<sub>C</sub></span> <span id="xC-from-label" data-i18n="par.3pt.xC" style="font-weight:400;color:var(--tertiary)">ab Stützpunkt A</span></label>
             <div class="input-wrap">
               <input type="number" id="xC" value="" placeholder="—" step="0.5" min="0"
                 oninput="on3ptInput()" onchange="on3ptInput()">
@@ -790,6 +797,8 @@
 
     </div><!-- /sidebar-scroll -->
   </aside>
+  <button type="button" class="schiene schiene-links" onclick="seiteKlappen('links')" data-i18n-title="seite.links.auf" title="Eingabe ausklappen"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5L8 6 4.5 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="senkrecht" data-i18n="seite.eingabe">Eingabe</span></button>
+  <button type="button" class="schiene schiene-rechts" onclick="seiteKlappen('rechts')" data-i18n-title="seite.rechts.auf" title="Weitere Infos ausklappen"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2.5L4 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="senkrecht" data-i18n="seite.info">Übersicht</span></button>
 
   <!-- ── Canvas ── -->
   <div class="canvas-card">
@@ -847,33 +856,18 @@
               <option value="2">2×</option>
               <option value="5" selected>5×</option>
               <option value="10">10×</option>
+              <option value="20">20×</option>
             </select>
           </div>
           <!-- Trennlinie -->
           <span style="width:1px;height:14px;background:var(--border);flex-shrink:0"></span>
-          <!-- Bezug der Durchhang-Vermassung (gekoppelt mit der Auswahl im Diagramm) -->
-          <div style="display:flex;align-items:center;gap:.3rem;font-size:.7rem;color:var(--muted)">
-            <span id="drawing-bezug-lbl" data-i18n="draw.bezug" style="white-space:nowrap">Bezug</span>
-            <select id="draw-mp-bezug" aria-labelledby="drawing-bezug-lbl" onpointerdown="this.dataset.maus = '1'" onchange="setMpBezug(this.value); if (this.dataset.maus) { this.dataset.maus = ''; this.blur(); }"
-              title="Bezug der Angabe am Messpunkt" data-i18n-title="mp.bezug.titel"
-              style="font-size:.72rem;padding:.15rem .3rem;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);cursor:pointer">
-              <option value="hoch" data-i18n="mp.bezug.hoch">Δh zum höchsten Punkt</option>
-              <option value="links" data-i18n="mp.bezug.links">Δh zum linken Punkt</option>
-              <option value="rechts" data-i18n="mp.bezug.rechts">Δh zum rechten Punkt</option>
-              <option value="sehne" data-i18n="mp.bezug.sehne">Durchhang (Sehne)</option>
-            </select>
-          </div>
-          <span style="width:1px;height:14px;background:var(--border);flex-shrink:0"></span>
           <!-- Darstellung (vertikaler Ausschnitt) -->
           <div style="display:flex;align-items:center;gap:.3rem;font-size:.7rem;color:var(--muted)">
             <span id="drawing-darstellung-lbl" data-i18n="draw.darstellung" style="white-space:nowrap">Darstellung</span>
-            <div style="display:flex;gap:.2rem">
-              <button id="seg-ext-sok" data-i18n="draw.bis.sok" onclick="setDrawingExtent('sok')"
-                class="zoom-btn active" style="width:auto;padding:0 .45rem;font-size:.65rem"
-                title="Vollständige Darstellung bis SOK" data-i18n-title="ui.bis.sok.titel">bis SOK</button>
-              <button id="seg-ext-cat" data-i18n="draw.kettenwerk" onclick="setDrawingExtent('catenary')"
-                class="zoom-btn" style="width:auto;padding:0 .45rem;font-size:.65rem"
-                title="Nur Kettenwerk / Einzelleiter" data-i18n-title="ui.nur.kw.titel">Kettenwerk</button>
+            <div class="seg-ctrl darst-seg" role="group" aria-labelledby="drawing-darstellung-lbl">
+              <button id="seg-ext-sok" type="button" class="seg-btn" data-i18n="draw.bis.sok" onclick="setDrawingExtent('sok')" title="Vollständige Darstellung bis SOK" data-i18n-title="ui.bis.sok.titel">bis SOK</button>
+              <button id="seg-ext-cat" type="button" class="seg-btn active" data-i18n="draw.kettenwerk" onclick="setDrawingExtent('catenary')" title="Nur Kettenwerk / Einzelleiter" data-i18n-title="ui.nur.kw.titel">Kettenwerk</button>
+              <button id="seg-ext-ts" type="button" class="seg-btn" data-i18n="draw.tragseil" onclick="setDrawingExtent('tragseil')" title="Nur Tragseil" data-i18n-title="draw.tragseil.titel">Tragseil</button>
             </div>
           </div>
           <!-- hf_min / hf_max als Band (nur Kettenwerk) -->
@@ -883,6 +877,7 @@
           </label>
         </div>
       </div>
+      <input type="hidden" id="nw-schild-pos" value="">
       <div id="drawing-viewport">
         <div id="scale-svg-container"></div>
         <div id="edge-indicators-left"  class="edge-strip edge-left"></div>
@@ -1254,6 +1249,18 @@
 <!-- Meldungen (ersetzt alert) -->
 <div id="meldungen" aria-live="polite"></div>
 <!-- Mitlaufende Ergebnisleiste (nur schmale Bildschirme, siehe updateErgebnisleiste) -->
+<aside id="info-seite" class="results-card info-seite" aria-labelledby="info-titel">
+  <div class="panel-kopf"><span class="panel-name" id="info-titel" data-i18n="info.titel">Übersicht</span>
+    <button type="button" class="seite-knopf" onclick="seiteKlappen('rechts')" data-i18n-title="seite.rechts.zu" title="Weitere Infos einklappen" data-i18n-aria="seite.rechts.zu" aria-label="Weitere Infos einklappen"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5L8 6 4.5 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+  <div id="info-inhalt"></div>
+  <div class="info-fuss">
+    <button type="button" class="info-pdf haupt" onclick="pdfMitPruefung('berechnung')"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4z M9.5 1.5V5H13 M6 8.5h5 M6 11h5"/></svg><span data-i18n="info.bericht">Bericht</span></button>
+    <button type="button" class="info-pdf" onclick="pdfMitPruefung('zeichnung')"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1.5 4.5C5 11 11 11 14.5 4.5 M1.5 13.5h13"/></svg><span data-i18n="info.zeichnung">Zeichnung</span></button>
+    <button type="button" class="info-pdf" onclick="export3dFragen('dxf', true)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l6 3.5v5L8 14l-6-3.5v-5z M8 2v12 M2 5.5l6 3.5 6-3.5"/></svg><span data-i18n="info.modell">Modell</span></button>
+  </div>
+</aside>
+<div id="statuszeile" role="status" aria-live="polite"></div>
 <button id="ergebnisleiste" type="button" onclick="zumDiagramm()" data-i18n-title="ui.leiste.titel" title="Zum Diagramm">
   <span class="el-inhalt" aria-live="polite"></span>
   <svg class="el-pfeil" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>
@@ -1295,10 +1302,16 @@
       <div class="lf-zeile" id="lf-abn-zeile">
         <label style="display:flex;align-items:center;gap:.4rem"><input type="checkbox" id="lf-abn" onchange="_lastfallAusFormular();_lastfallFormular()"> <span data-i18n="lf.abnutzung">Fahrdraht neu und abgenutzt prüfen</span></label>
       </div>
+      <div class="lf-zeile lf-farbe-zeile"><span id="lf-farbe-lbl" data-i18n="lf.farbe" style="min-width:9rem">Darstellung</span>
+        <div class="seg-ctrl" id="lf-farbe" role="group" aria-labelledby="lf-farbe-lbl">
+          <button type="button" class="seg-btn active" data-art="temperatur" onclick="lfFarbeSetzen('temperatur')" data-i18n="lf.farbe.temp">Temperaturfarben</button>
+          <button type="button" class="seg-btn" data-art="grau" onclick="lfFarbeSetzen('grau')" data-i18n="lf.farbe.grau">Grau</button>
+        </div></div>
+      <p style="margin:-.3rem 0 .5rem 9.5rem;font-size:.66rem;color:var(--tertiary)" data-i18n="lf.farbe.hinweis">Bereich der Lastfälle und Schraffur des Mindestabstands: oben kalt (blau), unten warm (rot).</p>
       <p id="lf-anzahl" style="margin:.4rem 0 .8rem;font-size:.72rem;color:var(--muted)"></p>
       <div style="display:flex;gap:.5rem;justify-content:flex-end">
-        <button class="rf-btn" onclick="lastfallVorgabe()" data-i18n="lf.vorgabe" style="padding:.35rem .8rem;border-radius:7px;border:1px solid var(--border);background:var(--s2);color:var(--text);cursor:pointer;font-family:inherit">Vorgabe</button>
-        <button onclick="lastfallUebernehmen()" data-i18n="lf.uebernehmen" style="padding:.35rem .9rem;border-radius:7px;border:none;background:var(--primary);color:var(--on-acc);cursor:pointer;font-family:inherit">Übernehmen</button>
+        <button class="rf-btn" onclick="lastfallVorgabe()" data-i18n="lf.vorgabe">Vorgabe</button>
+        <button class="rf-btn pri" onclick="lastfallUebernehmen()" data-i18n="lf.uebernehmen">Übernehmen</button>
       </div>
     </div>
   </div>
@@ -1330,7 +1343,7 @@
 
 <!-- ── Modal: Projekte ── -->
 <div class="modal-overlay" id="projects-modal" role="dialog" aria-modal="true" aria-labelledby="proj-modal-title-txt" onclick="if(event.target===this)closeProjectsModal()">
-  <div class="modal-card" style="max-width:560px">
+  <div class="modal-card proj-karte">
     <div class="modal-header">
       <div class="modal-title">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="vertical-align:-.15em;margin-right:.4rem"><path d="M1.5 4.5A1.5 1.5 0 013 3h3.586a1 1 0 01.707.293l.914.914H13A1.5 1.5 0 0114.5 5.5v6A1.5 1.5 0 0113 13H3a1.5 1.5 0 01-1.5-1.5v-7z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
@@ -1344,6 +1357,14 @@
       <span id="proj-warning-txt"><strong id="proj-warning-title">Lokale Speicherung:</strong> Projektdaten werden im Browser-Cache gespeichert und gehen beim Löschen der Browserdaten verloren. Regelmässig mit «Alles sichern» eine Sicherungsdatei erstellen.</span>
     </div>
 
+    <!-- Vorschlag A: links Projekte, rechts Speichern und Angaben zur gewählten Berechnung -->
+    <div id="proj-sortier-zeile" class="proj-sortier-zeile"></div>
+    <div class="proj-raster">
+      <div class="proj-links">
+    <!-- Projektliste -->
+    <div id="proj-list-container" class="proj-list"></div>
+      </div>
+      <div class="proj-rechts">
     <!-- Berechnung speichern -->
     <div class="proj-save-block">
       <div class="proj-save-section-title" id="proj-save-title" data-i18n="proj.save.title">Neue Berechnung speichern</div>
@@ -1367,9 +1388,9 @@
       <button class="proj-btn cta" id="proj-save-cta" data-i18n="proj.save.btn" onclick="saveCurrentCalc()">Speichern</button>
     </div>
 
-    <!-- Projektliste -->
-    <div id="proj-list-container" class="proj-list" style="max-height:360px"></div>
-
+        <section id="proj-detail" class="proj-detail" aria-live="polite"></section>
+      </div>
+    </div>
     <hr class="proj-separator">
 
     <div class="proj-footer">
@@ -1777,7 +1798,7 @@
   #dxf-btn:hover { background: rgba(0,0,0,.10); }
 </style>
 
-<footer style="text-align:center;padding:1.5rem 1rem 2rem;color:var(--tertiary);font-size:.72rem;letter-spacing:.02em">
+<footer class="app-fuss" style="text-align:center;padding:1.5rem 1rem 2rem;color:var(--tertiary);font-size:.72rem;letter-spacing:.02em">
   Fachentwicklung FS &nbsp;·&nbsp; © 2026 &nbsp;·&nbsp; <span class="app-version"></span>
 </footer>
 

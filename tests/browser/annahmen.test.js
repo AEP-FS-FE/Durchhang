@@ -170,7 +170,8 @@ test('Handbuch: eigener Knopf in der Kopfzeile; Abbildungen aus der App, nicht b
         text: sichtbar[0].querySelector('figcaption').textContent,
       };
     });
-    assert.deepEqual(r.arten, ['diagramm', 'ergebnisse', 'kopf', 'spannweite', 'system', 'temperatur']);
+    // v7: Aufbau des Bildschirms als Abbildung; Übersicht/Ergebnis nur, wenn die rechte Seite offen ist
+    for (const a of ['bildschirm', 'diagramm', 'kopf', 'spannweite', 'system', 'temperatur']) assert.ok(r.arten.includes(a), `Abbildung ${a}`);
     assert.equal(r.ids, 0);
     assert.equal(r.inert, true);
     assert.equal(r.bild, true, 'Diagramm als Bild');
