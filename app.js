@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.0.4';
+const APP_VERSION = 'v7.0.5';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -13710,6 +13710,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.0.5', '2026-11-28', ['Auswahl «Bezug» in der Kopfzeile der Ansicht (Diagramm und Zeichnung).', 'Choix «Référence» dans l’en-tête de la vue (diagramme et dessin).', 'Scelta «Riferimento» nell’intestazione della vista (diagramma e disegno).']],
   ['v7.0.4', '2026-11-28', ['Lastfälle mit eigener Steuerung über den Messpunkten; Bereich H-Punkte erscheint erst mit SOK.', 'Cas de charge avec leur propre réglage au-dessus des points de mesure ; la zone des points H n’apparaît qu’avec le DRS.', 'Casi di carico con impostazione propria sopra i punti di misura; l’area dei punti H appare solo con il PRF.']],
   ['v7.0.3', '2026-11-28', ['Handbuch: Abbildungen zur Abstandsprüfung mit erklärten Teilen; veraltete Stellen nachgeführt.', 'Manuel : illustrations de la vérification de distance avec éléments expliqués ; passages obsolètes mis à jour.', 'Manuale: illustrazioni della verifica della distanza con parti spiegate; passaggi obsoleti aggiornati.']],
   ['v7.0.2', '2026-11-28', ['Lastfälle transparenter und standardmässig grau (Temperaturfarben im Fenster «Lastfälle» wählbar).', 'Cas de charge plus transparents et gris par défaut (couleurs de température au choix dans la fenêtre «Cas de charge»).', 'Casi di carico più trasparenti e grigi di default (colori di temperatura a scelta nella finestra «Casi di carico»).']],
@@ -14218,3 +14219,19 @@ function _statusFehler() {
 }
 const _berechnenOhneStatus = berechnen;
 berechnen = function () { const r = _berechnenOhneStatus.apply(this, arguments); try { _statusFehler(); } catch (_) { /* egal */ } return r; };
+
+// Auswahl «Bezug» (Δh zum höchsten Punkt …) steht in der Kopfzeile der Ansicht:
+// sichtbar im Diagramm und in der Zeichnung (gilt für beide), nicht im Abschnitt / Foto
+function _bezugSichtbar() {
+  const sel = document.getElementById('mp-bezug'); if (!sel) return;
+  const akt = id => document.getElementById(id)?.classList.contains('active');
+  sel.hidden = !(akt('view-seg-diagramm') || akt('view-seg-zeichnung'));
+}
+(function () {
+  const start = () => {
+    const seg = document.querySelector('.canvas-view-seg');
+    if (seg) new MutationObserver(_bezugSichtbar).observe(seg, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    _bezugSichtbar();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
