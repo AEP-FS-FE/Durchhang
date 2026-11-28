@@ -7028,7 +7028,10 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     const bx = rechts ? bxp + 10 : bxp - 10 - boxW;
     let by = yl < yk ? yl - 10 - boxH : yl + 10;   // Hindernis unten → Schild über der Grenze, sonst darunter
     by = Math.max(padT + 4, Math.min(by, padT + plotH - boxH - 4));
-    ctx.save();
+    // Schild zuletzt zeichnen (über Schraffur, Band und Kurven): als Auftrag merken
+    const _T = ctx.getTransform();
+    (_nwSchilder || (_nwSchilder = [])).push(() => {
+    ctx.save(); ctx.setTransform(_T); ctx.setLineDash([]);
     ctx.fillStyle = DF.box; ctx.strokeStyle = farbe; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.roundRect(bx, by, boxW, boxH, 6); ctx.fill(); ctx.stroke();
     // feine Verbindung vom Schild zum Punkt an der Grenze
@@ -7038,6 +7041,7 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     ctx.font = `bold 14px ${DIAGRAMM_SCHRIFT}`; ctx.fillStyle = farbe; ctx.fillText(z1, bx + 9, by + 17);
     ctx.font = `600 10px ${DIAGRAMM_SCHRIFT}`; ctx.fillStyle = DF.achse; ctx.fillText(z2, bx + 9, by + 32);
     ctx.restore();
+    });
     textBoxen.push({ x: bx - 2, y: by - 2, w: boxW + 4, h: boxH + 4 });
   });
 
@@ -13544,7 +13548,7 @@ function _lastfallTabelle() {
     const lfText = mitFd ? [`${k.f.aktuell ? t('lf.aktuell') + ' ' : ''}${k.f.T < 0 ? '−' : k.f.T > 0 ? '+' : ''}${Math.abs(k.f.T)} °C`]
       .concat(k.f.zl > 0 ? [t('lf.eis.kurz').replace('{zl}', fN(k.f.zl, 0))] : []).join(', ') : _lastfallText(k.f);
     return `<tr class="lf-reihe${_lfAnsicht === i ? ' aktiv' : ''}${mass ? ' mass' : ''}" tabindex="0" role="button" aria-pressed="${_lfAnsicht === i}" onclick="lastfallZeigen(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();lastfallZeigen(${i})}">
-      <td><span class="lf-punkt" style="background:${lfFarben() ? t2TempColor(k.f.T) : 'var(--tertiary)'}"></span>${escHtml(lfText)}</td><td>${f3(k.c.sag)}</td><td>${fN(k.c.H, 0)}</td>${mitFd ? `<td>${abn} %</td><td>${hFd > 0 ? fN(hFd, 0) : '—'}</td>` : ''}${nw ? `<td>${a === null ? '—' : fN(a, 2)}</td>` : ''}</tr>`;
+      <td><span class="lf-punkt" style="background:${lfFarben() ? lfTon(k.f.T) : 'var(--tertiary)'}"></span>${escHtml(lfText)}</td><td>${f3(k.c.sag)}</td><td>${fN(k.c.H, 0)}</td>${mitFd ? `<td>${abn} %</td><td>${hFd > 0 ? fN(hFd, 0) : '—'}</td>` : ''}${nw ? `<td>${a === null ? '—' : fN(a, 2)}</td>` : ''}</tr>`;
   }).join('');
   return `<section class="info-abschnitt"><h2>${t('lf.tab.titel')}</h2>
     <table class="info-tab lf-tab"><thead><tr><th>${t('exp3d.lastfall')}</th><th>f [m]</th><th>H [N]</th>${mitFd ? `<th title="${escHtml(t('lf.tab.abn.titel'))}">${t('lf.tab.abn')}</th><th title="${escHtml(t('lf.tab.hfd.titel'))}">${t('lf.tab.hfd')}</th>` : ''}${nw ? '<th>a [m]</th>' : ''}</tr></thead><tbody>${zeilen}</tbody></table>
@@ -13559,8 +13563,11 @@ function lastfallZeigen(i) {
 function lastfallZuruecksetzen() { _lfAnsicht = null; infoSeiteAktualisieren(); quickDraw(); }
 const _drawCanvasOrig = drawCanvas;
 drawCanvas = function () {
+  _nwSchilder = [];
   const r = _drawCanvasOrig.apply(this, arguments);
   try { _lastfallUeberlagern(); } catch (e) { _spur('Lastfall-Anzeige', e, 'debug'); }
+  try { _nwSchilder.forEach(f => f()); } catch (e) { _spur('Nachweis-Schild', e, 'debug'); }
+  _nwSchilder = [];
   return r;
 };
 function _lastfallUeberlagern() {
@@ -13573,7 +13580,7 @@ function _lastfallUeberlagern() {
   const sok = x => mitSok ? (sL ?? sR) + ((sR ?? sL) - (sL ?? sR)) * x / L : 0;
   const cx = x => view.padL + x * view.scaleX, cy = y => view.padT + (view.yHi - y) * view.scaleY;
   ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.strokeStyle = lfFarben() ? t2TempColor(k.f.T) : (getComputedStyle(document.documentElement).getPropertyValue('--text2').trim() || '#3a3c48');
+  ctx.strokeStyle = lfFarben() ? lfTon(k.f.T) : (getComputedStyle(document.documentElement).getPropertyValue('--text2').trim() || '#3a3c48');
   ctx.lineWidth = 3; ctx.setLineDash([]); ctx.beginPath();
   for (let i = 0; i <= 120; i++) { const x = L * i / 120, y = kettenY(k.c, x) + sok(x); i ? ctx.lineTo(cx(x), cy(y)) : ctx.moveTo(cx(x), cy(y)); }
   ctx.stroke(); ctx.restore();
@@ -13871,7 +13878,7 @@ function lfFarben() {
   const T = (lastfaelle(lastfallEinst, sysMode) || []).map(f => f.T).filter(Number.isFinite);
   if (!T.length) return null;
   const kalt = Math.min(...T), warm = Math.max(...T);
-  return { kalt, warm, oben: t2TempColor(kalt), unten: t2TempColor(warm), bei: f => t2TempColor(kalt + (warm - kalt) * f) };
+  return { kalt, warm, oben: lfTon(kalt), unten: lfTon(warm), bei: f => lfTon(kalt + (warm - kalt) * f) };
 }
 // Band in Streifen von oben (o = 0, höchste Leiterlage) nach unten (u = 1); farbe null = grau
 function lfStreifen(huelle, n = 10) {
@@ -13903,3 +13910,7 @@ function nachweisZeilen(a, ok, name) {
   const r = a - minClearance;
   return [z1, `${r >= 0 ? '≥' : '<'} ${minClearance.toFixed(2)} m · ${t(r >= 0 ? 'nw.reserve' : 'nw.fehlt')} ${Math.abs(r).toFixed(2)} m${n}`];
 }
+
+// Lastfall-Farben: Temperaturfarbe, leicht entsättigt (ruhiger als die Kurvenfarben)
+var _nwSchilder;   // Aufträge für Nachweis-Schilder (siehe drawCanvas-Hülle)
+function lfTon(T) { return t2TempColor(T).replace(/hsl\((\d+),(\d+)%/, (_, h, sat) => `hsl(${h},${Math.round(sat * 0.8)}%`); }
