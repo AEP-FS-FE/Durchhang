@@ -2553,3 +2553,4 @@ body [style*="font-style:italic"]:not(#hb-text *), body [style*="font-style: ita
   .layout { --gl: 400px; --gr: 420px; }
   .layout.zu-links { --gl: 44px; } .layout.zu-rechts { --gr: 44px; }
 }
+.ungeprueft-hw { border-style: solid !important; border-width: 1px !important; }
