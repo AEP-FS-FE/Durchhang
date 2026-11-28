@@ -2535,3 +2535,15 @@ body [style*="font-style:italic"]:not(#hb-text *), body [style*="font-style: ita
 .abs-hinweis { font-size: var(--fs-xs); color: var(--muted); }
 #rueckfrage .modal-card { max-width: 540px; }
 .abs-h4 > *:not(:first-child), .abs-h4 span { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--muted); }
+
+/* ══ Vorschau: Hinweisfarbe Ocker (wie erster Vorschlag), Punkt auch im Hinweis ══ */
+:root, :root[data-thema="dunkel"] {
+  --hinweis: var(--warn);
+  --hinweis-s: color-mix(in srgb, var(--warn) 13%, var(--card));
+  --hinweis-punkt: var(--warn);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-thema="hell"]) { --hinweis-punkt: var(--warn); } }
+.ungeprueft-hw { border: 1.5px dashed var(--warn) !important; background: var(--warn-s) !important; color: var(--warn-text) !important; border-radius: var(--r-2); }
+.ungeprueft-hw::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--hinweis-punkt); margin-right: .45rem; vertical-align: .08em; }
+.hw-knopf { border-color: var(--warn); background: var(--warn-s); color: var(--warn-text); }
+.vorschau-schild { background: var(--warn-s); border-color: var(--warn); }
