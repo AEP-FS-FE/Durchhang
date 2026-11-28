@@ -2810,3 +2810,11 @@ details.gleitet { overflow: hidden; }
   .proj-sortier-zeile .proj-sort-btn::after { content: ''; position: absolute; inset: -8px -2px; }   /* Tippfläche ≥ 40 px */
   .proj-links .proj-item { padding: .4rem .6rem; }
 }
+
+/* Seitenleiste: Überblendung in der Kartenfarbe, oben direkt unter der Kopfzeile «Eingabe»
+   (früher Seitenhintergrund grau, halb unter der Kopfzeile — unsauberer Übergang) */
+.sidebar::before { display: none; }
+.sidebar::after { background: linear-gradient(to bottom, transparent, var(--card)); height: 40px; }
+.sidebar-scroll > .karten-leiste::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 18px; pointer-events: none;
+  background: linear-gradient(to bottom, var(--card), transparent); opacity: 0; transition: opacity var(--t-mittel); }
+.sidebar.scrolled-down .sidebar-scroll > .karten-leiste::after { opacity: 1; }
