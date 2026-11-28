@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.0.0';
+const APP_VERSION = 'v7.0.1';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -13643,6 +13643,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.0.1', '2026-11-28', ['Fenster «Datei»: Einträge einzeilig, flache Sortierknöpfe.', 'Fenêtre «Fichier» : entrées sur une ligne, boutons de tri plus bas.', 'Finestra «File»: voci su una riga, pulsanti di ordinamento più bassi.']],
   ['v7.0', '2026-11-28', ['Neues Design: Eingabe, Ansicht und Übersicht nebeneinander; Lastfälle als Tabelle und in Temperaturfarben; Nachweis-Schild mit Reserve; H-Punkte mit Kote, ziehbar; Stützpunkt statt Mast; Datei zweispaltig; 3D-Export mit Inhaltswahl; eigene Anmerkungen; Versionsprotokoll.', 'Nouveau design : saisie, vue et aperçu côte à côte ; cas de charge en tableau et en couleurs de température ; encadré de vérification avec réserve ; points H cotés et déplaçables ; support au lieu de mât ; fichier sur deux colonnes ; export 3D avec choix du contenu ; notes personnelles ; journal des versions.', 'Nuovo design: immissione, vista e panoramica affiancate; casi di carico in tabella e in colori di temperatura; riquadro di verifica con riserva; punti H quotati e trascinabili; sostegno invece di palo; file su due colonne; esportazione 3D con scelta del contenuto; annotazioni proprie; registro delle versioni.']],
   ['v6.7', '2026-11-28', ['Systemdesign wie «Vierendeel», Systemschrift, Schriftstufen; Zoom-Tasten der Zeichnung repariert.', 'Design système comme «Vierendeel», police système, niveaux de taille ; boutons de zoom du dessin réparés.', 'Design di sistema come «Vierendeel», carattere di sistema, livelli di dimensione; pulsanti di zoom del disegno riparati.']],
   ['v6.6', '2026-11-27', ['Handbuch als eigener Knopf mit Abbildungen aus der App; Hinweise in eigener Farbe.', 'Manuel avec bouton propre et illustrations tirées de l’application ; remarques en couleur propre.', 'Manuale con pulsante proprio e illustrazioni dall’applicazione; note con colore proprio.']],
