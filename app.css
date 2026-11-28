@@ -2795,3 +2795,26 @@ details.gleitet { overflow: hidden; }
 .proj-sortier-zeile .proj-sort-bar { margin: 0 0 .7rem; }
 .proj-links .proj-list > .proj-sort-bar { display: none; }
 .proj-raster { align-items: start; }
+
+/* Datei: Liste kompakt — Eintrag einzeilig (Name links, Datum rechts), flache Sortierknöpfe */
+.proj-links .proj-item { flex-direction: row; align-items: center; gap: .6rem; padding: .28rem .6rem; }
+.proj-links .proj-item-top { flex: 1 1 auto; min-width: 0; }
+.proj-links .proj-item-bottom { flex: 0 0 auto; }
+.proj-links .proj-item-date { flex: none; }
+.proj-links .proj-item-name { font-size: var(--fs-s); }
+.proj-links .proj-group-header { padding: .32rem .7rem; }
+.proj-links .proj-group-children { padding: .25rem .3rem .3rem 1.2rem; gap: .22rem; }
+.proj-links .proj-item-name:focus-visible { outline-offset: 2px; border-radius: var(--r-1); }
+.proj-sortier-zeile .proj-sort-btn { height: 24px; min-height: 0; padding: 0 .55rem; display: inline-flex; align-items: center; position: relative; }
+@media (any-pointer: coarse) {
+  .proj-sortier-zeile .proj-sort-btn::after { content: ''; position: absolute; inset: -8px -2px; }   /* Tippfläche ≥ 40 px */
+  .proj-links .proj-item { padding: .4rem .6rem; }
+}
+
+/* Seitenleiste: Überblendung in der Kartenfarbe, oben direkt unter der Kopfzeile «Eingabe»
+   (früher Seitenhintergrund grau, halb unter der Kopfzeile — unsauberer Übergang) */
+.sidebar::before { display: none; }
+.sidebar::after { background: linear-gradient(to bottom, transparent, var(--card)); height: 40px; }
+.sidebar-scroll > .karten-leiste::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 18px; pointer-events: none;
+  background: linear-gradient(to bottom, var(--card), transparent); opacity: 0; transition: opacity var(--t-mittel); }
+.sidebar.scrolled-down .sidebar-scroll > .karten-leiste::after { opacity: 1; }
