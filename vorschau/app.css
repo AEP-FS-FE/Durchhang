@@ -2500,7 +2500,7 @@ body [style*="font-style:italic"]:not(#hb-text *), body [style*="font-style: ita
   font-size: var(--fs-xs) !important; border: 1px solid var(--border) !important; background: var(--card) !important; color: var(--text) !important; position: relative;
 }
 #scale-toolbar .zoom-btn:hover, #scale-toolbar .zoom-reset-btn:hover { border-color: var(--primary) !important; color: var(--primary) !important; }
-#scale-toolbar .zoom-btn.active { background: var(--text) !important; border-color: var(--text) !important; color: var(--card) !important; }
+#scale-toolbar .zoom-btn.active { background: var(--acc-s) !important; border-color: var(--primary) !important; color: var(--primary) !important; }
 #scale-toolbar span[id$="-lbl"] { font-size: var(--fs-xs) !important; }
 @media (any-pointer: coarse) {
   #scale-toolbar .zoom-btn::after, #scale-toolbar .zoom-reset-btn::after { content: ''; position: absolute; inset: -7px -3px; }
@@ -2554,3 +2554,19 @@ body [style*="font-style:italic"]:not(#hb-text *), body [style*="font-style: ita
   .layout.zu-links { --gl: 44px; } .layout.zu-rechts { --gr: 44px; }
 }
 .ungeprueft-hw { border-style: solid !important; border-width: 1px !important; }
+
+/* ══ Vorschau: Darstellung als Schieber (bis SOK / Kettenwerk / Tragseil), kein Schwarz ══ */
+.darst-seg { display: inline-flex; width: auto; margin: 0; padding: 2px; border-radius: var(--r-2); background: var(--s4); }
+.darst-seg .seg-btn { flex: 0 0 auto; height: 22px; padding: 0 .6rem; font-size: var(--fs-xs); font-weight: 500; border-radius: 7px; white-space: nowrap; min-height: 0; }
+.darst-seg .seg-btn.active { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+.darst-seg .seg-btn[hidden] { display: none; }
+@media (any-pointer: coarse) { .darst-seg .seg-btn { position: relative; } .darst-seg .seg-btn::after { content: ''; position: absolute; inset: -8px 0; } }
+.zoom-btn.active { background: var(--acc-s); color: var(--primary); border-color: var(--primary); }
+/* Auswahlleiste im Fenster «Datei»: hell statt schwarz */
+.proj-bulk-bar { background: var(--acc-s) !important; color: var(--text) !important; border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent); }
+.proj-bulk-bar .proj-btn.bulk { background: var(--card) !important; border-color: var(--border) !important; color: var(--text) !important; }
+.proj-bulk-bar .proj-btn.bulk:hover { border-color: var(--primary) !important; color: var(--primary) !important; }
+.proj-bulk-bar .proj-btn.bulk.danger { color: var(--fail) !important; }
+.dl-item > span { color: var(--text2) !important; }   /* Legende: Farbe trägt die Linie, Text bleibt lesbar */
+#scale-view .bold { color: var(--text) !important; }   /* Tabellenwerte unter der Zeichnung: Temperaturfarbe zu schwach */
+#scale-view .strip-val, #scale-view .strip-label { color: var(--text) !important; }

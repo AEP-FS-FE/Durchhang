@@ -4226,7 +4226,7 @@ function _pruefeProjektState(s) {
     lmFormula:        [['arith','ruling'],            'arith'],
     elBerechnungsart: [['ausgleichend','starr'],      'ausgleichend'],
     yCInputMode:      [['sag','sok','mum'],           'sag'],
-    drawingExtent:    [['sok','catenary'],            'sok'],
+    drawingExtent:    [['sok','catenary','tragseil'], 'sok'],
   };
   for (const [k, [erlaubt, vorgabe]] of Object.entries(AUSWAHL)) {
     if (st[k] != null && !erlaubt.includes(st[k])) {
@@ -8693,7 +8693,7 @@ function _zeichnungBauen(stripInSvg) {
   const isNFL  = sysMode === 'nfl';
   const isRFL  = sysMode === 'rfl';
   const isEl   = sysMode === 'el';
-  const showFd = !isEl; // Fahrdraht für NFL und RFL
+  const showFd = !isEl && drawingExtent !== 'tragseil'; // Fahrdraht für NFL und RFL (Vorschau: nicht im Ausschnitt «Tragseil»)
   const cDisp  = (isNFL && calcState.c2_vem) ? calcState.c2_vem : c2;
   const _c3roh = (showT3 && calcState.c3) ? (calcState.c3_vem ?? calcState.c3) : null;
   // T₃ deckungsgleich mit T₂ (z. B. beide 80 °C): Kurve und Tabellenzeilen nicht doppelt
@@ -8739,7 +8739,7 @@ function _zeichnungBauen(stripInSvg) {
   const hfZ = (drawingHf && entwicklerModus && showFd) ? _hfFuerZeichnung() : null;
   const hfOk = !!(hfZ && !hfZ.fehler);
   if (hfOk) yCrvMin = Math.min(yCrvMin, absY(0, hfZ.min), absY(L, hfZ.min));
-  const yMin   = drawingExtent === 'catenary'
+  const yMin   = drawingExtent !== 'sok'
     ? yCrvMin - 0.3
     : Math.min(sokYL, sokYR, yCrvMin) - 0.3;
   const yMax   = Math.max(h1abs, h2abs, hfOk ? Math.max(absY(0, hfZ.max), absY(L, hfZ.max)) : -Infinity) + 0.6;
@@ -8872,7 +8872,7 @@ function _zeichnungBauen(stripInSvg) {
 
   // Ausschnitt «Kettenwerk»: SOK liegt ausserhalb — Masten enden am unteren
   // Rand des Ausschnitts (Bruchzeichen), die SOK-Linie entfällt.
-  const nurKw   = drawingExtent === 'catenary';
+  const nurKw   = drawingExtent !== 'sok';
   const mastUL  = nurKw ? Math.max(sokYL, yMin) : sokYL;
   const mastUR  = nurKw ? Math.max(sokYR, yMin) : sokYR;
   const bruch   = (x, y) => { const b = 1.2 * symSc; return `<path d="M${(x - b).toFixed(2)},${(y + b * .5).toFixed(2)} L${x.toFixed(2)},${(y - b * .3).toFixed(2)} L${x.toFixed(2)},${(y + b * .3).toFixed(2)} L${(x + b).toFixed(2)},${(y - b * .5).toFixed(2)}" fill="none" stroke="${Z.bruch}" stroke-width="${(0.28*symSc).toFixed(3)}"/>`; };
@@ -9347,16 +9347,11 @@ function _zeichnungBauen(stripInSvg) {
     const bY   = fy + fH * 0.53;
     const hw   = barW / 2;
     s += `<text x="${bx0}" y="${(fy+3.8).toFixed(1)}" font-size="2.1" font-weight="600" fill="#444">${t('draw.masstab')} H  1:${scale}</text>`;
-    s += `<rect x="${bx0}" y="${(bY-1.1).toFixed(1)}" width="${hw.toFixed(1)}" height="2.2" fill="#333"/>`;
-    s += `<rect x="${(bx0+hw).toFixed(1)}" y="${(bY-1.1).toFixed(1)}" width="${hw.toFixed(1)}" height="2.2" fill="#999"/>`;
-    s += `<rect x="${bx0}" y="${(bY-1.1).toFixed(1)}" width="${barW.toFixed(1)}" height="2.2" fill="none" stroke="#333" stroke-width="0.3"/>`;
-    s += `<text x="${bx0}" y="${(bY+4).toFixed(1)}" font-size="1.9" text-anchor="middle" fill="#666">0</text>`;
-    s += `<text x="${(bx0+hw).toFixed(1)}" y="${(bY+4).toFixed(1)}" font-size="1.9" text-anchor="middle" fill="#666">${barM/2}</text>`;
-    s += `<text x="${(bx0+barW).toFixed(1)}" y="${(bY+4).toFixed(1)}" font-size="1.9" text-anchor="middle" fill="#666">${barM} m</text>`;
+    // Vorschau: grafischer Massstabsbalken entfällt (Massstab steht als Text)
 
     // ── Vertical scale ──
     const vScale = Math.round(scale / (vEx || 1));
-    const vbX = bx0 + Math.max(barW, 26) + 6;   // Platz für «Massstab H 1:…» (überlappte vorher)
+    const vbX = bx0 + 34;   // Platz für «Massstab H 1:…» (überlappte vorher)
     s += `<text x="${vbX.toFixed(1)}" y="${(fy+3.8).toFixed(1)}" font-size="2.1" font-weight="600" fill="#444">${t('draw.masstab')} V  1:${vScale}${vEx > 1 ? `   (${t('draw.ueberhoeung')} ${vEx}×)` : ''}</text>`;
 
     // ── SOK info ──
@@ -9559,6 +9554,7 @@ function setDrawingExtent(val) {
   const bCat = document.getElementById('seg-ext-cat');
   if (bSok) bSok.classList.toggle('active', val === 'sok');
   if (bCat) bCat.classList.toggle('active', val === 'catenary');
+  document.getElementById('seg-ext-ts')?.classList.toggle('active', val === 'tragseil');
   refreshScaleViewIfActive();
 }
 let _panX             = 0;   // viewBox origin X (SVG units, 0–267)
@@ -10200,6 +10196,7 @@ return {
       const bCat = document.getElementById('seg-ext-cat');
       if (bSok) bSok.classList.toggle('active', extent === 'sok');
       if (bCat) bCat.classList.toggle('active', extent === 'catenary');
+      document.getElementById('seg-ext-ts')?.classList.toggle('active', extent === 'tragseil');
     }
 };
 })();
@@ -13198,3 +13195,14 @@ function _mpSortieren() {
   return true;
 }
 [1, 2, 3, 4].forEach(i => document.getElementById(`probe-x${i}`)?.addEventListener('change', () => setTimeout(_mpSortieren, 0)));
+
+// Vorschau: Ausschnitt «Tragseil» nur bei Kettenwerken (Einzelleiter: gleich wie «Kettenwerk»)
+(function () {
+  const pruefen = () => {
+    const b = document.getElementById('seg-ext-ts'); if (!b) return;
+    const el = sysMode === 'el'; b.hidden = el;
+    if (el && Ansicht.zeichnungExtent === 'tragseil') setDrawingExtent('catenary');
+  };
+  const o = window.setSysMode; if (typeof o === 'function') window.setSysMode = function () { const r = o.apply(this, arguments); pruefen(); return r; };
+  pruefen();
+})();
