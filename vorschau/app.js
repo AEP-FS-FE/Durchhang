@@ -3626,21 +3626,21 @@ function updateT2Float(v, active) {
     if (active) {
       if (exactHit && lv === v) {
         // Exakter Treffer: gross, in der Temperaturfarbe (wie Knopf und Kurve)
-        el.style.fontSize = '.95rem';
+        el.style.fontSize = 'var(--fs-l)';
         el.style.fontWeight = '700';
         el.style.color = clr;
       } else if (!exactHit && (lv === lowerVal || lv === upperVal)) {
         // Zwischen zwei Labels: beide angrenzend etwas kleiner, gleiche Farbe
-        el.style.fontSize = '.75rem';
+        el.style.fontSize = 'var(--fs-s)';
         el.style.fontWeight = '600';
         el.style.color = clr;
       } else {
-        el.style.fontSize = '.6rem';
+        el.style.fontSize = 'var(--fs-xs)';
         el.style.fontWeight = '400';
         el.style.color = 'var(--tertiary)';
       }
     } else {
-      el.style.fontSize = '.6rem';
+      el.style.fontSize = 'var(--fs-xs)';
       el.style.fontWeight = '400';
       el.style.color = 'var(--tertiary)';
     }
@@ -3732,14 +3732,14 @@ function updateT3Float(v, active) {
     const lv = parseInt(el.dataset.val);
     if (active) {
       if (exactHit && lv === v) {
-        el.style.fontSize = '.95rem'; el.style.fontWeight = '700'; el.style.color = clr;
+        el.style.fontSize = 'var(--fs-l)'; el.style.fontWeight = '700'; el.style.color = clr;
       } else if (!exactHit && (lv === lowerVal || lv === upperVal)) {
-        el.style.fontSize = '.75rem'; el.style.fontWeight = '600'; el.style.color = clr;
+        el.style.fontSize = 'var(--fs-s)'; el.style.fontWeight = '600'; el.style.color = clr;
       } else {
-        el.style.fontSize = '.6rem'; el.style.fontWeight = '400'; el.style.color = 'var(--tertiary)';
+        el.style.fontSize = 'var(--fs-xs)'; el.style.fontWeight = '400'; el.style.color = 'var(--tertiary)';
       }
     } else {
-      el.style.fontSize = '.6rem'; el.style.fontWeight = '400'; el.style.color = 'var(--tertiary)';
+      el.style.fontSize = 'var(--fs-xs)'; el.style.fontWeight = '400'; el.style.color = 'var(--tertiary)';
     }
   });
 }
@@ -12999,7 +12999,7 @@ function eingabeparameterListe() {
   if (isEl) { const m = MATERIALS[sel?.value]; const v = m?.H_reglage_variants?.[elBasiskraftIdx]; if (v?.label && m.H_reglage_variants.length > 1) leiter += ' · ' + v.label; }
   const ausProjekt = !!opt?.dataset?.ausProjekt, eigen = !isEl && String(sel?.value || '').startsWith('custom_');
   add(t('card.system'), sysName(sysMode));
-  add(t('ungeprueft.leiter'), leiter + (ausProjekt ? ` (${t('bd.aus.projekt')})` : eigen ? ` (${t('ann.eigen')})` : ''), ausProjekt || eigen ? 'abw' : '');
+  add(t(isEl ? 'sys.material' : 'sys.kombination'), leiter + (ausProjekt ? ` (${t('bd.aus.projekt')})` : eigen ? ` (${t('ann.eigen')})` : ''), ausProjekt || eigen ? 'abw' : '');
   if (isNfl || isEl) add(t('ep.ba'), t(elBerechnungsart === 'starr' ? 'par.ba.starr' : 'par.ba.ausg'), elBerechnungsart === 'starr' ? 'abw' : '');
   if (spanMode === 'ruling') add(t('info.lm'), `${fN(c.Lm, 2)} m (${t('ann.felder').replace('{n}', spanCount)})`);
   else add(t('val.feld.L'), `${fN(c.L, 2)} m`);
