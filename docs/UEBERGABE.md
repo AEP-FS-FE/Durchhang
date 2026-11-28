@@ -252,8 +252,8 @@ npm run test:sbb                                             # nur lokal: 42 Nod
    bisher akzeptiert.
 5. Hinweis an den Nutzer bereits gegeben: Foto-Messung berücksichtigt seit v4.4.0 die
    SOK-Differenz (kann andere Werte als früher ergeben).
-7. **Betreiberdaten (v6.2)**: Handbuch Kap. 7 (Rechenbeispiel) rechnet noch mit H_Ts,ub 1 700 N und
-   H_Fd 8 500 N — Rückfrage an den Nutzer offen, ob neutral neu gerechnet werden soll.
+7. **Betreiberdaten (v6.2)**: Handbuch Kap. 7 (Rechenbeispiel) seit v7.0.6 mit den neutralen Beispieldaten
+   (H_Ts,ub 1 500 N, H_Fd 9 000 N, sh 2.00 m; Bezugszustand nach VEM wie im Rechenkern) — erledigt.
    Gotthard geklärt (3.3 kN laut Reglagetabelle, App korrekt).
    Komplettsicherung («Alles sichern») enthält die Betreiberdaten nicht (sie kommen vom SharePoint).
    Lokale SBB-Tests in `tests-sbb/` haben keine Versionsgeschichte — Vorschlag an den Nutzer:

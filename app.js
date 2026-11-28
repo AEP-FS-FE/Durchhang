@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.0.5';
+const APP_VERSION = 'v7.0.6';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -13710,6 +13710,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.0.6', '2026-11-28', ['Handbuch Kap. 7: Rechenbeispiel mit neutralen Beispieldaten neu gerechnet.', 'Manuel chap. 7 : exemple de calcul recalculé avec des données d’exemple neutres.', 'Manuale cap. 7: esempio di calcolo ricalcolato con dati di esempio neutri.']],
   ['v7.0.5', '2026-11-28', ['Auswahl «Bezug» in der Kopfzeile der Ansicht (Diagramm und Zeichnung).', 'Choix «Référence» dans l’en-tête de la vue (diagramme et dessin).', 'Scelta «Riferimento» nell’intestazione della vista (diagramma e disegno).']],
   ['v7.0.4', '2026-11-28', ['Lastfälle mit eigener Steuerung über den Messpunkten; Bereich H-Punkte erscheint erst mit SOK.', 'Cas de charge avec leur propre réglage au-dessus des points de mesure ; la zone des points H n’apparaît qu’avec le DRS.', 'Casi di carico con impostazione propria sopra i punti di misura; l’area dei punti H appare solo con il PRF.']],
   ['v7.0.3', '2026-11-28', ['Handbuch: Abbildungen zur Abstandsprüfung mit erklärten Teilen; veraltete Stellen nachgeführt.', 'Manuel : illustrations de la vérification de distance avec éléments expliqués ; passages obsolètes mis à jour.', 'Manuale: illustrazioni della verifica della distanza con parti spiegate; passaggi obsoleti aggiornati.']],
