@@ -110,7 +110,7 @@ function _pdfDiagrammLegende() {
     teile.push(e(linie(F.fd, 'dotted', 2), t('pdf.leg.fd.soll')), e(linie(F.fd, 'solid', 1), t('pdf.leg.fd.ist')));
     teile.push(e(flaeche(F.hfBand, 'rgba(47,158,84,.45)'), 'hf<sub>min</sub> … hf<sub>max</sub>'));
   }
-  if (_nachweis.some(n => n.best && n.huelle)) teile.push(e(flaeche(F.lastfallBand), t('leg.lastfaelle')));
+  if (_nachweis.some(n => n.best && n.huelle)) teile.push(e(flaeche(lfLegendeHintergrund(F.lastfallBand)), t('leg.lastfaelle')));
   if (_nachweis.some(n => n.best)) teile.push(e(linie(F.hindernis, 'solid', 2), t('pdf.leg.hindernis')));
   const hasSok = getSokMumLeft() !== null || getSokMumRight() !== null;
   teile.push(`<span style="color:#62656f">Y: m ${hasSok ? t('pdf.mum.short') : t('pdf.sok.short')}</span>`);
@@ -6948,13 +6948,18 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
   // Bereich aller Lastfälle als leichtes Band (höchste bis tiefste Leiterlage)
   const _huelle = _nachweis.find(n => n.best && n.huelle)?.huelle;
   zeigeElement(document.getElementById('leg-lf-item'), !!_huelle);
+  { const d = document.querySelector('#leg-lf-item .legend-dot'); if (d) d.style.background = lfLegendeHintergrund(); }
   if (_huelle) {
     ctx.save(); ctx.beginPath(); ctx.rect(padL, padT, plotW, plotH); ctx.clip();
-    ctx.fillStyle = DF.lastfallBand;
-    ctx.beginPath();
-    _huelle.forEach((p, i) => i ? ctx.lineTo(cx(p.x), cy(p.max)) : ctx.moveTo(cx(p.x), cy(p.max)));
-    [..._huelle].reverse().forEach(p => ctx.lineTo(cx(p.x), cy(p.min)));
-    ctx.closePath(); ctx.fill(); ctx.restore();
+    // Vorschau: Temperaturfarben von oben (kalt, blau) nach unten (warm, rot) — oder grau
+    lfStreifen(_huelle).forEach(({ o, u, farbe }) => {
+      ctx.fillStyle = farbe || DF.lastfallBand; ctx.globalAlpha = farbe ? LF_BAND_DECKUNG : 1;
+      ctx.beginPath();
+      _huelle.forEach((p, i) => { const y = cy(p.max + (p.min - p.max) * o); i ? ctx.lineTo(cx(p.x), y) : ctx.moveTo(cx(p.x), y); });
+      [..._huelle].reverse().forEach(p => ctx.lineTo(cx(p.x), cy(p.max + (p.min - p.max) * u)));
+      ctx.closePath(); ctx.fill();
+    });
+    ctx.globalAlpha = 1; ctx.restore();
   }
   view.hGriffe = [];   // H-Punkte zum Ziehen (Bildschirm-Lage, Messpunkt-Nummer)
   _nachweis.forEach(({ h, best, ok, unten }) => {
@@ -7474,6 +7479,16 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     pctx.moveTo(patSz/2, patSz * 1.5); pctx.lineTo(patSz * 1.5, patSz/2);
     pctx.stroke();
     const pat = ctx.createPattern(patC, 'repeat');
+    // Vorschau: mit Lastfällen oben in der kalten, unten in der warmen Farbe (bzw. grau)
+    const _lfF = _hu ? lfFarben() : undefined;
+    const _mcFarbe = off => _lfF === undefined ? t2Clr : _lfF === null ? DF.dim : (off > 0 ? _lfF.oben : _lfF.unten);
+    const _mcMuster = off => {
+      if (_lfF === undefined) return pat;
+      const c = document.createElement('canvas'); c.width = c.height = patSz; const g = c.getContext('2d');
+      g.strokeStyle = _mcFarbe(off); g.lineWidth = 0.7; g.beginPath();
+      g.moveTo(0, patSz); g.lineTo(patSz, 0); g.moveTo(-patSz/2, patSz/2); g.lineTo(patSz/2, -patSz/2); g.moveTo(patSz/2, patSz * 1.5); g.lineTo(patSz * 1.5, patSz/2);
+      g.stroke(); return ctx.createPattern(c, 'repeat');
+    };
     // Schraffierte Fläche T2
     offsets.forEach(off => {
       ctx.beginPath();
@@ -7488,8 +7503,8 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
         ctx.lineTo(cx(x), cy(_basisMc(x, off)));
       }
       ctx.closePath();
-      ctx.globalAlpha = 0.15;
-      ctx.fillStyle = pat;
+      ctx.globalAlpha = _lfF ? 0.22 : 0.15;
+      ctx.fillStyle = _mcMuster(off);
       ctx.fill();
       ctx.globalAlpha = 1;
     });
@@ -7498,7 +7513,7 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     ctx.lineWidth = 1;
     ctx.globalAlpha = 0.35;
     offsets.forEach(off => {
-      ctx.strokeStyle = t2Clr;
+      ctx.strokeStyle = _mcFarbe(off);
       ctx.beginPath();
       for (let i = 0; i <= 300; i++) {
         const x = (i / 300) * L;
@@ -9121,10 +9136,14 @@ function _zeichnungBauen(stripInSvg) {
       `<line x1="0" y1="${_ph}" x2="${_ph}" y2="0" stroke="${clr}" stroke-width="${_psw}"/>` +
       `<line x1="${-_hh}" y1="${_hh}" x2="${_hh}" y2="${-_hh}" stroke="${clr}" stroke-width="${_psw}"/>` +
       `<line x1="${_hh}" y1="${_ph + _hh}" x2="${_ph + _hh}" y2="${_hh}" stroke="${clr}" stroke-width="${_psw}"/>`;
+    const _lfFZ = _nachweis.some(n => n.best && n.huelle) ? lfFarben() : undefined;
+    const _mcClrZ = off => _lfFZ === undefined ? t2clr : _lfFZ === null ? Z.dim || '#8b8d97' : (off > 0 ? _lfFZ.oben : _lfFZ.unten);
     minClearDefsSvg = `<defs>
       <pattern id="${_pid2}" x="0" y="0" width="${_psz}" height="${_psz}" patternUnits="userSpaceOnUse">
         ${_hatchLines(t2clr)}
       </pattern>
+      <pattern id="mcp-lf-o" x="0" y="0" width="${_psz}" height="${_psz}" patternUnits="userSpaceOnUse">${_hatchLines(_mcClrZ(1))}</pattern>
+      <pattern id="mcp-lf-u" x="0" y="0" width="${_psz}" height="${_psz}" patternUnits="userSpaceOnUse">${_hatchLines(_mcClrZ(-1))}</pattern>
       ${c3data ? `<pattern id="${_pid3}" x="0" y="0" width="${_psz}" height="${_psz}" patternUnits="userSpaceOnUse">
         ${_hatchLines(t3clr)}
       </pattern>` : ''}
@@ -9165,8 +9184,9 @@ function _zeichnungBauen(stripInSvg) {
         let d = '';
         for (let i = 0; i <= N; i++) { const x = L * i / N; d += (i === 0 ? 'M' : 'L') + sx(x).toFixed(2) + ',' + sy(_basis(x, off) + off).toFixed(2) + ' '; }
         for (let i = N; i >= 0; i--) { const x = L * i / N; d += `L${sx(x).toFixed(2)},${sy(_basis(x, off)).toFixed(2)} `; }
-        s += `<path d="${d.trim()}Z" fill="url(#${pid})" opacity="0.35" stroke="none"/>`;
-        s += makePath(x => _basis(x, off) + off, _mcDash, _mcSw) + ` stroke="${clr}" opacity="0.45"/>`;
+        const _pidS = _hu ? (off > 0 ? 'mcp-lf-o' : 'mcp-lf-u') : pid, _clrS = _hu ? _mcClrZ(off) : clr;
+        s += `<path d="${d.trim()}Z" fill="url(#${_pidS})" opacity="0.35" stroke="none"/>`;
+        s += makePath(x => _basis(x, off) + off, _mcDash, _mcSw) + ` stroke="${_clrS}" opacity="0.45"/>`;
       });
       return s;
     };
@@ -9377,7 +9397,11 @@ function _zeichnungBauen(stripInSvg) {
   if (_huelle) {
     const pts = [..._huelle.map(p => `${sx(p.x).toFixed(2)},${sy(p.max).toFixed(2)}`),
                  ...[..._huelle].reverse().map(p => `${sx(p.x).toFixed(2)},${sy(p.min).toFixed(2)}`)];
-    lastfallSvg = `<polygon class="lastfall-band" points="${pts.join(' ')}" fill="${Z.lastfallBand}" stroke="none"/>`;
+    lastfallSvg = lfStreifen(_huelle).map(({ o, u, farbe }) => {
+      const p = [..._huelle.map(q => `${sx(q.x).toFixed(2)},${sy(q.max + (q.min - q.max) * o).toFixed(2)}`),
+                 ...[..._huelle].reverse().map(q => `${sx(q.x).toFixed(2)},${sy(q.max + (q.min - q.max) * u).toFixed(2)}`)];
+      return `<polygon class="lastfall-band" points="${p.join(' ')}" fill="${farbe || Z.lastfallBand}"${farbe ? ` fill-opacity="${LF_BAND_DECKUNG}"` : ''} stroke="none"/>`;
+    }).join('');
   }
   _nachweis.forEach(({ h, best, ok, unten }) => {
     if (!best) return;
@@ -9480,7 +9504,9 @@ function _zeichnungBauen(stripInSvg) {
       lx += 34;
     }
     if (_huelle) {
-      s += `<rect x="${lx.toFixed(1)}" y="${(lY - 1.2).toFixed(1)}" width="${lw}" height="2.4" fill="${Z.lastfallBand}" stroke="#ccc" stroke-width="0.2"/>`;
+      { const F = lfFarben();
+        s += F ? `<rect x="${lx.toFixed(1)}" y="${(lY - 1.2).toFixed(1)}" width="${lw}" height="1.2" fill="${F.oben}" fill-opacity="0.45"/><rect x="${lx.toFixed(1)}" y="${lY.toFixed(1)}" width="${lw}" height="1.2" fill="${F.unten}" fill-opacity="0.45"/>`
+          : `<rect x="${lx.toFixed(1)}" y="${(lY - 1.2).toFixed(1)}" width="${lw}" height="2.4" fill="${Z.lastfallBand}" stroke="#ccc" stroke-width="0.2"/>`; }
       s += `<text x="${(lx+lw+2).toFixed(1)}" y="${ltY}" font-size="2.2" fill="#888">${t('leg.lastfaelle')}</text>`;
       lx += 34;
     }
@@ -9545,7 +9571,7 @@ function _zeichnungBauen(stripInSvg) {
     if (showFd) legHtml += `<div class="dl-item">${_legLine(fdClr, '', false, true)} <span>${t('leg.fd2')}</span></div>`;
     if (c3data) legHtml += `<div class="dl-item">${_legLine(t3clr, '4 2.5')} <span style="color:${t3clr}">${t(_el ? 'leg.leiter3' : 'leg.ts3')} = ${t3v}°C</span></div>`;
     else if (t3gleichT2) legHtml += `<div class="dl-item"><span style="color:var(--muted)">${t(_el ? 'leg.leiter3' : 'leg.ts3')} = ${(v => isNaN(v) ? 80 : v)(parseFloat(document.getElementById('temp3')?.value))}°C ${t('draw.t3.gleich')}</span></div>`;
-    if (_huelle) legHtml += `<div class="dl-item"><span style="display:inline-block;width:22px;height:9px;border-radius:2px;background:${Z.lastfallBand};border:1px solid var(--border)"></span> <span>${t('leg.lastfaelle')}</span></div>`;
+    if (_huelle) legHtml += `<div class="dl-item"><span style="display:inline-block;width:22px;height:9px;border-radius:2px;background:${lfLegendeHintergrund(Z.lastfallBand)};border:1px solid var(--border)"></span> <span>${t('leg.lastfaelle')}</span></div>`;
     if (hfOk) legHtml += `<div class="dl-item">${_legLine(Z.hfMin, '4 2')} <span style="color:${Z.hfMin}">hf<sub>min</sub></span> / <span style="color:${Z.hfMax}">hf<sub>max</sub></span> <span style="color:var(--muted)">(${escHtml(sysName(hfEingabe.typ))}, c = ${hfEingabe.c} m)</span></div>`;
     else if (hfZ?.fehler) legHtml += `<div class="dl-item"><span style="color:${Z.schlecht}">${escHtml(t('draw.hf.fehler'))}</span></div>`;
     // Massstab am Bildschirm (wie im PDF)
@@ -13505,7 +13531,7 @@ function _lastfallTabelle() {
     const lfText = mitFd ? [`${k.f.aktuell ? t('lf.aktuell') + ' ' : ''}${k.f.T < 0 ? '−' : k.f.T > 0 ? '+' : ''}${Math.abs(k.f.T)} °C`]
       .concat(k.f.zl > 0 ? [t('lf.eis.kurz').replace('{zl}', fN(k.f.zl, 0))] : []).join(', ') : _lastfallText(k.f);
     return `<tr class="lf-reihe${_lfAnsicht === i ? ' aktiv' : ''}${mass ? ' mass' : ''}" tabindex="0" role="button" aria-pressed="${_lfAnsicht === i}" onclick="lastfallZeigen(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();lastfallZeigen(${i})}">
-      <td>${escHtml(lfText)}</td><td>${f3(k.c.sag)}</td><td>${fN(k.c.H, 0)}</td>${mitFd ? `<td>${abn} %</td><td>${hFd > 0 ? fN(hFd, 0) : '—'}</td>` : ''}${nw ? `<td>${a === null ? '—' : fN(a, 2)}</td>` : ''}</tr>`;
+      <td><span class="lf-punkt" style="background:${lfFarben() ? t2TempColor(k.f.T) : 'var(--tertiary)'}"></span>${escHtml(lfText)}</td><td>${f3(k.c.sag)}</td><td>${fN(k.c.H, 0)}</td>${mitFd ? `<td>${abn} %</td><td>${hFd > 0 ? fN(hFd, 0) : '—'}</td>` : ''}${nw ? `<td>${a === null ? '—' : fN(a, 2)}</td>` : ''}</tr>`;
   }).join('');
   return `<section class="info-abschnitt"><h2>${t('lf.tab.titel')}</h2>
     <table class="info-tab lf-tab"><thead><tr><th>${t('exp3d.lastfall')}</th><th>f [m]</th><th>H [N]</th>${mitFd ? `<th title="${escHtml(t('lf.tab.abn.titel'))}">${t('lf.tab.abn')}</th><th title="${escHtml(t('lf.tab.hfd.titel'))}">${t('lf.tab.hfd')}</th>` : ''}${nw ? '<th>a [m]</th>' : ''}</tr></thead><tbody>${zeilen}</tbody></table>
@@ -13534,7 +13560,7 @@ function _lastfallUeberlagern() {
   const sok = x => mitSok ? (sL ?? sR) + ((sR ?? sL) - (sL ?? sR)) * x / L : 0;
   const cx = x => view.padL + x * view.scaleX, cy = y => view.padT + (view.yHi - y) * view.scaleY;
   ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--warn').trim() || '#9a7b1a';
+  ctx.strokeStyle = lfFarben() ? t2TempColor(k.f.T) : (getComputedStyle(document.documentElement).getPropertyValue('--text2').trim() || '#3a3c48');
   ctx.lineWidth = 3; ctx.setLineDash([]); ctx.beginPath();
   for (let i = 0; i <= 120; i++) { const x = L * i / 120, y = kettenY(k.c, x) + sok(x); i ? ctx.lineTo(cx(x), cy(y)) : ctx.moveTo(cx(x), cy(y)); }
   ctx.stroke(); ctx.restore();
@@ -13821,3 +13847,37 @@ function nachweisText(a, ok) {
   const r = a - minClearance;
   return `a = ${a.toFixed(2)} m ${r >= 0 ? '≥' : '<'} ${minClearance.toFixed(2)} m ${nachweisZeichen(ok)} · ${t(r >= 0 ? 'nw.reserve' : 'nw.fehlt')} ${Math.abs(r).toFixed(2)} m`;
 }
+
+// ── Lastfälle in Temperaturfarben (oben kalt = blau, unten warm = rot) oder grau ──
+// Einstellung im Fenster «Lastfälle», bleibt im Gerät.
+const LF_BAND_DECKUNG = 0.2;
+function _lfGrau() { try { return localStorage.getItem('dh_lf_farbe') === 'grau'; } catch (_) { return false; } }
+// null = grau; sonst Farben der kältesten (oben) und wärmsten (unten) Temperatur
+function lfFarben() {
+  if (_lfGrau()) return null;
+  const T = (lastfaelle(lastfallEinst, sysMode) || []).map(f => f.T).filter(Number.isFinite);
+  if (!T.length) return null;
+  const kalt = Math.min(...T), warm = Math.max(...T);
+  return { kalt, warm, oben: t2TempColor(kalt), unten: t2TempColor(warm), bei: f => t2TempColor(kalt + (warm - kalt) * f) };
+}
+// Band in Streifen von oben (o = 0, höchste Leiterlage) nach unten (u = 1); farbe null = grau
+function lfStreifen(huelle, n = 10) {
+  const F = lfFarben();
+  if (!F || !huelle) return [{ o: 0, u: 1, farbe: null }];
+  return Array.from({ length: n }, (_, k) => ({ o: k / n, u: (k + 1) / n, farbe: F.bei((k + .5) / n) }));
+}
+function lfLegendeHintergrund(grau = 'rgba(95,97,108,.35)') {
+  const F = lfFarben();
+  return F ? `linear-gradient(to bottom, color-mix(in srgb, ${F.oben} 45%, transparent), color-mix(in srgb, ${F.unten} 45%, transparent))` : grau;
+}
+function lfFarbeSetzen(art) {
+  try { localStorage.setItem('dh_lf_farbe', art === 'grau' ? 'grau' : 'temperatur'); } catch (_) { /* voll */ }
+  document.querySelectorAll('#lf-farbe .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.art === (art === 'grau' ? 'grau' : 'temperatur')));
+  quickDraw();
+  if (typeof _triggerDrawingRebuild === 'function') _triggerDrawingRebuild();
+  if (typeof infoSeiteAktualisieren === 'function') infoSeiteAktualisieren();
+}
+(function () {
+  const o = window.openLastfaelle;
+  if (typeof o === 'function') window.openLastfaelle = function () { const r = o.apply(this, arguments); lfFarbeSetzen(_lfGrau() ? 'grau' : 'temperatur'); return r; };
+})();

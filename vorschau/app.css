@@ -2759,3 +2759,7 @@ details.gleitet { overflow: hidden; }
 @media (max-width: 860px) { .karten-leiste > #ungeprueft-hw { left: .2rem; right: .2rem; } }
 @media (prefers-reduced-motion: reduce) { .karten-leiste > #ungeprueft-hw { transition: none; } }
 .karten-leiste > #ungeprueft-hw { background: linear-gradient(var(--warn-s), var(--warn-s)), var(--card) !important; }   /* deckend über dem Inhalt */
+/* Lastfälle in Temperaturfarben: Punkt je Zeile, Wahl im Fenster «Lastfälle» */
+.lf-punkt { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: .45rem; vertical-align: .05em; }
+.lf-farbe-zeile .seg-ctrl { margin: 0; flex: 1; }
+.lf-farbe-zeile .seg-btn { font-size: var(--fs-s); padding: .3rem .6rem; }
