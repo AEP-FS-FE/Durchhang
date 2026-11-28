@@ -13073,7 +13073,9 @@ function _kartenTitel() {
 }
 (function () {
   const hw = document.getElementById('ungeprueft-hw'), leiste = document.querySelector('.karten-leiste');
-  if (hw && leiste) leiste.after(hw);
+  // Startwert-Hinweis schwebt unter der Kopfzeile der Eingabe (nimmt keinen Platz ein,
+  // nichts springt beim Ein- und Ausblenden); Klick auf den Hinweis legt ihn in den i-Knopf
+  if (hw && leiste) { leiste.appendChild(hw); hw.addEventListener('click', () => { clearTimeout(_hwTimer); _hwEinklappen(); }); }
   // Abschnitte sind nicht mehr einklappbar (Wunsch des Nutzers): alter Zustand weg
   try { localStorage.removeItem(_KARTEN_KEY); } catch (_) { /* egal */ }
   if (typeof calcState !== 'undefined' && calcState) statuszeileAktualisieren();
@@ -13233,39 +13235,30 @@ function _hwEinklappen() {
   const puls = () => { k.classList.remove('hw-puls'); void k.offsetWidth; k.classList.add('hw-puls'); };
   const sichtbar = !hw.classList.contains('hw-weg') && hw.style.display !== 'none' && hw.getClientRects().length;
   if (!sichtbar || !hw.animate || _bewegungAus()) { _hwZu = true; _hwStand(); puls(); return; }
-  // Eine Kopie fliegt zum i-Knopf; am Platz des Hinweises schliesst sich die Lücke
-  // weich, sodass der Inhalt der Seitenleiste nach oben gleitet statt zu springen.
-  const a = hw.getBoundingClientRect();
-  const flug = _gleitKopie(hw); flug.classList.add('hw-flug');
-  Object.assign(flug.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
-  document.body.appendChild(flug);
-  _gleitAus(hw, () => { _hwZu = true; _hwStand(); }, { ohneKopie: true, dauer: 520 });
-  k.style.visibility = 'hidden';
-  const b = k.getBoundingClientRect();
-  if (!b.width) { flug.remove(); k.style.visibility = ''; puls(); return; }
+  // Der schwebende Hinweis fliegt in den i-Knopf (er liegt über dem Inhalt — nichts verschiebt sich)
+  k.hidden = false; k.style.visibility = 'hidden';
+  const a = hw.getBoundingClientRect(), b = k.getBoundingClientRect();
+  if (!b.width) { k.style.visibility = ''; _hwZu = true; _hwStand(); puls(); return; }
   const dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2);
-  flug.animate([
+  hw.getAnimations().forEach(x => x.cancel());
+  hw.animate([
     { transform: 'none', opacity: 1, borderRadius: '10px' },
     { transform: `translate(${dx}px, ${dy}px) scale(${(b.width / a.width).toFixed(3)}, ${(b.height / a.height).toFixed(3)})`, opacity: .15, borderRadius: '50%' },
-  ], { duration: 560, easing: 'cubic-bezier(.4, 0, .2, 1)' }).onfinish = () => { flug.remove(); k.style.visibility = ''; puls(); };
+  ], { duration: 560, easing: 'cubic-bezier(.4, 0, .2, 1)' }).onfinish = () => { k.style.visibility = ''; _hwZu = true; _hwStand(); puls(); };
 }
 function hwOeffnen() {
   const hw = document.getElementById('ungeprueft-hw'), k = document.getElementById('hw-knopf');
   const b = k && !k.hidden ? k.getBoundingClientRect() : null;
   _hwZu = false; _hwStand();
-  // Umkehrung: der Platz öffnet sich weich (Inhalt gleitet nach unten), eine Kopie
-  // wächst aus dem i-Knopf an die Stelle des Hinweises
+  // Umkehrung: der Hinweis wächst schwebend aus dem i-Knopf heraus
   if (hw && b && b.width && hw.animate && !_bewegungAus() && hw.getClientRects().length) {
     const a = hw.getBoundingClientRect();
-    const flug = _gleitKopie(hw); flug.classList.add('hw-flug');
-    Object.assign(flug.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
-    document.body.appendChild(flug);
-    _gleitEin(hw, { dauer: 460, verdeckt: true });
     const dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2);
-    flug.animate([
+    hw.getAnimations().forEach(x => x.cancel());
+    hw.animate([
       { transform: `translate(${dx}px, ${dy}px) scale(${(b.width / a.width).toFixed(3)}, ${(b.height / a.height).toFixed(3)})`, opacity: .15, borderRadius: '50%' },
       { transform: 'none', opacity: 1, borderRadius: '10px' },
-    ], { duration: 460, easing: 'cubic-bezier(.22, 1, .3, 1)' }).onfinish = () => flug.remove();
+    ], { duration: 480, easing: 'cubic-bezier(.22, 1, .3, 1)' });
   }
   clearTimeout(_hwTimer); _hwTimer = setTimeout(_hwEinklappen, 6000);
 }
@@ -13566,6 +13559,7 @@ function _gleitAus(el, verstecken, opt = {}) {
 function _gleitDarf(el) {
   if (!_gleitBereit || !el.isConnected || _bewegungAus() || !el.animate) return false;
   if (!el.closest('.sidebar, #info-seite, .modal-card')) return false;
+  if (/absolute|fixed/.test(getComputedStyle(el).position)) return false;   // schwebend: verschiebt nichts
   if (/^(TR|TD|TH|TBODY|THEAD|SPAN|BUTTON|OPTION|LABEL|INPUT|SELECT|svg|SUB|SUP|B|STRONG|EM|A)$/.test(el.tagName)) return false;
   const par = el.parentElement;
   if (!par || !par.getClientRects().length) return false;

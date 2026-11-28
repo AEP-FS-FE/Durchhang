@@ -2746,3 +2746,16 @@ details.gleitet { overflow: hidden; }
 .mast-feld-edit input:focus { outline: 2px solid var(--primary); outline-offset: 0; }
 .mast-feld-edit .mfe-knoepfe { display: flex; justify-content: flex-end; gap: .4rem; margin-top: .15rem; }
 .mast-feld-edit .rf-btn { padding: .3rem .75rem; font-size: var(--fs-s); }
+/* Startwert-Hinweis als schwebendes Fenster unter der Kopfzeile der Eingabe:
+   liegt über dem Inhalt, die Seitenleiste verschiebt sich beim Ein-/Ausblenden nicht */
+.karten-leiste { position: relative; }
+.karten-leiste > #ungeprueft-hw {
+  position: absolute; z-index: 6; top: calc(100% + 2px); left: .9rem; right: .9rem; margin: 0 !important;
+  padding: .6rem .75rem; border-radius: var(--r-2); cursor: pointer; transform-origin: top right;
+  box-shadow: 0 14px 34px rgba(0,0,0,.16), 0 2px 6px rgba(0,0,0,.06);
+  opacity: 1; transform: none; transition: opacity .3s ease-out, transform .45s var(--t-feder);
+}
+@starting-style { .karten-leiste > #ungeprueft-hw { opacity: 0; transform: translateY(-8px) scale(.97); } }
+@media (max-width: 860px) { .karten-leiste > #ungeprueft-hw { left: .2rem; right: .2rem; } }
+@media (prefers-reduced-motion: reduce) { .karten-leiste > #ungeprueft-hw { transition: none; } }
+.karten-leiste > #ungeprueft-hw { background: linear-gradient(var(--warn-s), var(--warn-s)), var(--card) !important; }   /* deckend über dem Inhalt */
