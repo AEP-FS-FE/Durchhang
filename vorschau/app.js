@@ -85,6 +85,7 @@ function diagrammBildHell() {
   if (!cv) return '';
   const stil = cv.style.cssText;
   cv.style.width = DIAGRAMM_DRUCK.breite + 'px'; cv.style.height = DIAGRAMM_DRUCK.hoehe + 'px';
+  cv.style.flex = 'none'; cv.style.minHeight = '0';   // Vorschau: Layout (flex) darf die Druckhöhe nicht übersteuern
   _diagrammDruck = true;
   try { quickDraw(); return cv.toDataURL('image/png'); }
   finally { _diagrammDruck = false; cv.style.cssText = stil; quickDraw(); }
@@ -13587,7 +13588,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
-  ['Vorschau', '2026-11-28', ['Neues Design: drei Bereiche, Übersicht mit Ergebnis und Eingabeparametern, Statuszeile, Griffe, 3D-Export mit Auswahl und Mindestabstand-Zylinder, Lastfälle als Tabelle, eigene Anmerkungen.', 'Nouveau design : trois zones, aperçu avec résultat et paramètres, ligne d’état, poignées, export 3D avec choix et cylindre de distance minimale, cas de charge en tableau, remarques personnelles.', 'Nuovo design: tre aree, panoramica con risultato e parametri, riga di stato, maniglie, esportazione 3D con scelta e cilindro della distanza minima, casi di carico in tabella, note proprie.']],
+  ['Vorschau', '2026-11-28', ['Neues Design: drei Bereiche, Übersicht mit Ergebnis und Eingabeparametern, Statuszeile, Griffe, 3D-Export mit Auswahl und Mindestabstand-Zylinder, Lastfälle als Tabelle in Temperaturfarben, eigene Anmerkungen, weiche Bewegungen, Stützpunkt statt Mast, H-Punkte mit Kote zum Ziehen, Nachweis mit Reserve.', 'Nouveau design : trois zones, aperçu avec résultat et paramètres, ligne d’état, poignées, export 3D avec choix et cylindre de distance minimale, cas de charge en tableau et en couleurs de température, notes personnelles, mouvements fluides, support au lieu de mât, points H cotés et déplaçables, vérification avec réserve.', 'Nuovo design: tre aree, panoramica con risultato e parametri, riga di stato, maniglie, esportazione 3D con scelta e cilindro della distanza minima, casi di carico in tabella e in colori di temperatura, annotazioni proprie, movimenti fluidi, sostegno invece di palo, punti H quotati e trascinabili, verifica con riserva.']],
   ['v6.7', '2026-11-28', ['Systemdesign wie «Vierendeel», Systemschrift, Schriftstufen; Zoom-Tasten der Zeichnung repariert.', 'Design système comme «Vierendeel», police système, niveaux de taille ; boutons de zoom du dessin réparés.', 'Design di sistema come «Vierendeel», carattere di sistema, livelli di dimensione; pulsanti di zoom del disegno riparati.']],
   ['v6.6', '2026-11-27', ['Handbuch als eigener Knopf mit Abbildungen aus der App; Hinweise in eigener Farbe.', 'Manuel avec bouton propre et illustrations tirées de l’application ; remarques en couleur propre.', 'Manuale con pulsante proprio e illustrazioni dall’applicazione; note con colore proprio.']],
   ['v6.5', '2026-11-27', ['«Gerechnet mit», markierte Startwerte, Rückfrage vor PDF mit Beispielwerten; Mindestabstand a ist Pflicht für den Nachweis.', '«Calculé avec», valeurs de départ marquées, confirmation avant PDF avec valeurs d’exemple ; la distance minimale a est obligatoire.', '«Calcolato con», valori iniziali evidenziati, conferma prima del PDF con valori di esempio; la distanza minima a è obbligatoria.']],
