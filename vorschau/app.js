@@ -4198,7 +4198,8 @@ function getProjectState() {
     'mast-km-left','mast-km-right',
     'mast-delta-sok-left','mast-delta-sok-right',
     'koord-e-left','koord-n-left','koord-e-right','koord-n-right',
-    'anmerkung'   // Vorschau: eigene Anmerkungen (Hinweise zur Berechnung)
+    'anmerkung',   // Vorschau: eigene Anmerkungen (Hinweise zur Berechnung)
+    'nw-schild-pos'   // Vorschau: Lage des Nachweis-Schilds in der Zeichnung
   ];
   const fields = {};
   FIELD_IDS.forEach(id => {
@@ -4379,7 +4380,7 @@ function _setProjectStateIntern(s) {
     'mast-km-left','mast-km-right',
     'mast-delta-sok-left','mast-delta-sok-right',
     'koord-e-left','koord-n-left','koord-e-right','koord-n-right',
-    'anmerkung'];   // Vorschau: eigene Anmerkungen
+    'anmerkung', 'nw-schild-pos'];   // Vorschau: eigene Anmerkungen, Lage Nachweis-Schild
   FIELDS.forEach(id => {
     const el = document.getElementById(id);
     if (el && flds[id] != null) el.value = flds[id];
@@ -9461,7 +9462,9 @@ function _zeichnungBauen(stripInSvg) {
     const _ax = (bx + (links ? -1.6 : 1.6) * symSc).toFixed(2), _ax2 = (bx + (links ? 1.6 : -1.6) * symSc).toFixed(2);
     const _ae = parseFloat(fs(2.2)), _fall = best.fall ? escHtml(_lastfallText(best.fall)) : '';
     const _ay = (by + ly) / 2 + 0.8 * symSc - (_fall ? _ae * 0.55 : 0);
-    obstSvg += `<text class="zl-schieb" data-x2="${_ax2}" data-a2="${links ? 'start' : 'end'}" x="${_ax}" y="${_ay.toFixed(2)}" text-anchor="${links ? 'end' : 'start'}" font-size="${fs(2.2)}" font-weight="700" fill="${farbe}" stroke="${Z.hg}" stroke-width="${(0.5 * symSc).toFixed(3)}" paint-order="stroke">${escHtml(h.name ? h.name + ': ' : '')}${escHtml(nachweisText(best.abstand, ok))}${_fall ? `<tspan data-zeile="2" x="${_ax}" dy="${(_ae * 1.15).toFixed(2)}" font-size="${fs(1.9)}" font-weight="500">${_fall}</tspan>` : ''}</text>`;
+    // Vorschau: Nachweis als Schild wie im Diagramm — per Ziehen verschiebbar (Lage im Projekt
+    // gespeichert, gilt auch im PDF), Doppelklick setzt zurück. Feine Linie zum Punkt an der Grenze.
+    obstSvg += _nwSchildSvg({ bx, ly, by, links, farbe, fs, Z, symSc, zeilen: [...nachweisZeilen(best.abstand, ok, h.name), _fall ? _lastfallText(best.fall) : null].filter(Boolean) });
   });
 
   // Footer: scale bars + legend (PDF only)
@@ -13914,3 +13917,144 @@ function nachweisZeilen(a, ok, name) {
 // Lastfall-Farben: Temperaturfarbe, leicht entsättigt (ruhiger als die Kurvenfarben)
 var _nwSchilder;   // Aufträge für Nachweis-Schilder (siehe drawCanvas-Hülle)
 function lfTon(T) { return t2TempColor(T).replace(/hsl\((\d+),(\d+)%/, (_, h, sat) => `hsl(${h},${Math.round(sat * 0.8)}%`); }
+
+// ── Fenster «Datei» (Vorschlag A): links Projekte, rechts Angaben zur gewählten Berechnung ──
+// Die Liste baut das Modul Projekte; hier wird sie nach jedem Aufbau ergänzt
+// (Auswahl per Klick, Doppelklick lädt) und rechts die Angaben gezeigt.
+let _projWahl = null;
+function _projIdAus(item) {
+  const b = item.querySelector('[onclick*="loadProjectById"]');
+  return b ? (b.getAttribute('onclick').match(/loadProjectById\('([^']+)'\)/) || [])[1] || null : null;
+}
+function _projListeErgaenzen() {
+  const c = document.getElementById('proj-list-container'); if (!c) return;
+  const meta = Projekte.getProjMeta();
+  if (_projWahl && !meta.some(m => m.id === _projWahl)) _projWahl = null;
+  if (!_projWahl) _projWahl = Projekte.aktuelleProjektId && meta.some(m => m.id === Projekte.aktuelleProjektId) ? Projekte.aktuelleProjektId : null;
+  c.querySelectorAll('.proj-item').forEach(it => {
+    const id = _projIdAus(it); if (!id) return;
+    it.dataset.id = id;
+    it.classList.toggle('gewaehlt', id === _projWahl);
+    if (!it.dataset.wahl) {
+      it.dataset.wahl = '1';
+      it.addEventListener('click', e => { if (e.target.closest('button, input, select')) return; projWaehlen(id); });
+      it.addEventListener('dblclick', e => { if (e.target.closest('button, input, select')) return; loadProjectById(id); });
+      // Tastatur: der Name ist bedienbar (Eingabe wählt aus)
+      const n = it.querySelector('.proj-item-name');
+      if (n) { n.tabIndex = 0; n.setAttribute('role', 'button');
+        n.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); projWaehlen(id); } }); }
+    }
+  });
+  _projDetail();
+}
+function projWaehlen(id) {
+  _projWahl = id;
+  document.querySelectorAll('#proj-list-container .proj-item').forEach(it => it.classList.toggle('gewaehlt', it.dataset.id === id));
+  _projDetail();
+}
+function _projDetail() {
+  const el = document.getElementById('proj-detail'); if (!el) return;
+  const meta = Projekte.getProjMeta(), m = meta.find(x => x.id === _projWahl);
+  if (!m) { el.innerHTML = `<h3 class="proj-det-titel">${t('proj.det.titel')}</h3><p class="proj-det-leer">${t('proj.det.leer')}</p>`; return; }
+  let st = null; try { st = JSON.parse(localStorage.getItem('dh_project_' + m.id) || 'null'); } catch (_) { st = null; }
+  const f = st?.fields || {}, gruppe = meta.find(g => g.id === m.parentId);
+  const zahl = (v, d = 2, e = '') => (v !== undefined && v !== '' && Number.isFinite(+v) ? `${(+v).toFixed(d)}${e}` : null);
+  const temp = v => (v !== undefined && v !== '' && Number.isFinite(+v) ? `${+v > 0 ? '+' : +v < 0 ? '−' : ''}${Math.abs(+v)} °C` : null);
+  const sys = st?.sysMode;
+  const selId = sys === 'el' ? 'el-material-select' : 'preset-select', wert = f[selId];
+  const opt = wert ? [...(document.getElementById(selId)?.options || [])].find(o => o.value === wert) : null;
+  const zeilen = [
+    [t('card.system'), sys ? sysName(sys) : null],
+    [t(sys === 'el' ? 'sys.material' : 'sys.kombination'), opt ? opt.textContent.trim().replace(/^★\s*/, '') : (wert || null)],
+    [t('val.feld.L'), zahl(f.span, 2, ' m')],
+    ['h₁ / h₂', f.h1 !== undefined ? `${zahl(f.h1) ?? '—'} / ${zahl(f.h2) ?? '—'} m` : null],
+    ['T₁ / T₂', f.temp1 !== undefined ? `${temp(f.temp1) ?? '—'} / ${temp(f.temp2) ?? '—'}` : null],
+    [t('proj.det.a'), zahl(f['hind-min'], 2, ' m')],
+    [t('proj.det.stp'), [f['mast-num-left'], f['mast-num-right']].some(Boolean) ? `${f['mast-num-left'] || '—'} – ${f['mast-num-right'] || '—'}` : null],
+  ].filter(([, v]) => v !== null && v !== undefined && v !== '');
+  const anm = (f.anmerkung || '').trim();
+  const aktiv = m.id === Projekte.aktuelleProjektId;
+  const gruppen = meta.filter(g => g.isGroup && g.id !== m.parentId);
+  el.innerHTML = `<h3 class="proj-det-titel">${t('proj.det.titel')}</h3>
+    <div class="proj-det-kopf"><strong class="proj-det-name">${escHtml(m.name)}</strong>${aktiv ? `<span class="proj-det-aktiv">${t('proj.det.geladen')}</span>` : ''}
+      <button type="button" class="proj-rename-btn" onclick="renameEntry('${m.id}')" title="${escHtml(t('ui.umbenennen'))}" aria-label="${escHtml(t('ui.umbenennen'))}"><svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M11.5 2.5l2 2-8 8H3.5v-2l8-8z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button></div>
+    <p class="proj-det-meta">${escHtml(gruppe ? gruppe.name : t('proj.det.ohne'))} · ${t('ui.gespeichert.am')} ${new Date(m.updatedAt).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })}</p>
+    ${zeilen.length ? `<table class="info-tab proj-det-tab">${zeilen.map(([a, b]) => `<tr><td>${escHtml(a)}</td><td>${escHtml(b)}</td></tr>`).join('')}</table>` : ''}
+    ${anm ? `<p class="proj-det-anm"><span>${t('anm.titel')}</span>${escHtml(anm)}</p>` : ''}
+    <div class="proj-det-knoepfe">
+      <button type="button" class="proj-btn pri" onclick="loadProjectById('${m.id}')">${t('ui.laden')}</button>
+      <button type="button" class="proj-btn" onclick="exportProjectById('${m.id}')">${t('ui.export')}</button>
+      ${gruppen.length ? `<select class="proj-move-sel" aria-label="${escHtml(t('ui.zu.projekt.titel'))}" onchange="moveToGroup('${m.id}',this.value);this.value=''"><option value="">${t('ui.zu.projekt')}</option>${gruppen.map(g => `<option value="${escHtml(g.id)}">${escHtml(g.name)}</option>`).join('')}</select>` : ''}
+      <button type="button" class="proj-btn danger" onclick="deleteProjectById('${m.id}')">${t('ui.loeschen')}</button>
+    </div>`;
+}
+(function () {
+  const o = window.openProjectsModal;
+  window.openProjectsModal = function () { _projWahl = null; const r = o.apply(this, arguments); _projListeErgaenzen(); return r; };
+  // Das Fenster steht im HTML nach dem Skript: Beobachter erst nach dem Laden der Seite setzen
+  const start = () => { const c = document.getElementById('proj-list-container'); if (c) new MutationObserver(() => _projListeErgaenzen()).observe(c, { childList: true }); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
+// ── Nachweis-Schild in der Zeichnung (SVG) ──
+// Lage: Standard jenseits der Grenze des Mindestabstands; Versatz in Schrift-Einheiten
+// (fs(1)) aus dem Feld #nw-schild-pos («dx,dy»), damit Bildschirm und PDF gleich liegen.
+function _nwSchildVersatz() {
+  const v = (document.getElementById('nw-schild-pos')?.value || '').split(',').map(Number);
+  return v.length === 2 && v.every(Number.isFinite) ? { dx: v[0], dy: v[1] } : { dx: 0, dy: 0 };
+}
+function _nwSchildSvg({ bx, ly, by, links, farbe, fs, Z, symSc, zeilen }) {
+  const u = parseFloat(fs(1)), e1 = parseFloat(fs(2.6)), e2 = parseFloat(fs(1.9));
+  const pad = 1.1 * u, zh1 = e1 * 1.15, zh2 = e2 * 1.3;
+  const w = Math.max(zeilen[0].length * e1 * 0.56, ...zeilen.slice(1).map(z => z.length * e2 * 0.53)) + 2 * pad;
+  const h = pad * 1.6 + zh1 + (zeilen.length - 1) * zh2;
+  const v = _nwSchildVersatz();
+  let x0 = links ? bx - 2 * u - w : bx + 2 * u;
+  let y0 = ly < by ? ly - 1.5 * u - h : ly + 1.5 * u;
+  x0 += v.dx * u; y0 += v.dy * u;
+  const zx = Math.max(x0, Math.min(bx, x0 + w)), zy = Math.max(y0, Math.min(ly, y0 + h));   // nächster Randpunkt
+  const sw = (0.35 * symSc).toFixed(3);
+  let t = `<g class="nw-schild" data-u="${u.toFixed(4)}" style="cursor:move">`
+    + `<line x1="${zx.toFixed(2)}" y1="${zy.toFixed(2)}" x2="${bx.toFixed(2)}" y2="${ly.toFixed(2)}" stroke="${farbe}" stroke-width="${(0.25 * symSc).toFixed(3)}" opacity="0.7"/>`
+    + `<rect x="${x0.toFixed(2)}" y="${y0.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(0.9 * u).toFixed(2)}" fill="${Z.hg}" stroke="${farbe}" stroke-width="${sw}"/>`;
+  let yy = y0 + pad * 0.8 + e1 * 0.95;
+  t += `<text x="${(x0 + pad).toFixed(2)}" y="${yy.toFixed(2)}" font-size="${fs(2.6)}" font-weight="700" fill="${farbe}">${escHtml(zeilen[0])}</text>`;
+  zeilen.slice(1).forEach(z => { yy += zh2; t += `<text x="${(x0 + pad).toFixed(2)}" y="${yy.toFixed(2)}" font-size="${fs(1.9)}" font-weight="500" fill="${Z.massL}">${escHtml(z)}</text>`; });
+  return t + '</g>';
+}
+// Ziehen am Bildschirm (Zeichnung): Maus/Finger, Lage als Versatz merken und neu zeichnen
+(function () {
+  let zug = null;
+  const start = () => {
+    const c = document.getElementById('scale-svg-container'); if (!c) return;
+    c.addEventListener('pointerdown', e => {
+      const g = e.target.closest('.nw-schild'); if (!g) return;
+      e.stopPropagation(); e.preventDefault();
+      const svg = g.ownerSVGElement, m = svg.getScreenCTM();
+      zug = { g, x: e.clientX, y: e.clientY, k: m ? m.a : 1, u: parseFloat(g.dataset.u) || 1, v: _nwSchildVersatz(), id: e.pointerId };
+      g.setPointerCapture?.(e.pointerId);
+    }, true);
+    c.addEventListener('mousedown', e => { if (e.target.closest('.nw-schild')) e.stopPropagation(); }, true);
+    c.addEventListener('pointermove', e => {
+      if (!zug) return; e.preventDefault();
+      const dx = (e.clientX - zug.x) / zug.k, dy = (e.clientY - zug.y) / zug.k;
+      zug.g.setAttribute('transform', `translate(${dx.toFixed(2)},${dy.toFixed(2)})`);
+      zug.d = { dx, dy };
+    }, true);
+    const ende = () => {
+      if (!zug) return;
+      const d = zug.d; const v = zug.v; const u = zug.u; zug = null;
+      if (!d) return;
+      const f = document.getElementById('nw-schild-pos');
+      if (f) f.value = `${(v.dx + d.dx / u).toFixed(2)},${(v.dy + d.dy / u).toFixed(2)}`;
+      _triggerDrawingRebuild();
+    };
+    c.addEventListener('pointerup', ende, true); c.addEventListener('pointercancel', ende, true);
+    c.addEventListener('dblclick', e => {
+      if (!e.target.closest('.nw-schild')) return;
+      const f = document.getElementById('nw-schild-pos'); if (f) f.value = '';
+      _triggerDrawingRebuild();
+    }, true);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

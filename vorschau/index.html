@@ -899,6 +899,7 @@ window.DH_VORSCHAU = true;
           </label>
         </div>
       </div>
+      <input type="hidden" id="nw-schild-pos" value="">
       <div id="drawing-viewport">
         <div id="scale-svg-container"></div>
         <div id="edge-indicators-left"  class="edge-strip edge-left"></div>
@@ -1364,7 +1365,7 @@ window.DH_VORSCHAU = true;
 
 <!-- ── Modal: Projekte ── -->
 <div class="modal-overlay" id="projects-modal" role="dialog" aria-modal="true" aria-labelledby="proj-modal-title-txt" onclick="if(event.target===this)closeProjectsModal()">
-  <div class="modal-card" style="max-width:560px">
+  <div class="modal-card proj-karte">
     <div class="modal-header">
       <div class="modal-title">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="vertical-align:-.15em;margin-right:.4rem"><path d="M1.5 4.5A1.5 1.5 0 013 3h3.586a1 1 0 01.707.293l.914.914H13A1.5 1.5 0 0114.5 5.5v6A1.5 1.5 0 0113 13H3a1.5 1.5 0 01-1.5-1.5v-7z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
@@ -1378,6 +1379,13 @@ window.DH_VORSCHAU = true;
       <span id="proj-warning-txt"><strong id="proj-warning-title">Lokale Speicherung:</strong> Projektdaten werden im Browser-Cache gespeichert und gehen beim Löschen der Browserdaten verloren. Regelmässig mit «Alles sichern» eine Sicherungsdatei erstellen.</span>
     </div>
 
+    <!-- Vorschlag A: links Projekte, rechts Speichern und Angaben zur gewählten Berechnung -->
+    <div class="proj-raster">
+      <div class="proj-links">
+    <!-- Projektliste -->
+    <div id="proj-list-container" class="proj-list"></div>
+      </div>
+      <div class="proj-rechts">
     <!-- Berechnung speichern -->
     <div class="proj-save-block">
       <div class="proj-save-section-title" id="proj-save-title" data-i18n="proj.save.title">Neue Berechnung speichern</div>
@@ -1401,9 +1409,9 @@ window.DH_VORSCHAU = true;
       <button class="proj-btn cta" id="proj-save-cta" data-i18n="proj.save.btn" onclick="saveCurrentCalc()">Speichern</button>
     </div>
 
-    <!-- Projektliste -->
-    <div id="proj-list-container" class="proj-list" style="max-height:360px"></div>
-
+        <section id="proj-detail" class="proj-detail" aria-live="polite"></section>
+      </div>
+    </div>
     <hr class="proj-separator">
 
     <div class="proj-footer">
