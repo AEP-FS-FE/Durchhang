@@ -2818,3 +2818,4 @@ details.gleitet { overflow: hidden; }
 .sidebar-scroll > .karten-leiste::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 18px; pointer-events: none;
   background: linear-gradient(to bottom, var(--card), transparent); opacity: 0; transition: opacity var(--t-mittel); }
 .sidebar.scrolled-down .sidebar-scroll > .karten-leiste::after { opacity: 1; }
+.hb-ziel { pointer-events: none; visibility: hidden; }

@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.0.2';
+const APP_VERSION = 'v7.0.3';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -557,13 +557,23 @@ function _hbAbbKopie(orig) {
       const img = document.createElement('img'); img.alt = '';
       try { img.src = e.toDataURL('image/png'); } catch (_) { /* leer lassen */ }
       if (e.dataset.hbMark) img.dataset.hbMark = e.dataset.hbMark;   // Markierung im Handbuch
+      if (e.dataset.hbCanvas) img.dataset.hbCanvas = '1';
       n.replaceWith(img);
     }
   });
   return kopie;
 }
 function _hbAbbildungen() {
+  const spaeter = [];
   document.querySelectorAll('#hb-text figure.hb-abb[data-abb]').forEach(fig => {
+    const art = HB_ABB[fig.dataset.abb];
+    // Abbildungen zur Abstandsprüfung brauchen ein Hindernis: sonst mit dem Beispiel (danach zurück)
+    if (art?.beispiel && !_nachweis.some(n => n.best)) { fig.textContent = ''; fig.hidden = true; spaeter.push(fig); return; }
+    _hbFigur(fig);
+  });
+  if (spaeter.length) _hbBeispielAbbildungen(spaeter);
+}
+function _hbFigur(fig) {
     const art = HB_ABB[fig.dataset.abb], orig = art?.q();
     fig.textContent = '';
     if (!orig || !orig.getClientRects().length) { fig.hidden = true; return; }
@@ -571,26 +581,77 @@ function _hbAbbildungen() {
     const rahmen = document.createElement('div');
     rahmen.className = 'hb-abb-rahmen' + (art.schmal ? ' schmal' : '');
     rahmen.inert = true; rahmen.setAttribute('aria-hidden', 'true');
-    // Ziele der Markierungen im Original kennzeichnen (die Kopie übernimmt das Kennzeichen)
-    const markiert = [];
+    // Ziele der Markierungen im Original kennzeichnen (die Kopie übernimmt das Kennzeichen);
+    // Bereiche im Diagramm (Canvas) als Rechtecke in Bildschirm-Pixeln des Diagramms
+    const markiert = [], bereiche = [];
+    const cv = orig.querySelector('#main-canvas');
     (art.marken || []).forEach(([sel, , eltern], i) => {
+      if (sel && typeof sel === 'object') { const r = cv && _hbBereich(sel.bereich); if (r) { bereiche.push({ n: i + 1, r }); cv.dataset.hbCanvas = '1'; } return; }
       let e = orig.querySelector(sel); if (e && eltern) e = e.parentElement;
       if (e && e.getClientRects().length) { e.dataset.hbMark = String(i + 1); markiert.push(e); }
     });
+    const cvBreite = cv ? cv.offsetWidth : 0;
     const kopie = _hbAbbKopie(orig), breite = Math.min(orig.getBoundingClientRect().width, art.maxBreite || Infinity);
     markiert.forEach(e => delete e.dataset.hbMark);
+    if (cv) delete cv.dataset.hbCanvas;
     kopie.style.width = breite + 'px';
     rahmen.appendChild(kopie);
     const unter = document.createElement('figcaption');
-    unter.textContent = t('hb.abb.' + fig.dataset.abb) + ' — ' + t('hb.abb.hinweis') + (art.marken ? ' · ' + t('hb.mk.hinweis') : '');
+    unter.textContent = t('hb.abb.' + fig.dataset.abb) + ' — ' + t(fig.dataset.beispiel ? 'hb.abb.beispiel' : 'hb.abb.hinweis') + (art.marken ? ' · ' + t('hb.mk.hinweis') : '');
     const buehne = document.createElement('div'); buehne.className = 'hb-abb-buehne';
     buehne.appendChild(rahmen);
     fig.append(buehne, unter);
     // zu breit (z. B. am Handy): als verkleinertes Abbild zeigen
     const platz = rahmen.clientWidth - 16;
     if (platz > 0 && breite > platz) kopie.style.zoom = (platz / breite).toFixed(3);
-    if (art.marken) _hbMarken(fig, buehne, kopie, art.marken);
-  });
+    if (art.marken) _hbMarken(fig, buehne, kopie, art.marken, bereiche, cvBreite);
+}
+// Abbildungen zur Abstandsprüfung (Kap. 6.12): Diagramm mit nummerierten Teilen, Tabelle der Lastfälle
+HB_ABB.abstand = { q: () => document.querySelector('.canvas-card'), beispiel: true,
+  marken: [[{ bereich: 'band' }, 'ab.band'], [{ bereich: 'zone' }, 'ab.zone'], [{ bereich: 'hindernis' }, 'ab.hind'], [{ bereich: 'griff' }, 'ab.griff'],
+    [{ bereich: 'schild' }, 'ab.schild'], [{ bereich: 'mass' }, 'ab.mass'], ['.probe-h-zeile', 'ab.hzeile'], ['#obs-section', 'ab.obs']] };
+HB_ABB.abstandLf = { q: () => document.querySelector('#info-inhalt .lf-tab')?.closest('.info-abschnitt'), beispiel: true, schmal: true };
+// Teile des Diagramms für nummerierte Rahmen (Lage in CSS-Pixeln des Diagramms)
+function _hbBereich(name) {
+  const c = calcState; if (!c) return null;
+  const L = c.L, cx = x => view.padL + x * view.scaleX, cy = y => view.padT + (view.yHi - y) * view.scaleY;
+  const n = _nachweis.find(k => k.best), hu = lfHuelle();
+  const ab = (x0, x1) => (hu || []).filter(p => p.x >= x0 * L && p.x <= x1 * L);
+  if (name === 'band' && hu) { const t = ab(.26, .4); if (!t.length) return null;
+    const o = cy(Math.max(...t.map(p => p.max))), u = cy(Math.min(...t.map(p => p.min))); return { x: cx(.26 * L), y: o - 3, w: cx(.4 * L) - cx(.26 * L), h: u - o + 6 }; }
+  if (name === 'zone' && n && minClearance > 0) {
+    const t = ab(.6, .74); if (!t.length) return null;
+    const a = minClearance, unten = n.unten;
+    const y1 = unten ? Math.min(...t.map(p => p.min)) : Math.max(...t.map(p => p.max)), y2 = unten ? y1 - a : y1 + a;
+    const o = cy(Math.max(y1, y2)), u = cy(Math.min(y1, y2)); return { x: cx(.6 * L), y: o, w: cx(.74 * L) - cx(.6 * L), h: u - o }; }
+  if (name === 'hindernis' && n) { const P = (n.h.punkte || []).filter(p => Number.isFinite(p.x) && Number.isFinite(p.h)); if (!P.length) return null;
+    const xs = P.map(p => cx(Math.max(0, Math.min(L, p.x)))), ys = P.map(p => cy(p.h));
+    return { x: Math.min(...xs) + 14, y: Math.min(...ys) - 6, w: Math.max(...xs) - Math.min(...xs) - 28, h: Math.max(...ys) - Math.min(...ys) + 16 }; }
+  if (name === 'griff' && view.hGriffe?.length) { const g = view.hGriffe[0]; return { x: g.px - 10, y: g.py - 10, w: 20, h: 20 }; }
+  if (name === 'schild' && view.nwSchild) return { ...view.nwSchild };
+  if (name === 'mass' && view.nwMass) return { ...view.nwMass };
+  return null;
+}
+// Ohne Hindernis: Beispiel «Abstandsnachweis» kurz rechnen, Abbildungen kopieren, Eingaben zurück
+let _hbBeispielLaeuft = false;
+async function _hbBeispielAbbildungen(figs) {
+  if (_hbBeispielLaeuft) return;
+  _hbBeispielLaeuft = true;
+  const zustand = JSON.stringify(getProjectState()), ung = new Set(_ungeprueft);
+  const aktiv = id => document.getElementById(id)?.classList.contains('active');
+  const ansicht = aktiv('view-seg-zeichnung') ? 'zeichnung' : aktiv('view-seg-abschnitt') ? 'abschnitt' : 'diagramm';
+  try {
+    await _beispielAbstandSetzen();
+    setCanvasView('diagramm'); berechnen();
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    figs.forEach(f => { if (f.isConnected) { f.dataset.beispiel = '1'; _hbFigur(f); } });
+  } catch (e) { _spur('Handbuch-Abbildungen (Beispiel)', e); }
+  finally {
+    try { setProjectState(JSON.parse(zustand)); } catch (e) { _spur('Handbuch: Eingaben zurück', e); }
+    _ungeprueft = ung; ungeprueftAnzeigen(); berechnen();
+    if (ansicht !== 'diagramm') setCanvasView(ansicht);
+    _hbBeispielLaeuft = false;
+  }
 }
 
 async function openHandbuch()  {
@@ -6971,6 +7032,7 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     });
     ctx.globalAlpha = 1; ctx.restore();
   }
+  view.nwSchild = null; view.nwMass = null;
   view.hGriffe = [];   // H-Punkte zum Ziehen (Bildschirm-Lage, Messpunkt-Nummer)
   _nachweis.forEach(({ h, best, ok, unten }) => {
     if (!best) return;
@@ -7037,6 +7099,8 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     const bx = rechts ? bxp + 10 : bxp - 10 - boxW;
     let by = yl < yk ? yl - 10 - boxH : yl + 10;   // Hindernis unten → Schild über der Grenze, sonst darunter
     by = Math.max(padT + 4, Math.min(by, padT + plotH - boxH - 4));
+    view.nwSchild = { x: bx, y: by, w: boxW, h: boxH };
+    view.nwMass = { x: bxp - 8, y: Math.min(yk, yl) - 4, w: 16, h: Math.abs(yk - yl) + 8 };
     // Schild zuletzt zeichnen (über Schraffur, Band und Kurven): als Auftrag merken
     const _T = ctx.getTransform();
     (_nwSchilder || (_nwSchilder = [])).push(() => {
@@ -13475,6 +13539,12 @@ window.toggleCanvasFullscreen = function () {
 async function beispielAbstandLaden() {
   if (typeof closeMehrMenu === 'function') closeMehrMenu();
   if (document.getElementById('handbuch-modal')?.classList.contains('open')) closeHandbuch();
+  await _beispielAbstandSetzen();
+  ungeprueftAlleBestaetigen(); berechnen(); setCanvasView('diagramm');
+  meldung(t('bsp.geladen'), 'info', 8000);
+}
+// Werte des Beispiels «Abstandsnachweis» setzen (auch für die Handbuch-Abbildungen)
+async function _beispielAbstandSetzen() {
   const w = ms => new Promise(r => setTimeout(r, ms));
   const setze = (id, v) => { const e = document.getElementById(id); if (!e) return; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
   setSysMode('el'); await w(80);
@@ -13486,8 +13556,6 @@ async function beispielAbstandLaden() {
   // Hindernis unterhalb des Leiters (z. B. Dach eines Gebäudes), zwei Punkte verbunden
   _mpSetzen({ x: [14, 34, null, null], h: [BEISPIEL_H[0], BEISPIEL_H[1], null, null], verbinden: true });
   setMindestabstand('0.5');
-  ungeprueftAlleBestaetigen(); berechnen(); setCanvasView('diagramm');
-  meldung(t('bsp.geladen'), 'info', 8000);
 }
 const BEISPIEL_H = [505.20, 505.40];   // Oberkante Hindernis in m ü. M. (unter dem Leiter)
 
@@ -13643,6 +13711,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.0.3', '2026-11-28', ['Handbuch: Abbildungen zur Abstandsprüfung mit erklärten Teilen; veraltete Stellen nachgeführt.', 'Manuel : illustrations de la vérification de distance avec éléments expliqués ; passages obsolètes mis à jour.', 'Manuale: illustrazioni della verifica della distanza con parti spiegate; passaggi obsoleti aggiornati.']],
   ['v7.0.2', '2026-11-28', ['Lastfälle transparenter und standardmässig grau (Temperaturfarben im Fenster «Lastfälle» wählbar).', 'Cas de charge plus transparents et gris par défaut (couleurs de température au choix dans la fenêtre «Cas de charge»).', 'Casi di carico più trasparenti e grigi di default (colori di temperatura a scelta nella finestra «Casi di carico»).']],
   ['v7.0.1', '2026-11-28', ['Fenster «Datei»: Einträge einzeilig, flache Sortierknöpfe; sauberer Übergang unter der Kopfzeile der Eingabe.', 'Fenêtre «Fichier» : entrées sur une ligne, boutons de tri plus bas ; transition nette sous l’en-tête de la saisie.', 'Finestra «File»: voci su una riga, pulsanti di ordinamento più bassi; transizione pulita sotto l’intestazione dell’immissione.']],
   ['v7.0', '2026-11-28', ['Neues Design: Eingabe, Ansicht und Übersicht nebeneinander; Lastfälle als Tabelle und in Temperaturfarben; Nachweis-Schild mit Reserve; H-Punkte mit Kote, ziehbar; Stützpunkt statt Mast; Datei zweispaltig; 3D-Export mit Inhaltswahl; eigene Anmerkungen; Versionsprotokoll.', 'Nouveau design : saisie, vue et aperçu côte à côte ; cas de charge en tableau et en couleurs de température ; encadré de vérification avec réserve ; points H cotés et déplaçables ; support au lieu de mât ; fichier sur deux colonnes ; export 3D avec choix du contenu ; notes personnelles ; journal des versions.', 'Nuovo design: immissione, vista e panoramica affiancate; casi di carico in tabella e in colori di temperatura; riquadro di verifica con riserva; punti H quotati e trascinabili; sostegno invece di palo; file su due colonne; esportazione 3D con scelta del contenuto; annotazioni proprie; registro delle versioni.']],
@@ -13792,15 +13861,15 @@ document.addEventListener('click', e => {
 // ── Handbuch: nummerierte Rahmen in der Abbildung «Aufbau des Bildschirms» ──
 // Klick auf eine Nummer (oder auf einen Eintrag der Legende) zeigt die Erklärung
 // in einem kleinen Fenster neben dem Rahmen.
-function _hbMarken(fig, buehne, kopie, marken) {
+function _hbMarken(fig, buehne, kopie, marken, bereiche = [], cvBreite = 0) {
   // erst setzen, wenn die Bilder (Diagramm) geladen sind — vorher stimmt die Lage nicht
   const bilder = [...kopie.querySelectorAll('img')].map(i => (i.decode ? i.decode() : Promise.resolve()).catch(() => {}));
-  Promise.all(bilder).then(() => requestAnimationFrame(() => { if (buehne.isConnected) _hbMarkenSetzen(fig, buehne, kopie, marken); }));
+  Promise.all(bilder).then(() => requestAnimationFrame(() => { if (buehne.isConnected) _hbMarkenSetzen(fig, buehne, kopie, marken, bereiche, cvBreite); }));
 }
 // sichtbarer Teil eines Elements: an Bereichen mit Bildlauf/Abschnitt der Kopie beschneiden
 function _hbSichtbar(e, kopie, rB) {
   let r = e.getBoundingClientRect(), l = r.left, o = r.top, re = r.right, u = r.bottom;
-  for (let a = e.parentElement; a && a !== kopie.parentElement; a = a.parentElement) {
+  for (let a = e.parentElement; a && a !== kopie.parentElement && !a.classList?.contains('hb-abb-buehne'); a = a.parentElement) {
     const cs = getComputedStyle(a);
     if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
       const q = a.getBoundingClientRect(); l = Math.max(l, q.left); o = Math.max(o, q.top); re = Math.min(re, q.right); u = Math.min(u, q.bottom);
@@ -13809,11 +13878,21 @@ function _hbSichtbar(e, kopie, rB) {
   l = Math.max(l, rB.left); o = Math.max(o, rB.top); re = Math.min(re, rB.right); u = Math.min(u, rB.bottom);
   return { left: l, top: o, width: re - l, height: u - o };
 }
-function _hbMarkenSetzen(fig, buehne, kopie, marken) {
+function _hbMarkenSetzen(fig, buehne, kopie, marken, bereiche = [], cvBreite = 0) {
   const r0 = buehne.getBoundingClientRect();
+  // Bereiche im Diagrammbild als unsichtbare Ziele anlegen (gleiche Behandlung wie Elemente)
+  const bild = kopie.querySelector('img[data-hb-canvas]');
+  if (bild && cvBreite && bereiche.length) {
+    const ri = bild.getBoundingClientRect(), k = ri.width / cvBreite;
+    bereiche.forEach(({ n, r }) => {
+      const z = document.createElement('span'); z.dataset.hbMark = String(n); z.className = 'hb-ziel';
+      Object.assign(z.style, { position: 'fixed', left: (ri.left + r.x * k) + 'px', top: (ri.top + r.y * k) + 'px', width: Math.max(8, r.w * k) + 'px', height: Math.max(8, r.h * k) + 'px' });
+      buehne.appendChild(z);
+    });
+  }
   const ebene = document.createElement('div'); ebene.className = 'hb-marken';
   const liste = document.createElement('ol'); liste.className = 'hb-marken-liste';
-  [...kopie.querySelectorAll('[data-hb-mark]')].sort((a, b) => a.dataset.hbMark - b.dataset.hbMark).forEach(e => {
+  [...buehne.querySelectorAll('[data-hb-mark]')].sort((a, b) => a.dataset.hbMark - b.dataset.hbMark).forEach(e => {
     const n = +e.dataset.hbMark, key = marken[n - 1][1];
     const r = _hbSichtbar(e, kopie, r0); if (r.width < 6 || r.height < 6) return;
     const m = document.createElement('button');
@@ -13828,6 +13907,7 @@ function _hbMarkenSetzen(fig, buehne, kopie, marken) {
     li.firstElementChild.addEventListener('click', () => { _hbMarkeZeigen(buehne, n, key); buehne.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
     liste.appendChild(li);
   });
+  buehne.querySelectorAll('.hb-ziel').forEach(z => z.remove());   // Hilfsziele für Diagramm-Bereiche wieder weg
   buehne.appendChild(ebene);
   buehne.addEventListener('click', ev => { if (!ev.target.closest('.hb-pop')) _hbMarkeZeigen(buehne, null); });
   fig.appendChild(liste);
