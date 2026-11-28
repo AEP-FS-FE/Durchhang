@@ -529,7 +529,10 @@ function _handbuchLaden() {
 // ist nicht bedienbar (inert), ohne ids und ohne Markierungen.
 const HB_ABB = {
   kopf:       { q: () => document.querySelector('.header'), maxBreite: 900 },
-  bildschirm: { q: () => document.querySelector('.layout') },   // ganzer Arbeitsbereich, verkleinert
+  bildschirm: { q: () => document.querySelector('.layout'),    // ganzer Arbeitsbereich, verkleinert
+    // nummerierte Rahmen mit Erklärung beim Anklicken (Selektor im Original, Textschlüssel hb.mk.<name>)
+    marken: [['.sidebar', 'eingabe'], ['.canvas-view-seg', 'reiter'], ['#main-canvas', 'diagramm'], ['.probe-m-zeile', 'mess'],
+      ['#fullscreen-btn', 'voll'], ['#highlight-card', 'ergebnis'], ['#ep-box', 'ep'], ['#results', 'info'], ['.info-fuss', 'ausgabe']] },
   uebersicht: { q: () => document.getElementById('info-seite'), schmal: true },   // als schmale Kopfzeile kopiert, gut lesbar
   system:     { q: () => document.getElementById('card-title-sys')?.closest('.card'), schmal: true },
   temperatur: { q: () => document.getElementById('temp-card'), schmal: true },
@@ -552,6 +555,7 @@ function _hbAbbKopie(orig) {
     if (e.tagName === 'CANVAS') {
       const img = document.createElement('img'); img.alt = '';
       try { img.src = e.toDataURL('image/png'); } catch (_) { /* leer lassen */ }
+      if (e.dataset.hbMark) img.dataset.hbMark = e.dataset.hbMark;   // Markierung im Handbuch
       n.replaceWith(img);
     }
   });
@@ -566,15 +570,25 @@ function _hbAbbildungen() {
     const rahmen = document.createElement('div');
     rahmen.className = 'hb-abb-rahmen' + (art.schmal ? ' schmal' : '');
     rahmen.inert = true; rahmen.setAttribute('aria-hidden', 'true');
+    // Ziele der Markierungen im Original kennzeichnen (die Kopie übernimmt das Kennzeichen)
+    const markiert = [];
+    (art.marken || []).forEach(([sel, , eltern], i) => {
+      let e = orig.querySelector(sel); if (e && eltern) e = e.parentElement;
+      if (e && e.getClientRects().length) { e.dataset.hbMark = String(i + 1); markiert.push(e); }
+    });
     const kopie = _hbAbbKopie(orig), breite = Math.min(orig.getBoundingClientRect().width, art.maxBreite || Infinity);
+    markiert.forEach(e => delete e.dataset.hbMark);
     kopie.style.width = breite + 'px';
     rahmen.appendChild(kopie);
     const unter = document.createElement('figcaption');
-    unter.textContent = t('hb.abb.' + fig.dataset.abb) + ' — ' + t('hb.abb.hinweis');
-    fig.append(rahmen, unter);
+    unter.textContent = t('hb.abb.' + fig.dataset.abb) + ' — ' + t('hb.abb.hinweis') + (art.marken ? ' · ' + t('hb.mk.hinweis') : '');
+    const buehne = document.createElement('div'); buehne.className = 'hb-abb-buehne';
+    buehne.appendChild(rahmen);
+    fig.append(buehne, unter);
     // zu breit (z. B. am Handy): als verkleinertes Abbild zeigen
     const platz = rahmen.clientWidth - 16;
     if (platz > 0 && breite > platz) kopie.style.zoom = (platz / breite).toFixed(3);
+    if (art.marken) _hbMarken(fig, buehne, kopie, art.marken);
   });
 }
 
@@ -11444,7 +11458,7 @@ function export3dFragen(art, mitWahl = false) {
   m.innerHTML = `<div class="modal-card exp3d-karte">
     <div class="modal-header"><div class="modal-title" id="exp3d-titel">${t(art === 'dxf' ? 'exp3d.titel.dxf' : 'exp3d.titel.ifc')}</div>
       <button class="modal-close" type="button" onclick="document.getElementById('exp3d-modal').classList.remove('open')" title="${t('ui.schliessen')}" aria-label="${t('ui.schliessen')}">✕</button></div>
-    ${mitWahl ? `<div class="seg-ctrl exp3d-format" role="group" aria-label="${t('exp3d.format')}"><button type="button" class="seg-btn${art === 'ifc' ? ' active' : ''}" onclick="try{localStorage.setItem('dh_exp3d_art','ifc')}catch(_){};export3dFragen('ifc', true)">IFC (BIM)</button><button type="button" class="seg-btn${art === 'dxf' ? ' active' : ''}" onclick="try{localStorage.setItem('dh_exp3d_art','dxf')}catch(_){};export3dFragen('dxf', true)">3D-DXF</button></div>` : ''}
+    ${mitWahl ? `<div class="seg-ctrl exp3d-format" role="group" aria-label="${t('exp3d.format')}"><button type="button" class="seg-btn${art === 'dxf' ? ' active' : ''}" onclick="try{localStorage.setItem('dh_exp3d_art','dxf')}catch(_){};export3dFragen('dxf', true)">3D-DXF</button><button type="button" class="seg-btn${art === 'ifc' ? ' active' : ''}" onclick="try{localStorage.setItem('dh_exp3d_art','ifc')}catch(_){};export3dFragen('ifc', true)">IFC (BIM)</button></div>` : ''}
     <p class="exp3d-text">${t('exp3d.immer')}</p>
     <div class="exp3d-liste">${zeilen}</div>
     <div class="rf-knoepfe"><button class="rf-btn" type="button" onclick="document.getElementById('exp3d-modal').classList.remove('open')">${t('rf.abbrechen')}</button>
@@ -11465,7 +11479,7 @@ function _exp3dLos(art) {
 function _lastfallKurven() {
   if (!lastfaelleAktiv) return [];
   return lastfaelle(lastfallEinst, sysMode).map(f => {
-    try { const r = rechneFall({ T2: f.T, wearPct: f.abgenutzt ? currentWearMax : 0, zl: f.zl }); return r.oben ? { f, c: r.oben } : null; }
+    try { const r = rechneFall({ T2: f.T, wearPct: f.abgenutzt ? currentWearMax : 0, zl: f.zl }); return r.oben ? { f, c: r.oben, z: r.z, e: r.e } : null; }
     catch (_) { return null; }
   }).filter(Boolean);
 }
@@ -13118,6 +13132,20 @@ function infoSeiteAktualisieren() {
   if (ok(c.H_Ts_ub)) z(t('info.hts'), `${fN(c.H_Ts_ub, 0)} N`);
   if (sysMode !== 'el' && ok(c.H_Fd)) z(t('info.hfd'), `${fN(c.H_Fd, 0)} N`);
   if (ok(c.Lm) && c.spanMode === 'ruling') z(t('info.lm'), `${f3(c.Lm)} m`);
+  // Änderung T₂ gegenüber dem Ausgangszustand T₁ (früher als Leiste unter den Ergebnissen)
+  let deltaLeg = '';
+  if (c.c1 && c.c2) {
+    const vz = v => (v > 0 ? '+' : v < 0 ? '−' : '±');
+    const pct = (v, r) => r ? ` (${vz(v)}${Math.abs(v / r * 100).toFixed(1)} %)` : '';
+    const f2 = (c.flCombo && c.c2_vem) ? c.c2_vem.sag : c.c2.sag;
+    const df = f2 - c.c1.sag, dH = c.c2.H - c.c1.H;
+    const ts = sysMode === 'el' ? '' : ' Ts';
+    z(t('kw.delta.f') + ts, `${vz(df)}${f3(Math.abs(df))} m${pct(df, c.c1.sag)}`);
+    z(t('kw.delta.h') + ts, `${vz(dH)}${fN(Math.abs(dH), 0)} N${pct(dH, c.c1.H)}`);
+    if (ok(c.alpha) && ok(c.deltaT)) z('α·ΔT', `${vz(c.alpha * c.deltaT)}${Math.abs(c.alpha * c.deltaT * 1e6).toFixed(1)}·10⁻⁶`);
+    const tf = v => `${vz(v)}${Math.abs(v)} °C`;
+    deltaLeg = `<p class="info-legende">${t('kw.delta.leg').replace('{t2}', tf(c.T2)).replace('{t1}', tf(c.T1)).replace('{dt}', `${vz(c.deltaT)}${Math.abs(c.deltaT)}`)}</p>`;
+  }
   const wb = document.getElementById('warn-box');
   const hinweise = wb && !wb.classList.contains('hidden') && wb.textContent.trim() ? escHtml(wb.innerText.trim()).replace(/\n/g, '<br>') : t('info.keine');
   const links = [['hb-eingabe', 'hb.toc.2'], ['hb-verfahren', 'hb.toc.3'], ['hb-werkzeuge', 'hb.toc.6'], ['hb-beispiel', 'hb.toc.7']]
@@ -13129,7 +13157,7 @@ function infoSeiteAktualisieren() {
     + (ep.some(p => p.art) ? `<p class="info-legende">${t('ann.legende')}</p>` : '');
   const anm = document.getElementById('anm-box'); anm?.remove();
   el.innerHTML = _lastfallTabelle()
-    + `<section class="info-abschnitt"><h2>${t('info.kennwerte')}</h2><table class="info-tab">${zeilen.join('')}</table></section>`
+    + `<section class="info-abschnitt"><h2>${t('info.kennwerte')}</h2><table class="info-tab">${zeilen.join('')}</table>${deltaLeg}</section>`
     + `<section class="info-abschnitt"><h2>${t('info.hinweise')}</h2><p class="info-text">${hinweise}</p></section>`
     + `<section class="info-abschnitt"><h2>${t('info.handbuch')}</h2><div class="info-links">${links}</div></section>`;
   const hw = el.querySelectorAll('.info-abschnitt')[el.querySelectorAll('.info-abschnitt').length - 2];
@@ -13404,16 +13432,19 @@ function _lastfallTabelle() {
   const nw = (_nachweis || []).find(n => n.best);
   const sL = getSokMumLeft(), sR = getSokMumRight(), L = calcState?.L;
   const sok = sL !== null || sR !== null ? (x => (sL ?? sR) + ((sR ?? sL) - (sL ?? sR)) * x / L) : null;
+  const mitFd = sysMode !== 'el';   // Fahrdraht nur bei Kettenwerk
   const zeilen = kurven.map((k, i) => {
     let a = null;
     if (nw && sok) { const r = abstandHindernis(x => kettenY(k.c, x) + sok(x), nw.h.punkte, nw.h.verbinden, L, nw.unten); a = r ? r.abstand : null; }
     const mass = nw?.best?.fall === k.f || (nw?.best && Math.abs((a ?? 1e9) - nw.best.abstand) < 1e-9);
+    let fd = null;
+    if (mitFd) { try { fd = fdSpanne(k.z, k.e).tief.h; } catch (_) { fd = null; } }
     return `<tr class="lf-reihe${_lfAnsicht === i ? ' aktiv' : ''}${mass ? ' mass' : ''}" tabindex="0" role="button" aria-pressed="${_lfAnsicht === i}" onclick="lastfallZeigen(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();lastfallZeigen(${i})}">
-      <td>${escHtml(_lastfallText(k.f))}</td><td>${f3(k.c.sag)}</td><td>${fN(k.c.H, 0)}</td>${nw ? `<td>${a === null ? '—' : fN(a, 2)}</td>` : ''}</tr>`;
+      <td>${escHtml(_lastfallText(k.f))}</td><td>${f3(k.c.sag)}</td><td>${fN(k.c.H, 0)}</td>${mitFd ? `<td>${fd === null || !isFinite(fd) ? '—' : fN(fd, 2)}</td>` : ''}${nw ? `<td>${a === null ? '—' : fN(a, 2)}</td>` : ''}</tr>`;
   }).join('');
   return `<section class="info-abschnitt"><h2>${t('lf.tab.titel')}</h2>
-    <table class="info-tab lf-tab"><thead><tr><th>${t('exp3d.lastfall')}</th><th>f [m]</th><th>H [N]</th>${nw ? '<th>a [m]</th>' : ''}</tr></thead><tbody>${zeilen}</tbody></table>
-    <p class="info-legende">${t('lf.tab.hinweis')}</p></section>`;
+    <table class="info-tab lf-tab"><thead><tr><th>${t('exp3d.lastfall')}</th><th>f [m]</th><th>H [N]</th>${mitFd ? `<th title="${escHtml(t('lf.tab.fd.titel'))}">${t('lf.tab.fd')}</th>` : ''}${nw ? '<th>a [m]</th>' : ''}</tr></thead><tbody>${zeilen}</tbody></table>
+    <p class="info-legende">${mitFd ? t('lf.tab.legende.fd') + ' ' : ''}${t('lf.tab.hinweis')}</p></section>`;
 }
 function lastfallZeigen(i) {
   _lfAnsicht = _lfAnsicht === i ? null : i;
@@ -13595,3 +13626,74 @@ document.addEventListener('click', e => {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
+
+// ── Handbuch: nummerierte Rahmen in der Abbildung «Aufbau des Bildschirms» ──
+// Klick auf eine Nummer (oder auf einen Eintrag der Legende) zeigt die Erklärung
+// in einem kleinen Fenster neben dem Rahmen.
+function _hbMarken(fig, buehne, kopie, marken) {
+  // erst setzen, wenn die Bilder (Diagramm) geladen sind — vorher stimmt die Lage nicht
+  const bilder = [...kopie.querySelectorAll('img')].map(i => (i.decode ? i.decode() : Promise.resolve()).catch(() => {}));
+  Promise.all(bilder).then(() => requestAnimationFrame(() => { if (buehne.isConnected) _hbMarkenSetzen(fig, buehne, kopie, marken); }));
+}
+// sichtbarer Teil eines Elements: an Bereichen mit Bildlauf/Abschnitt der Kopie beschneiden
+function _hbSichtbar(e, kopie, rB) {
+  let r = e.getBoundingClientRect(), l = r.left, o = r.top, re = r.right, u = r.bottom;
+  for (let a = e.parentElement; a && a !== kopie.parentElement; a = a.parentElement) {
+    const cs = getComputedStyle(a);
+    if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+      const q = a.getBoundingClientRect(); l = Math.max(l, q.left); o = Math.max(o, q.top); re = Math.min(re, q.right); u = Math.min(u, q.bottom);
+    }
+  }
+  l = Math.max(l, rB.left); o = Math.max(o, rB.top); re = Math.min(re, rB.right); u = Math.min(u, rB.bottom);
+  return { left: l, top: o, width: re - l, height: u - o };
+}
+function _hbMarkenSetzen(fig, buehne, kopie, marken) {
+  const r0 = buehne.getBoundingClientRect();
+  const ebene = document.createElement('div'); ebene.className = 'hb-marken';
+  const liste = document.createElement('ol'); liste.className = 'hb-marken-liste';
+  [...kopie.querySelectorAll('[data-hb-mark]')].sort((a, b) => a.dataset.hbMark - b.dataset.hbMark).forEach(e => {
+    const n = +e.dataset.hbMark, key = marken[n - 1][1];
+    const r = _hbSichtbar(e, kopie, r0); if (r.width < 6 || r.height < 6) return;
+    const m = document.createElement('button');
+    m.type = 'button'; m.className = 'hb-marke'; m.dataset.n = n;
+    Object.assign(m.style, { left: (r.left - r0.left) + 'px', top: (r.top - r0.top) + 'px', width: r.width + 'px', height: r.height + 'px' });
+    m.innerHTML = `<span class="hb-marke-nr">${n}</span>`;
+    m.setAttribute('aria-label', `${n}: ${t('hb.mk.' + key + '.t')}`);
+    m.addEventListener('click', ev => { ev.stopPropagation(); _hbMarkeZeigen(buehne, n, key); });
+    ebene.appendChild(m);
+    const li = document.createElement('li');
+    li.innerHTML = `<button type="button" class="hb-marken-eintrag"><span class="hb-marke-nr">${n}</span><span><strong>${escHtml(t('hb.mk.' + key + '.t'))}</strong> — ${escHtml(t('hb.mk.' + key + '.x'))}</span></button>`;
+    li.firstElementChild.addEventListener('click', () => { _hbMarkeZeigen(buehne, n, key); buehne.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+    liste.appendChild(li);
+  });
+  buehne.appendChild(ebene);
+  buehne.addEventListener('click', ev => { if (!ev.target.closest('.hb-pop')) _hbMarkeZeigen(buehne, null); });
+  fig.appendChild(liste);
+}
+function _hbMarkeZeigen(buehne, n, key) {
+  buehne.querySelector('.hb-pop')?.remove();
+  const alt = buehne.querySelector('.hb-marke.aktiv');
+  buehne.querySelectorAll('.hb-marke.aktiv').forEach(m => m.classList.remove('aktiv'));
+  if (n === null || (alt && +alt.dataset.n === n)) return;
+  const m = buehne.querySelector(`.hb-marke[data-n="${n}"]`); if (!m) return;
+  m.classList.add('aktiv');
+  const pop = document.createElement('div'); pop.className = 'hb-pop'; pop.setAttribute('role', 'note');
+  pop.innerHTML = `<div class="hb-pop-kopf"><span class="hb-marke-nr">${n}</span><strong>${escHtml(t('hb.mk.' + key + '.t'))}</strong>
+    <button type="button" class="hb-pop-zu" aria-label="${escHtml(t('ui.schliessen'))}" title="${escHtml(t('ui.schliessen'))}">✕</button></div><p>${escHtml(t('hb.mk.' + key + '.x'))}</p>`;
+  pop.querySelector('.hb-pop-zu').addEventListener('click', () => _hbMarkeZeigen(buehne, null));
+  buehne.appendChild(pop);
+  // neben den Rahmen legen: rechts, sonst links, sonst darunter — immer innerhalb der Abbildung
+  const B = buehne.clientWidth, H = buehne.clientHeight, w = pop.offsetWidth, h = pop.offsetHeight;
+  const x = m.offsetLeft, y = m.offsetTop, mw = m.offsetWidth, mh = m.offsetHeight;
+  let left = x + mw + 10, top = y + Math.min(12, mh / 2);
+  if (left + w > B - 6) left = x - w - 10;
+  if (left < 6) { left = Math.min(Math.max(6, x + 12), B - w - 6); top = y + Math.min(mh, 40) + 8; }
+  top = Math.max(6, Math.min(top, H - h - 6));
+  Object.assign(pop.style, { left: left + 'px', top: top + 'px' });
+}
+// Fensterbreite geändert, Handbuch offen: Abbildungen (und Rahmen) neu aufbauen
+let _hbGroesseT = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(_hbGroesseT);
+  _hbGroesseT = setTimeout(() => { if (document.getElementById('handbuch-modal')?.classList.contains('open')) { try { _hbAbbildungen(); } catch (_) { /* egal */ } } }, 250);
+});

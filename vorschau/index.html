@@ -883,19 +883,6 @@ window.DH_VORSCHAU = true;
           </div>
           <!-- Trennlinie -->
           <span style="width:1px;height:14px;background:var(--border);flex-shrink:0"></span>
-          <!-- Bezug der Durchhang-Vermassung (gekoppelt mit der Auswahl im Diagramm) -->
-          <div style="display:flex;align-items:center;gap:.3rem;font-size:.7rem;color:var(--muted)">
-            <span id="drawing-bezug-lbl" data-i18n="draw.bezug" style="white-space:nowrap">Bezug</span>
-            <select id="draw-mp-bezug" aria-labelledby="drawing-bezug-lbl" onpointerdown="this.dataset.maus = '1'" onchange="setMpBezug(this.value); if (this.dataset.maus) { this.dataset.maus = ''; this.blur(); }"
-              title="Bezug der Angabe am Messpunkt" data-i18n-title="mp.bezug.titel"
-              style="font-size:.72rem;padding:.15rem .3rem;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);cursor:pointer">
-              <option value="hoch" data-i18n="mp.bezug.hoch">Δh zum höchsten Punkt</option>
-              <option value="links" data-i18n="mp.bezug.links">Δh zum linken Punkt</option>
-              <option value="rechts" data-i18n="mp.bezug.rechts">Δh zum rechten Punkt</option>
-              <option value="sehne" data-i18n="mp.bezug.sehne">Durchhang (Sehne)</option>
-            </select>
-          </div>
-          <span style="width:1px;height:14px;background:var(--border);flex-shrink:0"></span>
           <!-- Darstellung (vertikaler Ausschnitt) -->
           <div style="display:flex;align-items:center;gap:.3rem;font-size:.7rem;color:var(--muted)">
             <span id="drawing-darstellung-lbl" data-i18n="draw.darstellung" style="white-space:nowrap">Darstellung</span>
@@ -1291,7 +1278,7 @@ window.DH_VORSCHAU = true;
   <div class="info-fuss">
     <button type="button" class="info-pdf haupt" onclick="pdfMitPruefung('berechnung')"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4z M9.5 1.5V5H13 M6 8.5h5 M6 11h5"/></svg><span data-i18n="info.bericht">Bericht</span></button>
     <button type="button" class="info-pdf" onclick="pdfMitPruefung('zeichnung')"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1.5 4.5C5 11 11 11 14.5 4.5 M1.5 13.5h13"/></svg><span data-i18n="info.zeichnung">Zeichnung</span></button>
-    <button type="button" class="info-pdf" onclick="export3dFragen('ifc', true)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l6 3.5v5L8 14l-6-3.5v-5z M8 2v12 M2 5.5l6 3.5 6-3.5"/></svg><span data-i18n="info.modell">Modell</span></button>
+    <button type="button" class="info-pdf" onclick="export3dFragen('dxf', true)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l6 3.5v5L8 14l-6-3.5v-5z M8 2v12 M2 5.5l6 3.5 6-3.5"/></svg><span data-i18n="info.modell">Modell</span></button>
   </div>
 </aside>
 <div id="statuszeile" role="status" aria-live="polite"></div>

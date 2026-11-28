@@ -2696,3 +2696,43 @@ details.gleitet { overflow: hidden; }
 #sh-field { display: none !important; }   /* Systemhöhe: nur über Betreiberdaten / Kettenwerk änderbar */
 .karten-leiste .hw-knopf { margin-block: -.5rem; }   /* i-Knopf verändert die Höhe der Kopfleiste nicht (kein Ruck) */
 .field-row:has(> #sh-field) { grid-template-columns: 1fr; }   /* ohne Systemhöhe: Zugkraft über die ganze Breite */
+
+/* Runde «Feinschliff 2» */
+/* Zeichnung: Darstellung als grösserer Schieber (Bezug entfällt in der Zeichnung) */
+.darst-seg { padding: 3px; }
+.darst-seg .seg-btn { height: 30px; padding: 0 1rem; font-size: var(--fs-s); border-radius: 8px; }
+.darst-seg .seg-daumen { border-radius: 8px; }
+/* Leisten: kein stufiges Fettwerden — Schrift bleibt gleich fett, nur Farbe und Sperrung gleiten */
+.schiene .senkrecht { font-weight: 700; transition: color var(--t-mittel), letter-spacing .35s var(--t-kurve); }
+.schiene:hover .senkrecht, .layout:has(.griff-links:hover) .schiene-links .senkrecht, .layout:has(.griff-rechts:hover) .schiene-rechts .senkrecht {
+  font-weight: 700; letter-spacing: .12em; }
+/* Δ-Werte stehen neu in der Übersicht unter «Kennwerte» (mit Erklärung des Bezugs) */
+#results .delta-bar { display: none; }
+/* Handbuch: nummerierte Rahmen in der Abbildung, Erklärung beim Anklicken */
+.hb-abb-buehne { position: relative; }
+.hb-marken { position: absolute; inset: 0; pointer-events: none; }
+.hb-marke { position: absolute; pointer-events: auto; padding: 0; margin: 0; min-height: 0; cursor: pointer;
+  border: 1.5px solid color-mix(in srgb, var(--primary) 55%, transparent); border-radius: var(--r-1);
+  background: color-mix(in srgb, var(--primary) 3%, transparent);
+  transition: border-color var(--t-mittel), background var(--t-mittel), box-shadow var(--t-mittel); }
+.hb-marke:hover, .hb-marke:focus-visible { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); outline: none; }
+.hb-marke.aktiv { border-color: var(--primary); border-width: 2px; background: color-mix(in srgb, var(--primary) 10%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 14%, transparent); }
+.hb-marke-nr { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--primary); color: var(--on-acc, #fff); font-size: var(--fs-xs); font-weight: 700; line-height: 1; }
+.hb-marke > .hb-marke-nr { position: absolute; top: -11px; left: -11px; box-shadow: 0 0 0 2px var(--bg); transition: transform .3s var(--t-feder); }
+.hb-marke:hover > .hb-marke-nr, .hb-marke.aktiv > .hb-marke-nr { transform: scale(1.15); }
+.hb-pop { position: absolute; z-index: 2; width: min(280px, 80%); background: var(--card); color: var(--text); border: 1px solid var(--border);
+  border-radius: var(--r-2); box-shadow: 0 12px 32px rgba(0,0,0,.18); padding: .6rem .75rem .7rem;
+  animation: hb-pop-ein .32s var(--t-feder); }
+@keyframes hb-pop-ein { from { opacity: 0; transform: translateY(6px) scale(.96); } }
+.hb-pop-kopf { display: flex; align-items: center; gap: .45rem; margin-bottom: .3rem; font-size: var(--fs-m); }
+.hb-pop-zu { margin-left: auto; border: none; background: none; color: var(--muted); cursor: pointer; padding: .1rem .3rem; min-height: 0; font-size: var(--fs-s); border-radius: var(--r-1); }
+.hb-pop-zu:hover { color: var(--text); background: var(--s3); }
+.hb-pop p { margin: 0; font-size: var(--fs-s); line-height: 1.5; color: var(--text2); }
+.hb-marken-liste { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .3rem .9rem; }
+.hb-marken-eintrag { display: flex; align-items: flex-start; gap: .5rem; width: 100%; text-align: left; font: inherit; font-size: var(--fs-s); line-height: 1.45;
+  color: var(--text2); background: none; border: none; padding: .3rem .35rem; border-radius: var(--r-1); cursor: pointer; min-height: 0; }
+.hb-marken-eintrag:hover { background: var(--s2); color: var(--text); }
+.hb-marken-eintrag strong { color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .hb-pop { animation: none; } }
