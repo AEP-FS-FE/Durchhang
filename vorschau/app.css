@@ -2511,14 +2511,14 @@ body [style*="font-style:italic"]:not(#hb-text *), body [style*="font-style: ita
 .modal-card { border-radius: var(--r-3); }
 .modal-title { font-size: var(--fs-xl); font-weight: 600; }
 .rf-knoepfe { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
-#rueckfrage .rf-btn, #lastfall-modal .rf-btn, .rgl-knopf {
+#rueckfrage .rf-btn, #lastfall-modal .rf-btn, #exp3d-modal .rf-btn, .rgl-knopf {
   height: 32px; padding: 0 .9rem; border-radius: var(--r-2); font: inherit; font-size: var(--fs-s); font-weight: 500; white-space: nowrap;
   border: 1px solid var(--border2); background: var(--card); color: var(--text); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; transition: border-color var(--t-schnell), color var(--t-schnell), background var(--t-schnell);
 }
-#rueckfrage .rf-btn:hover, #lastfall-modal .rf-btn:hover, .rgl-knopf:hover { border-color: var(--primary); color: var(--primary); background: var(--card); }
-#rueckfrage .rf-btn.pri, #lastfall-modal .rf-btn.pri, .rgl-knopf-pri { background: var(--primary); border-color: var(--primary); color: var(--on-acc); font-weight: 600; }
-#rueckfrage .rf-btn.pri:hover, #lastfall-modal .rf-btn.pri:hover, .rgl-knopf-pri:hover { background: var(--primary-dk); border-color: var(--primary-dk); color: var(--on-acc); filter: none; }
+#rueckfrage .rf-btn:hover, #lastfall-modal .rf-btn:hover, #exp3d-modal .rf-btn:hover, .rgl-knopf:hover { border-color: var(--primary); color: var(--primary); background: var(--card); }
+#rueckfrage .rf-btn.pri, #lastfall-modal .rf-btn.pri, #exp3d-modal .rf-btn.pri, .rgl-knopf-pri { background: var(--primary); border-color: var(--primary); color: var(--on-acc); font-weight: 600; }
+#rueckfrage .rf-btn.pri:hover, #lastfall-modal .rf-btn.pri:hover, #exp3d-modal .rf-btn.pri:hover, .rgl-knopf-pri:hover { background: var(--primary-dk); border-color: var(--primary-dk); color: var(--on-acc); filter: none; }
 #reglage-modal .rgl-knopf:not(.rgl-knopf-pri) { height: 26px; padding: 0 .55rem; font-size: var(--fs-xs); border-radius: var(--r-1); }
 /* ══ Vorschau · Ansicht «Abschnitt» ══ */
 .abs-knopf { height: 26px; padding: 0 .55rem; border-radius: var(--r-1); font-size: var(--fs-xs); display: inline-flex; align-items: center; gap: .25rem; color: var(--text); position: relative;
@@ -2570,3 +2570,10 @@ body [style*="font-style:italic"]:not(#hb-text *), body [style*="font-style: ita
 .dl-item > span { color: var(--text2) !important; }   /* Legende: Farbe trägt die Linie, Text bleibt lesbar */
 #scale-view .bold { color: var(--text) !important; }   /* Tabellenwerte unter der Zeichnung: Temperaturfarbe zu schwach */
 #scale-view .strip-val, #scale-view .strip-label { color: var(--text) !important; }
+
+/* 3D-Export: Abfrage des Inhalts */
+.exp3d-karte { max-width: 480px; }
+.exp3d-text { font-size: var(--fs-s); color: var(--muted); margin: 0 0 .7rem; }
+.exp3d-liste { display: flex; flex-direction: column; gap: .55rem; margin-bottom: 1rem; }
+.exp3d-zeile.aus { opacity: .55; cursor: default; }
+.exp3d-grund { font-style: normal; color: var(--muted); font-size: var(--fs-xs); }

@@ -9069,26 +9069,30 @@ function _zeichnungBauen(stripInSvg) {
       return s;
     };
 
-    // Schraffur-Füllung (vor den Randlinien, damit Linien obenauf liegen)
-    minClearSvg += _mcFillPoly(cDisp, _pid2);
-    if (c3data) minClearSvg += _mcFillPoly(c3data, _pid3);
+    // Vorschau: Mit Lastfällen gilt der Mindestabstand für alle Leiterlagen — das Band
+    // beginnt an der höchsten (bzw. beim Einzelleiter unten an der tiefsten) Lage aller Lastfälle.
+    const _hu = _nachweis.find(n => n.best && n.huelle)?.huelle;
+    const _huelleBei = (x, oben) => { if (!_hu) return null; const i = Math.max(0, Math.min(_hu.length - 1, Math.round(x / L * (_hu.length - 1)))); return oben ? _hu[i].max : _hu[i].min; };
+    const _basis = (x, off) => _hu ? _huelleBei(x, off > 0) : absY(x, catY(x, cDisp));
+    const _bandPoly = (pid, clr) => {
+      let s = '';
+      _mcOffsets.forEach(off => {
+        let d = '';
+        for (let i = 0; i <= N; i++) { const x = L * i / N; d += (i === 0 ? 'M' : 'L') + sx(x).toFixed(2) + ',' + sy(_basis(x, off) + off).toFixed(2) + ' '; }
+        for (let i = N; i >= 0; i--) { const x = L * i / N; d += `L${sx(x).toFixed(2)},${sy(_basis(x, off)).toFixed(2)} `; }
+        s += `<path d="${d.trim()}Z" fill="url(#${pid})" opacity="0.35" stroke="none"/>`;
+        s += makePath(x => _basis(x, off) + off, _mcDash, _mcSw) + ` stroke="${clr}" opacity="0.45"/>`;
+      });
+      return s;
+    };
+    minClearSvg += _bandPoly(_pid2, t2clr);
+    if (c3data && !_hu) minClearSvg += _mcFillPoly(c3data, _pid3);
 
-    // Gestrichelte Randlinien (wie bisher)
-    _mcOffsets.forEach(off => {
-      minClearSvg += makePath(x => absY(x, catY(x, cDisp)) + off, _mcDash, _mcSw) +
-        ` stroke="${t2clr}" opacity="0.3"/>`;
-      if (c3data) {
-        minClearSvg += makePath(x => absY(x, catY(x, c3data)) + off, _mcDash, _mcSw) +
-          ` stroke="${t3clr}" opacity="0.25"/>`;
-      }
-    });
-
-    // Label am rechten Rand der oberen Kurve
-    const _xLbl   = L * 0.97;
-    const _yLblAbs = absY(_xLbl, catY(_xLbl, cDisp)) + _minC;
-    const _fsLbl  = fs(2.0);
-    minClearSvg += `<text x="${(sx(_xLbl)-1).toFixed(2)}" y="${(sy(_yLblAbs)-1.2).toFixed(2)}"
-      font-size="${_fsLbl}" text-anchor="end" fill="${t2clr}" opacity="0.55">⌀ ${_minC.toFixed(2)} m</text>`;
+    // Beschriftung «a ≥ …» an der Oberkante des Bands, beweglich (weicht anderen Texten aus)
+    const _xLbl = L * 0.78;
+    const _yLblAbs = _basis(_xLbl, _mcOffsets[0]) + _mcOffsets[0];
+    minClearSvg += `<text class="zl-schieb" data-x2="${(sx(L * 0.22)).toFixed(2)}" data-a2="start" x="${sx(_xLbl).toFixed(2)}" y="${(sy(_yLblAbs) - 0.8).toFixed(2)}"
+      font-size="${fs(2.0)}" font-weight="600" text-anchor="end" fill="${t2clr}" stroke="${Z.hg}" stroke-width="${(0.45 * symSc).toFixed(3)}" paint-order="stroke">a ≥ ${_minC.toFixed(2)} m${_hu ? ' · ' + t('draw.alle.lf') : ''}</text>`;
   }
 
   // Measurement points — Längsprofil style
@@ -9309,6 +9313,9 @@ function _zeichnungBauen(stripInSvg) {
       P.filter(p => p.x >= 0 && p.x <= L).forEach(p => {
         const ox = sx(p.x), oy = sy(p.h), hk = 4 * symSc, ta = 2.6 * symSc, tb = 1.6 * symSc;
         obstSvg += `<line x1="${(ox - hk).toFixed(2)}" y1="${oy.toFixed(2)}" x2="${(ox + hk).toFixed(2)}" y2="${oy.toFixed(2)}" stroke="${obsClr}" stroke-width="${sw}"/>`;
+        // Vorschau: Hinderniskörper als schraffierter Block auf der Seite des Hindernisses
+        for (let k = 0; k <= 4; k++) { const xx = ox - hk + k * (2 * hk / 4); obstSvg += `<line x1="${xx.toFixed(2)}" y1="${oy.toFixed(2)}" x2="${(xx + 1.2 * symSc).toFixed(2)}" y2="${(oy + seite * 1.6 * symSc).toFixed(2)}" stroke="${obsClr}" stroke-width="${(0.25 * symSc).toFixed(3)}"/>`; }
+        obstSvg += `<text x="${(ox + hk + 0.8 * symSc).toFixed(2)}" y="${(oy + seite * 0.9 * symSc).toFixed(2)}" font-size="${fs(1.9)}" fill="${obsClr}">${escHtml(p.name || '')}${p.name ? ' ' : ''}${p.h.toFixed(2)}</text>`;
         // Dreieck zeigt zum Leiter (oberhalb: nach unten, unterhalb: nach oben)
         obstSvg += `<polygon points="${ox.toFixed(2)},${(oy - seite * ta).toFixed(2)} ${(ox - tb).toFixed(2)},${(oy - seite * 0.2 * symSc).toFixed(2)} ${(ox + tb).toFixed(2)},${(oy - seite * 0.2 * symSc).toFixed(2)}" fill="${obsClr}" opacity="0.85"/>`;
       });
@@ -11400,60 +11407,179 @@ function _dateiHerunterladen(inhalt, name, typ) {
 
 // ── 3D-DXF (AC1009/R12, Einheit m) ──
 // Ohne Koordinaten: x längs Feld, y = 0, z = Höhe. Mit Koordinaten: E, N, H (LV95/LN02).
-function exportDxf() {
+// ── Vorschau: Inhalt des 3D-Exports wählen (Abfrage vor dem Ausleiten) ──
+const _EXP3D_KEY = 'dh_exp3d';
+const _EXP3D_TEILE = [   // [Schlüssel, i18n, nur DXF]
+  ['t1', 'exp3d.t1', true], ['masten', 'exp3d.masten', true], ['messpunkte', 'exp3d.messpunkte', false],
+  ['hindernisse', 'exp3d.hindernisse', false], ['mindestabstand', 'exp3d.mindest', false],
+  ['lastfaelle', 'exp3d.lastfaelle', false], ['vermassung', 'exp3d.vermassung', true],
+];
+function _exp3dVerfuegbar(k) {
+  const nw = (_nachweis || []).some(n => n.best);
+  if (k === 'hindernisse') return nw;
+  if (k === 'mindestabstand') return minClearance > 0;
+  if (k === 'lastfaelle') return !!lastfaelleAktiv;
+  if (k === 'messpunkte') return _probeXs().some(x => x !== null && x !== undefined);
+  return true;
+}
+function export3dFragen(art) {
+  if (typeof closeShareMenu === 'function') closeShareMenu();
+  let gew = {}; try { gew = JSON.parse(localStorage.getItem(_EXP3D_KEY) || '{}'); } catch (_) { gew = {}; }
+  let m = document.getElementById('exp3d-modal');
+  if (!m) {
+    m = document.createElement('div');
+    m.className = 'modal-overlay'; m.id = 'exp3d-modal';
+    m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'exp3d-titel');
+    m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+    document.body.appendChild(m);
+  }
+  const zeilen = _EXP3D_TEILE.filter(([, , nurDxf]) => art === 'dxf' || !nurDxf).map(([k, key]) => {
+    const da = _exp3dVerfuegbar(k), an = da && gew[k] !== false;
+    return `<label class="schalter-zeile exp3d-zeile${da ? '' : ' aus'}"><input type="checkbox" role="switch" data-k="${k}"${an ? ' checked' : ''}${da ? '' : ' disabled'}><span class="schalter" aria-hidden="true"></span><span>${t(key)}${da ? '' : ` <em class="exp3d-grund">— ${t('exp3d.nicht')}</em>`}</span></label>`;
+  }).join('');
+  m.innerHTML = `<div class="modal-card exp3d-karte">
+    <div class="modal-header"><div class="modal-title" id="exp3d-titel">${t(art === 'dxf' ? 'exp3d.titel.dxf' : 'exp3d.titel.ifc')}</div>
+      <button class="modal-close" type="button" onclick="document.getElementById('exp3d-modal').classList.remove('open')" title="${t('ui.schliessen')}" aria-label="${t('ui.schliessen')}">✕</button></div>
+    <p class="exp3d-text">${t('exp3d.immer')}</p>
+    <div class="exp3d-liste">${zeilen}</div>
+    <div class="rf-knoepfe"><button class="rf-btn" type="button" onclick="document.getElementById('exp3d-modal').classList.remove('open')">${t('rf.abbrechen')}</button>
+      <button class="rf-btn pri" type="button" onclick="_exp3dLos('${art}')">${t('exp3d.los')}</button></div></div>`;
+  m.classList.add('open');
+}
+function _exp3dLos(art) {
+  const m = document.getElementById('exp3d-modal');
+  const opt = {};
+  m.querySelectorAll('input[data-k]').forEach(i => { opt[i.dataset.k] = i.checked && !i.disabled; });
+  let gew = {}; try { gew = JSON.parse(localStorage.getItem(_EXP3D_KEY) || '{}'); } catch (_) { gew = {}; }
+  m.querySelectorAll('input[data-k]:not(:disabled)').forEach(i => { gew[i.dataset.k] = i.checked; });
+  try { localStorage.setItem(_EXP3D_KEY, JSON.stringify(gew)); } catch (_) { /* voll */ }
+  m.classList.remove('open');
+  if (art === 'dxf') exportDxf(opt); else exportIfc(opt);
+}
+// Lastfall-Kurven (Höhe über SOK) wie im Abstandsnachweis
+function _lastfallKurven() {
+  if (!lastfaelleAktiv) return [];
+  return lastfaelle(lastfallEinst, sysMode).map(f => {
+    try { const r = rechneFall({ T2: f.T, wearPct: f.abgenutzt ? currentWearMax : 0, zl: f.zl }); return r.oben ? { f, c: r.oben } : null; }
+    catch (_) { return null; }
+  }).filter(Boolean);
+}
+// Leiter im massgebenden Lastfall (für den Mindestabstand-Zylinder); sonst Zustand T₂
+function _massgebendeKurve(cDisp) { return (_nachweis || []).find(n => n.best)?.best?.c || cDisp; }
+
+// ── 3D-DXF (AC1009/R12, Einheit m) ──
+// Ohne Koordinaten: x längs Feld, y = 0, z = Höhe. Mit Koordinaten: E, N, H (LV95/LN02).
+function exportDxf(opt = {}) {
   const r = modell3d(200);
   if (r.fehler) { meldung(r.fehler, 'fehler'); return; }
   const { achse, hasSok, L, absY, catY, c1, cDisp } = r;
   const P = (x, y) => feldPunkt(achse, achse ? x * achse.L / L : x, absY(x, y));   // L auf mm gerundet → exakt auf die Aufhängepunkte
+  // Punkt mit seitlichem Versatz q (quer zur Feldachse)
+  const Pq = (x, y, q) => { const p = P(x, y); return achse ? [p[0] - achse.uy * q, p[1] + achse.ux * q, p[2]] : [p[0], q, p[2]]; };
   const linien = modellAlsDxfLinien(r.modell);
-
-  // Zusätzlich wie bisher: Tragseil bei T₁, SOK-Linie, Messpunkte
+  const texte = [];
   const N = 200;
-  linien.push({ layer: 'TRAGSEIL_T1',
-    punkte: Array.from({ length: N + 1 }, (_, i) => { const x = L * i / N; return P(x, catY(x, c1)); }) });
   const { h1, h2 } = calcState;
-  if (!achse) {   // Masten nur ohne Koordinaten: mit Koordinaten ist der Mast nicht am Aufhängepunkt
-    linien.push({ layer: 'MAST', punkte: [P(0, 0), P(0, h1)] });
-    linien.push({ layer: 'MAST', punkte: [P(L, 0), P(L, h2)] });
+  if (opt.t1 !== false) linien.push({ layer: 'TRAGSEIL_T1',
+    punkte: Array.from({ length: N + 1 }, (_, i) => { const x = L * i / N; return P(x, catY(x, c1)); }) });
+  if (opt.masten !== false) {
+    if (!achse) {   // Masten nur ohne Koordinaten: mit Koordinaten ist der Mast nicht am Aufhängepunkt
+      linien.push({ layer: 'MAST', punkte: [P(0, 0), P(0, h1)] });
+      linien.push({ layer: 'MAST', punkte: [P(L, 0), P(L, h2)] });
+    }
+    if (hasSok) linien.push({ layer: 'SOK', punkte: [P(0, 0), P(L, 0)] });
   }
-  if (hasSok) linien.push({ layer: 'SOK', punkte: [P(0, 0), P(L, 0)] });
-  // hf_min / hf_max als Linien über SOK, wenn in Zeichnung oder Diagramm eingeblendet
   const hfZ = (Ansicht.zeichnungHf || diagrammHf) ? hfGrenzenM() : null;
   if (hfZ && !hfZ.fehler) {
     linien.push({ layer: 'HF_MIN', punkte: [P(0, hfZ.min), P(L, hfZ.min)] });
     linien.push({ layer: 'HF_MAX', punkte: [P(0, hfZ.max), P(L, hfZ.max)] });
   }
-
   const hw = Math.min(1.0, L * 0.03);
-  _probeXs().filter(xv => xv !== null)
-    .forEach(xv => {
-      const y = catY(xv, cDisp);
-      linien.push({ layer: 'MESSPUNKT', punkte: [P(xv - hw, y), P(xv + hw, y)] });
-      linien.push({ layer: 'MESSPUNKT', punkte: [P(xv, y - hw), P(xv, y + hw)] });
-    });
-  // Hindernisse oberhalb: Unterkante (verbunden) bzw. Einzelpunkte, Mindestabstand darunter
-  _nachweis.forEach(({ h, ohneSok, unten }) => {
-    if (ohneSok) return;                                        // Höhen m ü. M. ohne SOK nicht einzuordnen
-    const mind = minClearance === null ? null : (unten ? -minClearance : minClearance);   // Richtung zum Leiter
-    const rel = (x, hv) => hv - absY(x, 0);                     // Hindernis absolut → über SOK
+  if (opt.messpunkte !== false) _probeXs().filter(xv => xv !== null && xv !== undefined).forEach(xv => {
+    const y = catY(xv, cDisp);
+    linien.push({ layer: 'MESSPUNKT', punkte: [P(xv - hw, y), P(xv + hw, y)] });
+    linien.push({ layer: 'MESSPUNKT', punkte: [P(xv, y - hw), P(xv, y + hw)] });
+  });
+  if (opt.hindernisse !== false) _nachweis.forEach(({ h, ohneSok, unten }) => {
+    if (ohneSok) return;
+    const mind = minClearance === null ? null : (unten ? -minClearance : minClearance);
+    const rel = (x, hv) => hv - absY(x, 0);
     const Pk = hindernisPunkte(h.punkte).filter(p => h.verbinden || (p.x >= 0 && p.x <= L));
     const linie = (pts, versatz = 0) => pts.map(p => P(p.x, rel(p.x, p.h) - versatz));
     if (h.verbinden && Pk.length > 1) {
-      linien.push({ layer: 'HINDERNIS', punkte: linie(Pk) });
-      if (mind !== null) linien.push({ layer: 'MINDESTABSTAND', punkte: linie(Pk, mind) });
+      linies(linie(Pk), 'HINDERNIS');
+      if (mind !== null) linies(linie(Pk, mind), 'MINDESTABSTAND');
     } else Pk.forEach(p => {
       linien.push({ layer: 'HINDERNIS', punkte: [P(p.x - hw, rel(p.x, p.h)), P(p.x + hw, rel(p.x, p.h))] });
       if (mind !== null) linien.push({ layer: 'MINDESTABSTAND', punkte: [P(p.x - hw, rel(p.x, p.h) - mind), P(p.x + hw, rel(p.x, p.h) - mind)] });
     });
+    function linies(pts, layer) { linien.push({ layer, punkte: pts }); }
   });
-
-  _dateiHerunterladen(dxfErzeugen(linien), r.modell.dateiname + '.dxf', 'application/dxf');
+  if (opt.lastfaelle !== false) _lastfallKurven().forEach(k => {
+    linien.push({ layer: 'LASTFALL', punkte: Array.from({ length: 81 }, (_, i) => { const x = L * i / 80; return P(x, catY(x, k.c)); }) });
+  });
+  // Mindestabstand als Zylinder um den Leiter (massgebender Lastfall): Ringe + vier Mantellinien
+  if (opt.mindestabstand !== false && minClearance > 0) {
+    const c = _massgebendeKurve(cDisp), a = minClearance, n = 24, S = Math.max(4, Math.ceil(L / 2));
+    for (const wk of [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2])
+      linien.push({ layer: 'MINDESTABSTAND', punkte: Array.from({ length: 81 }, (_, i) => { const x = L * i / 80; return Pq(x, catY(x, c) + a * Math.sin(wk), a * Math.cos(wk)); }) });
+    for (let s = 0; s <= S; s++) {
+      const x = L * s / S, y = catY(x, c);
+      linien.push({ layer: 'MINDESTABSTAND', punkte: Array.from({ length: n + 1 }, (_, i) => { const w = 2 * Math.PI * i / n; return Pq(x, y + a * Math.sin(w), a * Math.cos(w)); }) });
+    }
+  }
+  // Vermassung: Spannweite, Durchhang, massgebender Abstand (Texte nur ohne Georeferenz)
+  if (opt.vermassung !== false) {
+    const th = Math.max(0.12, Math.min(0.3, L / 160)), unter = -0.6;
+    linien.push({ layer: 'VERMASSUNG', punkte: [P(0, unter), P(L, unter)] });
+    linien.push({ layer: 'VERMASSUNG', punkte: [P(0, unter - 0.2), P(0, unter + 0.2)] });
+    linien.push({ layer: 'VERMASSUNG', punkte: [P(L, unter - 0.2), P(L, unter + 0.2)] });
+    if (!achse) texte.push({ layer: 'VERMASSUNG', p: P(L / 2 - 1.5, unter + 0.12), h: th, text: `L = ${fN(L, 2)} m` });
+    const tm = tiefpunktMass(x => absY(x, catY(x, cDisp)), cDisp, absY(0, h1), absY(L, h2), L);
+    if (tm) {
+      const rel = yAbs => yAbs - absY(tm.x0, 0);
+      linien.push({ layer: 'VERMASSUNG', punkte: [P(tm.x0, rel(tm.yBot)), P(tm.x0, rel(tm.yRef))] });
+      if (!achse) texte.push({ layer: 'VERMASSUNG', p: P(tm.x0 + 0.3, (rel(tm.yBot) + rel(tm.yRef)) / 2), h: th, text: `${mpBezugKurz()} = ${fN(tm.wert, 2)} m` });
+    }
+    const nb = (_nachweis || []).find(n => n.best);
+    if (nb) {
+      const b = nb.best, yL = catY(b.x, b.c), yH = b.uk - absY(b.x, 0);
+      linien.push({ layer: 'VERMASSUNG', punkte: [P(b.x, yL), P(b.x, yH)] });
+      if (!achse) texte.push({ layer: 'VERMASSUNG', p: P(b.x + 0.3, (yL + yH) / 2), h: th, text: `a = ${fN(b.abstand, 2)} m` });
+    }
+  }
+  _dateiHerunterladen(dxfErzeugen(linien, texte), r.modell.dateiname + '.dxf', 'application/dxf');
 }
 
 // ── IFC4 (BIM) ──
-function exportIfc() {
+function exportIfc(opt = {}) {
   const r = modell3d(80);
   if (r.fehler) { meldung(r.fehler, 'fehler'); return; }
+  const { achse, L, absY, catY, cDisp } = r;
+  const P = (x, y) => feldPunkt(achse, achse ? x * achse.L / L : x, absY(x, y));
+  const kurve = (fn, n = 80) => Array.from({ length: n + 1 }, (_, i) => { const x = L * i / n; return P(x, fn(x)); });
+  const zus = [];
+  if (opt.mindestabstand !== false && minClearance > 0) {
+    const c = _massgebendeKurve(cDisp);
+    zus.push({ art: 'mindestabstand', name: `${t('exp3d.mindest.kurz')} a = ${fN(minClearance, 2)} m`, radius: minClearance,
+      punkte: kurve(x => catY(x, c)), eigenschaften: [{ name: t('exp3d.mindest.kurz'), typ: 'laenge', wert: minClearance }] });
+  }
+  if (opt.hindernisse !== false) (_nachweis || []).forEach(({ h, ohneSok, best }) => {
+    if (ohneSok) return;
+    const rel = (x, hv) => hv - absY(x, 0), hw = Math.min(1.0, L * 0.03);
+    const Pk = hindernisPunkte(h.punkte).filter(p => h.verbinden || (p.x >= 0 && p.x <= L));
+    const eig = best ? [{ name: 'a', typ: 'laenge', wert: +best.abstand.toFixed(3) }] : [];
+    if (h.verbinden && Pk.length > 1) zus.push({ art: 'hindernis', name: h.name || t('exp3d.hindernis'), radius: 0.05, punkte: Pk.map(p => P(p.x, rel(p.x, p.h))), eigenschaften: eig });
+    else Pk.forEach((p, i) => zus.push({ art: 'hindernis', name: `${h.name || t('exp3d.hindernis')} ${i + 1}`, radius: 0.05,
+      punkte: [P(p.x - hw, rel(p.x, p.h)), P(p.x + hw, rel(p.x, p.h))], eigenschaften: eig }));
+  });
+  if (opt.lastfaelle !== false) _lastfallKurven().forEach(k => zus.push({ art: 'lastfall', name: `${t('exp3d.lastfall')}: ${_lastfallText(k.f)}`, radius: 0.004, punkte: kurve(x => catY(x, k.c), 60) }));
+  if (opt.messpunkte !== false) _probeXs().forEach((xv, i) => {
+    if (xv === null || xv === undefined) return;
+    const y = catY(xv, cDisp);
+    zus.push({ art: 'hindernis', name: `M${i + 1}`, radius: 0.02, punkte: [P(xv, y - 0.25), P(xv, y + 0.25)], eigenschaften: [{ name: 'x', typ: 'laenge', wert: +xv.toFixed(3) }] });
+  });
+  r.modell.leiter.push(...zus);
   let inhalt;
   try { inhalt = ifcErzeugen(r.modell, { programm: `Durchhang ${APP_VERSION}` }); }
   catch (e) { meldung(t('exp.fehler') + ': ' + e.message, 'fehler'); return; }
@@ -13205,4 +13331,35 @@ function _mpSortieren() {
   };
   const o = window.setSysMode; if (typeof o === 'function') window.setSysMode = function () { const r = o.apply(this, arguments); pruefen(); return r; };
   pruefen();
+})();
+
+
+// Vorschau: In der Zeichnung wachsen beim Zoomen Schrift und Linien nicht unbegrenzt mit.
+// Grenzen in Bildschirmpixeln; Ausgangswerte bleiben in data-Attributen (PDF unberührt).
+(function () {
+  const c = document.getElementById('scale-svg-container');
+  if (!c || typeof MutationObserver === 'undefined') return;
+  const MAX_SCHRIFT = 15, MIN_SCHRIFT = 10, MAX_LINIE = 2.6;
+  let rf = 0;
+  const begrenzen = () => {
+    rf = 0;
+    const svg = c.querySelector('svg'); if (!svg || !svg.viewBox?.baseVal?.height) return;
+    const pxJe = svg.getBoundingClientRect().height / svg.viewBox.baseVal.height;
+    if (!(pxJe > 0)) return;
+    svg.querySelectorAll('[font-size]').forEach(e => {
+      const f0 = parseFloat(e.dataset.fs0 ?? (e.dataset.fs0 = e.getAttribute('font-size')));
+      if (!Number.isFinite(f0)) return;
+      const px = f0 * pxJe, ziel = Math.min(MAX_SCHRIFT, Math.max(MIN_SCHRIFT, px));
+      e.setAttribute('font-size', (ziel / pxJe).toFixed(3));
+    });
+    svg.querySelectorAll('[stroke-width]').forEach(e => {
+      if (e.closest('pattern')) return;
+      const w0 = parseFloat(e.dataset.sw0 ?? (e.dataset.sw0 = e.getAttribute('stroke-width')));
+      if (!Number.isFinite(w0)) return;
+      const px = w0 * pxJe;
+      e.setAttribute('stroke-width', (px > MAX_LINIE ? MAX_LINIE / pxJe : w0).toFixed(4));
+    });
+  };
+  new MutationObserver(() => { if (!rf) rf = requestAnimationFrame(begrenzen); })
+    .observe(c, { childList: true, subtree: true, attributes: true, attributeFilter: ['viewBox'] });
 })();
