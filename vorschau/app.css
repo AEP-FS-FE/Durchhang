@@ -2547,3 +2547,9 @@ body [style*="font-style:italic"]:not(#hb-text *), body [style*="font-style: ita
 .ungeprueft-hw::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--hinweis-punkt); margin-right: .45rem; vertical-align: .08em; }
 .hw-knopf { border-color: var(--warn); background: var(--warn-s); color: var(--warn-text); }
 .vorschau-schild { background: var(--warn-s); border-color: var(--warn); }
+
+/* Breite Bildschirme (ab 1700 px): beide Seiten gleichzeitig offen, etwas schmaler */
+@media (min-width: 1700px) {
+  .layout { --gl: 400px; --gr: 420px; }
+  .layout.zu-links { --gl: 44px; } .layout.zu-rechts { --gr: 44px; }
+}

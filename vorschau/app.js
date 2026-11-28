@@ -7965,6 +7965,9 @@ function _hZeileStatus() {
 }
 // Mastangaben öffnen und ins Feld SOK m ü. M. springen
 function sokEintragen() {
+  // Vorschau: eingeklappte Eingabe zuerst ausfahren, dann ins Feld springen
+  const lay = document.querySelector('.layout');
+  if (lay?.classList.contains('zu-links') && typeof seiteKlappen === 'function') { seiteKlappen('links'); setTimeout(sokEintragen, 380); return; }
   const det = document.getElementById('mastangaben');
   if (det) det.open = true;
   const el = document.getElementById('sok-mum-left');
@@ -12857,13 +12860,6 @@ var _sokOffen = false;   // SOK-Hinweis in der Ergebnis-Kachel aufgeklappt?
 // Kennzahlkarte als Urteil-Kachel (auch nach jedem Neuaufbau der Karte)
 function _urteilKachel(u = _urteil()) {
   const karte = document.querySelector('#highlight-card .istzustand-card');
-  const _mpDa = [probeX1, probeX2, probeX3, probeX4].some(x => x !== null && x !== undefined);
-  if (karte) karte.classList.toggle('nur-urteil', _mpDa);
-  const hcEl = document.getElementById('highlight-card');
-  if (hcEl) {
-    hcEl.querySelector('.mp-im-diagramm')?.remove();
-    if (_mpDa) { const p = document.createElement('p'); p.className = 'mp-im-diagramm'; p.textContent = t('mp.im.diagramm'); hcEl.appendChild(p); }
-  }
   if (karte && !karte.querySelector('.sok-knopf')) {
     const zeile = karte.querySelector('.sok-hinweis')?.parentElement;
     if (zeile) {
@@ -12889,7 +12885,19 @@ function _urteilKachel(u = _urteil()) {
 }
 // Kennzahlkarte wird bei Messpunkt-Änderungen neu aufgebaut → Urteil wieder anbringen
 const _updateHighlightCardOrig = updateHighlightCard;
-updateHighlightCard = function () { const r = _updateHighlightCardOrig.apply(this, arguments); try { _urteilKachel(); } catch (_) { /* vor der ersten Rechnung */ } return r; };
+updateHighlightCard = function () {
+  const r = _updateHighlightCardOrig.apply(this, arguments);
+  // Vorschau: Übersicht zeigt immer die Tiefpunkt-Kachel; Messpunkt-Werte stehen im Diagramm.
+  // Die Ergebnisleiste (Handy) behält die Werte von M1.
+  const xs = [probeX1, probeX2, probeX3, probeX4];
+  if (calcState && xs.some(x => x !== null && x !== undefined)) {
+    const leiste = _leiste;
+    probeX1 = probeX2 = probeX3 = probeX4 = null;
+    try { _updateHighlightCardOrig.apply(this, arguments); } finally { [probeX1, probeX2, probeX3, probeX4] = xs; _leiste = leiste; updateErgebnisleiste(); }
+  }
+  try { _urteilKachel(); } catch (_) { /* vor der ersten Rechnung */ }
+  return r;
+};
 
 // Abschnitte der Seitenleiste einklappbar (Zustand bleibt im Gerät)
 const _KARTEN_KEY = 'dh_karten_zu';
@@ -12927,7 +12935,7 @@ const _SEITEN_KEY = 'dh_seiten_zu_v4';   // v4: eine Seite zur Zeit, Start mit d
 function seiteKlappen(seite) {
   const lay = document.querySelector('.layout');
   // Vorschau: immer nur eine Seite offen (am PC) — die geöffnete Seite wird breiter
-  if (lay.classList.contains('zu-' + seite) && matchMedia('(min-width: 1200px)').matches)
+  if (lay.classList.contains('zu-' + seite) && matchMedia('(min-width: 1200px) and (max-width: 1699px)').matches)
     lay.classList.add('zu-' + (seite === 'links' ? 'rechts' : 'links'));
   if (typeof _vollVorher !== 'undefined' && _vollVorher !== null) { _vollVorher = null; _vollSymbol(false); }
   lay.classList.toggle('zu-' + seite);
@@ -12936,8 +12944,9 @@ function seiteKlappen(seite) {
 }
 (function () {
   let zu = [];
-  try { const g = localStorage.getItem(_SEITEN_KEY); zu = g === null ? ['rechts'] : JSON.parse(g); } catch (_) { zu = ['rechts']; }
-  if (!zu.includes('links') && !zu.includes('rechts')) zu.push('rechts');
+  const _start = matchMedia('(min-width: 1700px)').matches ? [] : ['rechts'];
+  try { const g = localStorage.getItem(_SEITEN_KEY); zu = g === null ? _start : JSON.parse(g); } catch (_) { zu = _start; }
+  if (!zu.includes('links') && !zu.includes('rechts') && !matchMedia('(min-width: 1700px)').matches) zu.push('rechts');
   const lay = document.querySelector('.layout');
   // Mitte: Ansicht und Ergebnis untereinander in einem eigenen Bereich
   const cc = document.querySelector('.layout > .canvas-card'), rc = document.getElementById('result-card');
@@ -12990,8 +12999,7 @@ function infoSeiteAktualisieren() {
   const epZeilen = ep.map(p => `<tr${p.art ? ` class="ep-${p.art}"` : ''}><td>${escHtml(p.lbl)}</td><td>${escHtml(p.wert)}</td></tr>`).join('');
   const epBox = document.getElementById('ep-box');
   if (epBox) epBox.innerHTML = `<h2>${t('ep.titel')}</h2><table class="info-tab ep-tab">${epZeilen}</table>`
-    + (ep.some(p => p.art) ? `<p class="info-legende">${t('ann.legende')}</p>` : '')
-    + `<button type="button" class="info-knopf" onclick="openBetreiberdaten()">${t('info.bd.oeffnen')}</button>`;
+    + (ep.some(p => p.art) ? `<p class="info-legende">${t('ann.legende')}</p>` : '');
   el.innerHTML = ''
     + `<section class="info-abschnitt"><h2>${t('info.kennwerte')}</h2><table class="info-tab">${zeilen.join('')}</table></section>`
     + `<section class="info-abschnitt"><h2>${t('info.hinweise')}</h2><p class="info-text">${hinweise}</p></section>`
