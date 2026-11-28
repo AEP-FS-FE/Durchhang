@@ -2511,14 +2511,14 @@ body [style*="font-style:italic"]:not(#hb-text *), body [style*="font-style: ita
 .modal-card { border-radius: var(--r-3); }
 .modal-title { font-size: var(--fs-xl); font-weight: 600; }
 .rf-knoepfe { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
-#rueckfrage .rf-btn, #lastfall-modal .rf-btn, #exp3d-modal .rf-btn, .rgl-knopf {
+#rueckfrage .rf-btn, #lastfall-modal .rf-btn, #exp3d-modal .rf-btn, .mast-feld-edit .rf-btn, .rgl-knopf {
   height: 32px; padding: 0 .9rem; border-radius: var(--r-2); font: inherit; font-size: var(--fs-s); font-weight: 500; white-space: nowrap;
   border: 1px solid var(--border2); background: var(--card); color: var(--text); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; transition: border-color var(--t-schnell), color var(--t-schnell), background var(--t-schnell);
 }
-#rueckfrage .rf-btn:hover, #lastfall-modal .rf-btn:hover, #exp3d-modal .rf-btn:hover, .rgl-knopf:hover { border-color: var(--primary); color: var(--primary); background: var(--card); }
-#rueckfrage .rf-btn.pri, #lastfall-modal .rf-btn.pri, #exp3d-modal .rf-btn.pri, .rgl-knopf-pri { background: var(--primary); border-color: var(--primary); color: var(--on-acc); font-weight: 600; }
-#rueckfrage .rf-btn.pri:hover, #lastfall-modal .rf-btn.pri:hover, #exp3d-modal .rf-btn.pri:hover, .rgl-knopf-pri:hover { background: var(--primary-dk); border-color: var(--primary-dk); color: var(--on-acc); filter: none; }
+#rueckfrage .rf-btn:hover, #lastfall-modal .rf-btn:hover, #exp3d-modal .rf-btn:hover, .mast-feld-edit .rf-btn:hover, .rgl-knopf:hover { border-color: var(--primary); color: var(--primary); background: var(--card); }
+#rueckfrage .rf-btn.pri, #lastfall-modal .rf-btn.pri, #exp3d-modal .rf-btn.pri, .mast-feld-edit .rf-btn.pri, .rgl-knopf-pri { background: var(--primary); border-color: var(--primary); color: var(--on-acc); font-weight: 600; }
+#rueckfrage .rf-btn.pri:hover, #lastfall-modal .rf-btn.pri:hover, #exp3d-modal .rf-btn.pri:hover, .mast-feld-edit .rf-btn.pri:hover, .rgl-knopf-pri:hover { background: var(--primary-dk); border-color: var(--primary-dk); color: var(--on-acc); filter: none; }
 #reglage-modal .rgl-knopf:not(.rgl-knopf-pri) { height: 26px; padding: 0 .55rem; font-size: var(--fs-xs); border-radius: var(--r-1); }
 /* ══ Vorschau · Ansicht «Abschnitt» ══ */
 .abs-knopf { height: 26px; padding: 0 .55rem; border-radius: var(--r-1); font-size: var(--fs-xs); display: inline-flex; align-items: center; gap: .25rem; color: var(--text); position: relative;
@@ -2736,3 +2736,13 @@ details.gleitet { overflow: hidden; }
 .hb-marken-eintrag:hover { background: var(--s2); color: var(--text); }
 .hb-marken-eintrag strong { color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .hb-pop { animation: none; } }
+/* Diagramm: Eingabe von Name / KM des Stützpunkts direkt am Schild */
+.mast-feld-edit { position: fixed; z-index: 1150; width: 210px; background: var(--card); color: var(--text); border: 1px solid var(--border);
+  border-radius: var(--r-2); box-shadow: 0 12px 32px rgba(0,0,0,.18); padding: .6rem .7rem .65rem; display: flex; flex-direction: column; gap: .4rem;
+  animation: hb-pop-ein .3s var(--t-feder); }
+.mast-feld-edit .mfe-titel { font-size: var(--fs-s); font-weight: 700; }
+.mast-feld-edit label { display: flex; flex-direction: column; gap: .15rem; font-size: var(--fs-xs); color: var(--muted); }
+.mast-feld-edit input { font: inherit; font-size: var(--fs-m); color: var(--text); background: var(--s2); border: 1px solid var(--border); border-radius: var(--r-1); padding: .3rem .45rem; }
+.mast-feld-edit input:focus { outline: 2px solid var(--primary); outline-offset: 0; }
+.mast-feld-edit .mfe-knoepfe { display: flex; justify-content: flex-end; gap: .4rem; margin-top: .15rem; }
+.mast-feld-edit .rf-btn { padding: .3rem .75rem; font-size: var(--fs-s); }

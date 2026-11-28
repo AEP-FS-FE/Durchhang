@@ -156,7 +156,7 @@ else _appSymbolEinrichten();
 
 // Canvas-Koordinatensystem — wird bei jedem Zeichnen aktualisiert
 const view = {
-  padL: 52, padR: 50, padT: 32, padB: 38, // Randabstände in CSS-px (Vorschau: rechts Platz für das Mastschild)
+  padL: 52, padR: 50, padT: 28, padB: 58, // Randabstände in CSS-px (Vorschau: rechts Platz für das Mastschild)
   cw: 700, ch: 380,                         // CSS-Abmessungen des Canvas
   yHi: 0, scaleX: 1, scaleY: 1,            // Skalierung Realwelt → Canvas-px
   h1x: 0, h1y: 0, h2x: 0, h2y: 0,         // Ankerposition für Treffertest
@@ -6876,9 +6876,10 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
   ctx.textAlign = 'center'; ctx.fillStyle = DF.achse; ctx.font = `10px ${DIAGRAMM_SCHRIFT}`;
   // An den Masten stehen bei Mastangaben Name/KM — dort keine Achsenzahl (überlappten sich)
   const _mkLx = _buildMastParts('left'), _mkRx = _buildMastParts('right');
+  // Vorschau: an den Achsen steht immer das Schild (bzw. das leere Eingabefeld) — keine Achsenzahl
   [0, .25, .5, .75, 1].forEach(t => {
-    if (t === 0 && (_mkLx.num || _mkLx.km)) return;
-    if (t === 1 && (_mkRx.num || _mkRx.km)) return;
+    if (t === 0 && (_mkLx.num || _mkLx.km || !_diagrammDruck)) return;
+    if (t === 1 && (_mkRx.num || _mkRx.km || !_diagrammDruck)) return;
     const xv = t * L;
     ctx.fillText(xv.toFixed(1), cx(xv), padT + plotH + 18);
   });
@@ -7164,43 +7165,49 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
   heightLabel(h1px, h1py, h1d, h1, 'left');
   heightLabel(h2px, h2py, h2d, h2, 'right');
 
-  // ── Mastbezeichnungen (optional) ──
+  // ── Stützpunkt-Bezeichnungen: Schild mittig unter der Aufhängeachse ──
+  // Ohne Name/KM steht am Bildschirm ein gestricheltes, leeres Feld: Klick öffnet die Eingabe.
   const _mkL = _buildMastParts('left');
   const _mkR = _buildMastParts('right');
-  if ((_mkL.num || _mkL.km) || (_mkR.num || _mkR.km)) {
-    ctx.save();
-    const lineH = 13;
-    [[_mkL, cx(0)], [_mkR, cx(L)]].forEach(([parts, npx]) => {
-      if (!parts.num && !parts.km) return;
-      const rows = [];
-      if (parts.num) rows.push({ text: parts.num,          bold: true,  size: 9 });
-      if (parts.km)  rows.push({ text: 'KM ' + parts.km,  bold: false, size: 8 });
-      let maxW = 0;
-      rows.forEach(r => {
-        ctx.font = `${r.bold ? 'bold ' : ''}${r.size}px ${DIAGRAMM_SCHRIFT}`;
-        maxW = Math.max(maxW, ctx.measureText(r.text).width);
-      });
-      const boxH = rows.length * lineH + 4;
-      const boxW = maxW + 10;
-      const nmY  = padT + plotH + 5;
-      const boxX = Math.max(padL, Math.min(npx - boxW/2, CW - padR - boxW));
-      const txtX = boxX + boxW/2;
-      ctx.fillStyle = DF.boxLeicht;
-      ctx.beginPath();
-      ctx.roundRect(boxX, nmY, boxW, boxH, 3);
-      ctx.fill();
-      ctx.strokeStyle = DF.rahmen; ctx.lineWidth = 0.8;
-      ctx.stroke();
+  view.mastFeld = {};
+  ctx.save();
+  [[_mkL, cx(0), 'left'], [_mkR, cx(L), 'right']].forEach(([parts, npx, seite]) => {
+    const leer = !parts.num && !parts.km;
+    if (leer && _diagrammDruck) return;
+    const rows = [];
+    if (parts.num) rows.push({ text: parts.num,         bold: true,  size: 12 });
+    if (parts.km)  rows.push({ text: 'KM ' + parts.km, bold: false, size: 10 });
+    const lineH = 15;
+    let maxW = 0;
+    rows.forEach(r => { ctx.font = `${r.bold ? '600 ' : ''}${r.size}px ${DIAGRAMM_SCHRIFT}`; maxW = Math.max(maxW, ctx.measureText(r.text).width); });
+    const boxW = leer ? 44 : Math.max(36, maxW + 16);
+    const boxH = leer ? 22 : rows.length * lineH + 7;
+    const nmY  = padT + plotH + 7;
+    const boxX = Math.max(2, Math.min(npx - boxW / 2, CW - boxW - 2));   // mittig auf der Achse
+    // kurzer Strich von der Achse zum Schild
+    ctx.strokeStyle = DF.rahmen; ctx.lineWidth = 1; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(npx, padT + plotH); ctx.lineTo(npx, nmY); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(boxX, nmY, boxW, boxH, 5);
+    if (leer) {
+      ctx.setLineDash([3, 3]); ctx.strokeStyle = DF.dim; ctx.globalAlpha = .55; ctx.lineWidth = 1; ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = .7;
+      ctx.fillStyle = DF.dim; ctx.font = `10px ${DIAGRAMM_SCHRIFT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(t('mast.feld.leer'), boxX + boxW / 2, nmY + boxH / 2 + .5);
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = DF.boxLeicht; ctx.fill();
+      ctx.strokeStyle = DF.rahmen; ctx.lineWidth = 1; ctx.stroke();
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
       rows.forEach((r, i) => {
-        ctx.font = `${r.bold ? 'bold ' : ''}${r.size}px ${DIAGRAMM_SCHRIFT}`;
-        ctx.fillStyle = r.bold ? DF.text2 : DF.dim;
-        ctx.fillText(r.text, txtX, nmY + 2 + i * lineH);
+        ctx.font = `${r.bold ? '600 ' : ''}${r.size}px ${DIAGRAMM_SCHRIFT}`;
+        ctx.fillStyle = r.bold ? DF.text : DF.dim;
+        ctx.fillText(r.text, boxX + boxW / 2, nmY + 4 + i * lineH + (r.bold ? 0 : 1));
       });
-    });
-    ctx.textBaseline = 'alphabetic';
-    ctx.restore();
-  }
+    }
+    view.mastFeld[seite] = { x: boxX, y: nmY, w: boxW, h: boxH };
+  });
+  ctx.textBaseline = 'alphabetic';
+  ctx.restore();
 
   // Store anchor canvas positions for hit testing
   view.h1x = h1px; view.h1y = h1py;
@@ -13437,13 +13444,15 @@ function _lastfallTabelle() {
     let a = null;
     if (nw && sok) { const r = abstandHindernis(x => kettenY(k.c, x) + sok(x), nw.h.punkte, nw.h.verbinden, L, nw.unten); a = r ? r.abstand : null; }
     const mass = nw?.best?.fall === k.f || (nw?.best && Math.abs((a ?? 1e9) - nw.best.abstand) < 1e-9);
-    let fd = null;
-    if (mitFd) { try { fd = fdSpanne(k.z, k.e).tief.h; } catch (_) { fd = null; } }
+    const abn = k.f.abgenutzt ? currentWearMax : 0, hFd = k.e?.H_Fd;
+    // Lastfall-Text ohne «neu / abgenutzt» — das steht in der Spalte Abnutzung
+    const lfText = mitFd ? [`${k.f.aktuell ? t('lf.aktuell') + ' ' : ''}${k.f.T < 0 ? '−' : k.f.T > 0 ? '+' : ''}${Math.abs(k.f.T)} °C`]
+      .concat(k.f.zl > 0 ? [t('lf.eis.kurz').replace('{zl}', fN(k.f.zl, 0))] : []).join(', ') : _lastfallText(k.f);
     return `<tr class="lf-reihe${_lfAnsicht === i ? ' aktiv' : ''}${mass ? ' mass' : ''}" tabindex="0" role="button" aria-pressed="${_lfAnsicht === i}" onclick="lastfallZeigen(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();lastfallZeigen(${i})}">
-      <td>${escHtml(_lastfallText(k.f))}</td><td>${f3(k.c.sag)}</td><td>${fN(k.c.H, 0)}</td>${mitFd ? `<td>${fd === null || !isFinite(fd) ? '—' : fN(fd, 2)}</td>` : ''}${nw ? `<td>${a === null ? '—' : fN(a, 2)}</td>` : ''}</tr>`;
+      <td>${escHtml(lfText)}</td><td>${f3(k.c.sag)}</td><td>${fN(k.c.H, 0)}</td>${mitFd ? `<td>${abn} %</td><td>${hFd > 0 ? fN(hFd, 0) : '—'}</td>` : ''}${nw ? `<td>${a === null ? '—' : fN(a, 2)}</td>` : ''}</tr>`;
   }).join('');
   return `<section class="info-abschnitt"><h2>${t('lf.tab.titel')}</h2>
-    <table class="info-tab lf-tab"><thead><tr><th>${t('exp3d.lastfall')}</th><th>f [m]</th><th>H [N]</th>${mitFd ? `<th title="${escHtml(t('lf.tab.fd.titel'))}">${t('lf.tab.fd')}</th>` : ''}${nw ? '<th>a [m]</th>' : ''}</tr></thead><tbody>${zeilen}</tbody></table>
+    <table class="info-tab lf-tab"><thead><tr><th>${t('exp3d.lastfall')}</th><th>f [m]</th><th>H [N]</th>${mitFd ? `<th title="${escHtml(t('lf.tab.abn.titel'))}">${t('lf.tab.abn')}</th><th title="${escHtml(t('lf.tab.hfd.titel'))}">${t('lf.tab.hfd')}</th>` : ''}${nw ? '<th>a [m]</th>' : ''}</tr></thead><tbody>${zeilen}</tbody></table>
     <p class="info-legende">${mitFd ? t('lf.tab.legende.fd') + ' ' : ''}${t('lf.tab.hinweis')}</p></section>`;
 }
 function lastfallZeigen(i) {
@@ -13697,3 +13706,54 @@ window.addEventListener('resize', () => {
   clearTimeout(_hbGroesseT);
   _hbGroesseT = setTimeout(() => { if (document.getElementById('handbuch-modal')?.classList.contains('open')) { try { _hbAbbildungen(); } catch (_) { /* egal */ } } }, 250);
 });
+
+// ── Stützpunkt-Schild im Diagramm: Klick öffnet die Eingabe von Name und KM ──
+(function () {
+  const cv = document.getElementById('main-canvas'); if (!cv) return;
+  const treffer = e => {
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    for (const seite of ['left', 'right']) {
+      const f = view.mastFeld?.[seite];
+      if (f && x >= f.x - 3 && x <= f.x + f.w + 3 && y >= f.y - 3 && y <= f.y + f.h + 3) return seite;
+    }
+    return null;
+  };
+  const sperren = e => { if (treffer(e)) { e.stopImmediatePropagation(); e.preventDefault(); } };
+  cv.addEventListener('mousedown', sperren, true);
+  cv.addEventListener('click', e => { const s = treffer(e); if (s) { e.stopImmediatePropagation(); e.preventDefault(); mastFeldBearbeiten(s); } }, true);
+  cv.parentElement?.addEventListener('mousemove', e => { if (e.target === cv && treffer(e)) cv.style.cursor = 'pointer'; });
+  cv.addEventListener('touchend', e => {
+    const p = e.changedTouches?.[0]; if (!p) return;
+    const s = treffer(p); if (s) { e.preventDefault(); mastFeldBearbeiten(s); }
+  }, { capture: true, passive: false });
+})();
+function mastFeldBearbeiten(seite) {
+  document.getElementById('mast-feld-edit')?.remove();
+  const cv = document.getElementById('main-canvas'), f = view.mastFeld?.[seite]; if (!cv || !f) return;
+  const r = cv.getBoundingClientRect();
+  const idN = seite === 'left' ? 'mast-num-left' : 'mast-num-right', idK = seite === 'left' ? 'mast-km-left' : 'mast-km-right';
+  const n = document.getElementById(idN), k = document.getElementById(idK);
+  const box = document.createElement('div'); box.id = 'mast-feld-edit'; box.className = 'mast-feld-edit';
+  box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', t(seite === 'left' ? 'mast.feld.li' : 'mast.feld.re'));
+  box.innerHTML = `<div class="mfe-titel">${t(seite === 'left' ? 'mast.feld.li' : 'mast.feld.re')}</div>
+    <label>${t('mast.feld.name')}<input type="text" class="mfe-n" value="${escHtml(n?.value || '')}" placeholder="Nr." autocomplete="off"></label>
+    <label>KM<input type="text" class="mfe-k" value="${escHtml(k?.value || '')}" placeholder="000.000" autocomplete="off"></label>
+    <div class="mfe-knoepfe"><button type="button" class="rf-btn mfe-ab">${t('rf.abbrechen')}</button><button type="button" class="rf-btn pri mfe-ok">OK</button></div>`;
+  document.body.appendChild(box);
+  const bw = box.offsetWidth, bh = box.offsetHeight;
+  let left = r.left + f.x + f.w / 2 - bw / 2, top = r.top + f.y - bh - 8;
+  left = Math.max(8, Math.min(left, innerWidth - bw - 8)); if (top < 8) top = r.top + f.y + f.h + 8;
+  Object.assign(box.style, { left: left + 'px', top: top + 'px' });
+  const zu = () => { box.remove(); document.removeEventListener('pointerdown', aussen, true); };
+  const ok = () => {
+    if (n) { n.value = box.querySelector('.mfe-n').value.trim(); n.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (k) { const v = box.querySelector('.mfe-k').value.trim(); k.value = v ? kmFormat(v) : ''; k.dispatchEvent(new Event('change', { bubbles: true })); }
+    zu(); if (typeof berechnen === 'function') berechnen();
+  };
+  const aussen = e => { if (!box.contains(e.target)) zu(); };
+  setTimeout(() => document.addEventListener('pointerdown', aussen, true), 0);
+  box.querySelector('.mfe-ok').addEventListener('click', ok);
+  box.querySelector('.mfe-ab').addEventListener('click', zu);
+  box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } else if (e.key === 'Escape') { e.preventDefault(); zu(); } });
+  box.querySelector('.mfe-n').focus(); box.querySelector('.mfe-n').select();
+}
