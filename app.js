@@ -538,7 +538,10 @@ const HB_ABB = {
   system:     { q: () => document.getElementById('card-title-sys')?.closest('.card'), schmal: true },
   temperatur: { q: () => document.getElementById('temp-card'), schmal: true },
   spannweite: { q: () => document.getElementById('span')?.closest('.card'), schmal: true },
-  diagramm:   { q: () => document.querySelector('.canvas-card') },
+  diagramm:   { q: () => document.querySelector('.canvas-card'),
+    // nummerierte Teile (Kap. 6.4): Ansichten, Bezug, Vollbild, Aufhängepunkt, Leiter, Masslinie, Lastfälle, Stützpunkt, Legende, Lastfall-Steuerung, Messpunkte
+    marken: [['.canvas-view-seg', 'dg.reiter'], ['#mp-bezug', 'dg.bezug'], ['#fullscreen-btn', 'dg.voll'], [{ bereich: 'anker' }, 'dg.anker'], [{ bereich: 'kurve' }, 'dg.kurve'],
+      [{ bereich: 'tiefmass' }, 'dg.mass'], [{ bereich: 'band' }, 'dg.band'], [{ bereich: 'mastfeld' }, 'dg.stp'], ['#legend', 'dg.legende'], ['#lf-steuer', 'dg.lf'], ['.probe-m-zeile', 'dg.mess']] },
   ergebnisse: { q: () => document.getElementById('result-card') },
 };
 const _HB_ABB_STIL = ['display', 'color', 'background-color', 'outline', 'outline-offset', 'border', 'border-radius', 'font-style', 'font-weight', 'padding'];
@@ -627,6 +630,15 @@ function _hbBereich(name) {
   if (name === 'hindernis' && n) { const P = (n.h.punkte || []).filter(p => Number.isFinite(p.x) && Number.isFinite(p.h)); if (!P.length) return null;
     const xs = P.map(p => cx(Math.max(0, Math.min(L, p.x)))), ys = P.map(p => cy(p.h));
     return { x: Math.min(...xs) + 14, y: Math.min(...ys) - 6, w: Math.max(...xs) - Math.min(...xs) - 28, h: Math.max(...ys) - Math.min(...ys) + 16 }; }
+  // Grundteile des Diagramms (Kap. 6.4)
+  const sL = getSokMumLeft(), sR = getSokMumRight(), mitSok = sL !== null || sR !== null;
+  const sok = x => mitSok ? (sL ?? sR) + ((sR ?? sL) - (sL ?? sR)) * x / L : 0;
+  const kurve = c.c2_vem || c.c2, yK = x => kettenY(kurve, x) + sok(x);
+  if (name === 'anker' && Number.isFinite(view.h1x)) return { x: view.h1x - 12, y: view.h1y - 14, w: 118, h: 28 };
+  if (name === 'kurve' && kurve) { const x0 = .1 * L, x1 = .24 * L, o = cy(yK(x0)), u = cy(yK(x1)); return { x: cx(x0), y: Math.min(o, u) - 8, w: cx(x1) - cx(x0), h: Math.abs(u - o) + 16 }; }
+  if (name === 'tiefmass' && kurve) { const xl = kurve.x_low ?? L / 2, oben = Math.max(c.h1 + sok(0), c.h2 + sok(L));
+    const o = cy(oben), u = cy(yK(xl)); return { x: cx(xl) - 10, y: o - 6, w: 20, h: u - o + 12 }; }
+  if (name === 'mastfeld' && view.mastFeld?.left) { const f = view.mastFeld.left; return { x: f.x - 2, y: f.y - 2, w: f.w + 4, h: f.h + 4 }; }
   if (name === 'griff' && view.hGriffe?.length) { const g = view.hGriffe[0]; return { x: g.px - 10, y: g.py - 10, w: 20, h: 20 }; }
   if (name === 'schild' && view.nwSchild) return { ...view.nwSchild };
   if (name === 'mass' && view.nwMass) return { ...view.nwMass };
@@ -13712,7 +13724,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
-  ['v7.0.7', '2026-11-28', ['Menü «Mehr» › Optionen: Startwerte markieren, Farbschema, Lastfall-Farbe, Ansicht und Seiten beim Start.', 'Menu «Plus» › Options : marquer les valeurs initiales, thème, couleur des cas de charge, vue et côtés au démarrage.', 'Menu «Altro» › Opzioni: evidenziare i valori iniziali, tema, colore dei casi di carico, vista e lati all’avvio.']],
+  ['v7.0.7', '2026-11-28', ['Menü «Mehr» › Optionen: Startwerte markieren, Farbschema, Lastfall-Farbe, Ansicht und Seiten beim Start; Handbuch 6.4 mit erklärter Diagramm-Abbildung.', 'Menu «Plus» › Options : marquer les valeurs initiales, thème, couleur des cas de charge, vue et côtés au démarrage.', 'Menu «Altro» › Opzioni: evidenziare i valori iniziali, tema, colore dei casi di carico, vista e lati all’avvio.']],
   ['v7.0.6', '2026-11-28', ['Handbuch Kap. 7: Rechenbeispiel mit neutralen Beispieldaten neu gerechnet.', 'Manuel chap. 7 : exemple de calcul recalculé avec des données d’exemple neutres.', 'Manuale cap. 7: esempio di calcolo ricalcolato con dati di esempio neutri.']],
   ['v7.0.5', '2026-11-28', ['Auswahl «Bezug» in der Kopfzeile der Ansicht (Diagramm und Zeichnung).', 'Choix «Référence» dans l’en-tête de la vue (diagramme et dessin).', 'Scelta «Riferimento» nell’intestazione della vista (diagramma e disegno).']],
   ['v7.0.4', '2026-11-28', ['Lastfälle mit eigener Steuerung über den Messpunkten; Bereich H-Punkte erscheint erst mit SOK.', 'Cas de charge avec leur propre réglage au-dessus des points de mesure ; la zone des points H n’apparaît qu’avec le DRS.', 'Casi di carico con impostazione propria sopra i punti di misura; l’area dei punti H appare solo con il PRF.']],
