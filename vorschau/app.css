@@ -2479,3 +2479,30 @@ input.ungeprueft:not(.input-wrap input) {
 /* relative Kleingrössen (em) nie unter die kleinste Stufe */
 [style*="font-size:.7em"], [style*="font-size:.75em"], [style*="font-size:.78em"], [style*="font-size:.8em"], [style*="font-size:.82em"] { font-size: max(var(--fs-xs), .8em) !important; }
 #scale-sok-note, #scale-sok-note *, .results-col-title { font-size: var(--fs-xs) !important; }
+/* ══ Vorschau · Audit 6–8 ══ */
+/* 6 Keine Kursivschrift in der Oberfläche (Handbuch-Text ausgenommen) */
+.probe-hint-small, .sok-hinweis, .seg-btn.seg-neben:not(.active),
+body [style*="font-style:italic"]:not(#hb-text *), body [style*="font-style: italic"]:not(#hb-text *) { font-style: normal !important; }
+/* 7 Fenster «Datei»: Hinweis im Hinweis-Stil, Hauptknopf kompakt rechts, Nebenknöpfe klein */
+.proj-warning { background: var(--hinweis-s); border: 1px solid var(--hinweis); border-left-width: 1px; border-radius: var(--r-2); color: var(--text2); }
+.proj-warning svg { color: var(--hinweis-punkt); }
+.proj-btn.cta { width: auto; display: block; margin: .6rem 0 0 auto; padding: 0 1.1rem; height: 32px; border-radius: var(--r-2); font-size: var(--fs-s); }
+.proj-btn.cta:hover { background: var(--primary-dk); border-color: var(--primary-dk); }
+.proj-btn { border-radius: var(--r-1); }
+.proj-btn:not(.cta) { height: 26px; padding: 0 .55rem; display: inline-flex; align-items: center; gap: .3rem; }
+@media (any-pointer: coarse) {
+  .proj-btn:not(.cta) { min-height: 0 !important; position: relative; }
+  .proj-btn:not(.cta)::after { content: ''; position: absolute; inset: -7px -3px; }
+}
+/* 8 Zeichnungsleiste: Zoom, Zurücksetzen und «bis SOK / Kettenwerk» wie die übrigen kleinen Knöpfe */
+#scale-toolbar .zoom-btn, #scale-toolbar .zoom-reset-btn {
+  height: 26px !important; min-height: 0 !important; min-width: 26px; padding: 0 .45rem !important; border-radius: var(--r-1) !important;
+  font-size: var(--fs-xs) !important; border: 1px solid var(--border) !important; background: var(--card) !important; color: var(--text) !important; position: relative;
+}
+#scale-toolbar .zoom-btn:hover, #scale-toolbar .zoom-reset-btn:hover { border-color: var(--primary) !important; color: var(--primary) !important; }
+#scale-toolbar .zoom-btn.active { background: var(--text) !important; border-color: var(--text) !important; color: var(--card) !important; }
+#scale-toolbar span[id$="-lbl"] { font-size: var(--fs-xs) !important; }
+@media (any-pointer: coarse) {
+  #scale-toolbar .zoom-btn::after, #scale-toolbar .zoom-reset-btn::after { content: ''; position: absolute; inset: -7px -3px; }
+}
+.proj-warning svg [stroke], .proj-warning svg path { stroke: var(--hinweis-punkt) !important; }
