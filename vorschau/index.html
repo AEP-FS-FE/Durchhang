@@ -168,11 +168,11 @@ window.DH_VORSCHAU = true;
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3 12h10M8 3v7m0 0L5 7m3 3 3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               Berechnung PDF
             </button>
-            <button class="share-item" onclick="exportDxf();closeShareMenu()">
+            <button class="share-item" onclick="export3dFragen('dxf')">
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2L14 5.5V10.5L8 14L2 10.5V5.5L8 2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 2V14M2 5.5L14 5.5M2 10.5L14 10.5" stroke="currentColor" stroke-width="1" stroke-linejoin="round" opacity="0.5"/></svg>
               <span data-i18n="exp.dxf">3D-DXF</span>
             </button>
-            <button class="share-item" onclick="exportIfc();closeShareMenu()">
+            <button class="share-item" onclick="export3dFragen('ifc')">
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2L14 5.5V10.5L8 14L2 10.5V5.5L8 2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 8L14 5.5M8 8L2 5.5M8 8V14" stroke="currentColor" stroke-width="1" stroke-linejoin="round" opacity="0.5"/></svg>
               <span data-i18n="exp.ifc">IFC4 (BIM)</span>
             </button>
@@ -876,6 +876,7 @@ window.DH_VORSCHAU = true;
               <option value="2">2×</option>
               <option value="5" selected>5×</option>
               <option value="10">10×</option>
+              <option value="20">20×</option>
             </select>
           </div>
           <!-- Trennlinie -->
