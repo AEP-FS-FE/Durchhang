@@ -7017,15 +7017,27 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     ctx.moveTo(bxp - 5, yk); ctx.lineTo(bxp + 5, yk); ctx.moveTo(bxp - 5, yl); ctx.lineTo(bxp + 5, yl); ctx.stroke();
     if (mc) { ctx.save(); ctx.setLineDash([2, 3]); ctx.globalAlpha = .55; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(bxp, yl); ctx.lineTo(bxp, ylL); ctx.stroke(); ctx.restore(); }
     ctx.beginPath(); ctx.arc(bxp, yl, 3, 0, 2 * Math.PI); ctx.fill();
-    ctx.font = `600 10px ${DIAGRAMM_SCHRIFT}`;
-    const txt = `${h.name ? h.name + ': ' : ''}${nachweisText(best.abstand, ok)}`;
-    const tw = ctx.measureText(txt).width, links = bxp + 8 + tw > padL + plotW;
-    // Mitte Hindernis ↔ Grenze; bei wenig Platz jenseits der Grenze (nicht über der Hinderniskante)
-    const tx = links ? bxp - 8 - tw : bxp + 8;
-    const ty = Math.abs(yk - yl) >= 40 ? (yk + yl) / 2 + 3.5 : (yl < yk ? Math.min(yl, yk) - 8 : Math.max(yl, yk) + 14);
-    ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.strokeStyle = DF.hg1; ctx.lineJoin = 'round';
-    ctx.strokeText(txt, tx, ty); ctx.fillText(txt, tx, ty);
-    textBoxen.push({ x: tx - 2, y: ty - 11, w: tw + 4, h: 15 });
+    // Vorschau: Hauptaussage als Schild wie bei den Messpunkten — oben gross «a = … ✓/✗»,
+    // darunter Mindestabstand und Reserve. Liegt jenseits der Grenze (verdeckt das Hindernis nicht).
+    const [z1, z2] = nachweisZeilen(best.abstand, ok, h.name);
+    ctx.font = `bold 14px ${DIAGRAMM_SCHRIFT}`; const w1 = ctx.measureText(z1).width;
+    ctx.font = `600 10px ${DIAGRAMM_SCHRIFT}`; const w2 = ctx.measureText(z2).width;
+    const boxW = Math.max(w1, w2) + 18, boxH = 40;
+    const rechts = bxp + 10 + boxW <= padL + plotW;
+    const bx = rechts ? bxp + 10 : bxp - 10 - boxW;
+    let by = yl < yk ? yl - 10 - boxH : yl + 10;   // Hindernis unten → Schild über der Grenze, sonst darunter
+    by = Math.max(padT + 4, Math.min(by, padT + plotH - boxH - 4));
+    ctx.save();
+    ctx.fillStyle = DF.box; ctx.strokeStyle = farbe; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(bx, by, boxW, boxH, 6); ctx.fill(); ctx.stroke();
+    // feine Verbindung vom Schild zum Punkt an der Grenze
+    ctx.lineWidth = 1; ctx.globalAlpha = .7; ctx.beginPath();
+    ctx.moveTo(rechts ? bx : bx + boxW, Math.max(by + 6, Math.min(yl, by + boxH - 6))); ctx.lineTo(bxp + (rechts ? 3 : -3), yl); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.textAlign = 'left';
+    ctx.font = `bold 14px ${DIAGRAMM_SCHRIFT}`; ctx.fillStyle = farbe; ctx.fillText(z1, bx + 9, by + 17);
+    ctx.font = `600 10px ${DIAGRAMM_SCHRIFT}`; ctx.fillStyle = DF.achse; ctx.fillText(z2, bx + 9, by + 32);
+    ctx.restore();
+    textBoxen.push({ x: bx - 2, y: by - 2, w: boxW + 4, h: boxH + 4 });
   });
 
   // ── Chord ──
@@ -13881,3 +13893,12 @@ function lfFarbeSetzen(art) {
   const o = window.openLastfaelle;
   if (typeof o === 'function') window.openLastfaelle = function () { const r = o.apply(this, arguments); lfFarbeSetzen(_lfGrau() ? 'grau' : 'temperatur'); return r; };
 })();
+
+// Schild der Nachweismarke: Zeile 1 «a = 0.67 m ✓», Zeile 2 «≥ 0.50 m · Reserve 0.17 m · H-Punkte»
+function nachweisZeilen(a, ok, name) {
+  const z1 = `a = ${a.toFixed(2)} m ${nachweisZeichen(ok)}`;
+  const n = name ? ' · ' + name : '';
+  if (!(minClearance > 0)) return [z1, t('hind.mindest.fehlt.kurz') + n];
+  const r = a - minClearance;
+  return [z1, `${r >= 0 ? '≥' : '<'} ${minClearance.toFixed(2)} m · ${t(r >= 0 ? 'nw.reserve' : 'nw.fehlt')} ${Math.abs(r).toFixed(2)} m${n}`];
+}
