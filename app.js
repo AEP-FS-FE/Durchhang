@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.0.6';
+const APP_VERSION = 'v7.0.7';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -538,7 +538,10 @@ const HB_ABB = {
   system:     { q: () => document.getElementById('card-title-sys')?.closest('.card'), schmal: true },
   temperatur: { q: () => document.getElementById('temp-card'), schmal: true },
   spannweite: { q: () => document.getElementById('span')?.closest('.card'), schmal: true },
-  diagramm:   { q: () => document.querySelector('.canvas-card') },
+  diagramm:   { q: () => document.querySelector('.canvas-card'),
+    // nummerierte Teile (Kap. 6.4): Ansichten, Bezug, Vollbild, Aufhängepunkt, Leiter, Masslinie, Lastfälle, Stützpunkt, Legende, Lastfall-Steuerung, Messpunkte
+    marken: [['.canvas-view-seg', 'dg.reiter'], ['#mp-bezug', 'dg.bezug'], ['#fullscreen-btn', 'dg.voll'], [{ bereich: 'anker' }, 'dg.anker'], [{ bereich: 'kurve' }, 'dg.kurve'],
+      [{ bereich: 'tiefmass' }, 'dg.mass'], [{ bereich: 'band' }, 'dg.band'], [{ bereich: 'mastfeld' }, 'dg.stp'], ['#legend', 'dg.legende'], ['#lf-steuer', 'dg.lf'], ['.probe-m-zeile', 'dg.mess']] },
   ergebnisse: { q: () => document.getElementById('result-card') },
 };
 const _HB_ABB_STIL = ['display', 'color', 'background-color', 'outline', 'outline-offset', 'border', 'border-radius', 'font-style', 'font-weight', 'padding'];
@@ -627,6 +630,15 @@ function _hbBereich(name) {
   if (name === 'hindernis' && n) { const P = (n.h.punkte || []).filter(p => Number.isFinite(p.x) && Number.isFinite(p.h)); if (!P.length) return null;
     const xs = P.map(p => cx(Math.max(0, Math.min(L, p.x)))), ys = P.map(p => cy(p.h));
     return { x: Math.min(...xs) + 14, y: Math.min(...ys) - 6, w: Math.max(...xs) - Math.min(...xs) - 28, h: Math.max(...ys) - Math.min(...ys) + 16 }; }
+  // Grundteile des Diagramms (Kap. 6.4)
+  const sL = getSokMumLeft(), sR = getSokMumRight(), mitSok = sL !== null || sR !== null;
+  const sok = x => mitSok ? (sL ?? sR) + ((sR ?? sL) - (sL ?? sR)) * x / L : 0;
+  const kurve = c.c2_vem || c.c2, yK = x => kettenY(kurve, x) + sok(x);
+  if (name === 'anker' && Number.isFinite(view.h1x)) return { x: view.h1x - 12, y: view.h1y - 14, w: 118, h: 28 };
+  if (name === 'kurve' && kurve) { const x0 = .1 * L, x1 = .24 * L, o = cy(yK(x0)), u = cy(yK(x1)); return { x: cx(x0), y: Math.min(o, u) - 8, w: cx(x1) - cx(x0), h: Math.abs(u - o) + 16 }; }
+  if (name === 'tiefmass' && kurve) { const xl = kurve.x_low ?? L / 2, oben = Math.max(c.h1 + sok(0), c.h2 + sok(L));
+    const o = cy(oben), u = cy(yK(xl)); return { x: cx(xl) - 10, y: o - 6, w: 20, h: u - o + 12 }; }
+  if (name === 'mastfeld' && view.mastFeld?.left) { const f = view.mastFeld.left; return { x: f.x - 2, y: f.y - 2, w: f.w + 4, h: f.h + 4 }; }
   if (name === 'griff' && view.hGriffe?.length) { const g = view.hGriffe[0]; return { x: g.px - 10, y: g.py - 10, w: 20, h: 20 }; }
   if (name === 'schild' && view.nwSchild) return { ...view.nwSchild };
   if (name === 'mass' && view.nwMass) return { ...view.nwMass };
@@ -13315,6 +13327,8 @@ function seiteKlappen(seite) {
   let zu = [];
   const _start = matchMedia('(min-width: 1700px)').matches ? [] : ['rechts'];
   try { const g = localStorage.getItem(_SEITEN_KEY); zu = g === null ? _start : JSON.parse(g); } catch (_) { zu = _start; }
+  // Optionen › Seiten beim Start (Vorgabe: wie zuletzt)
+  try { const w = localStorage.getItem('dh_start_seiten'); if (w === 'eingabe') zu = ['rechts']; else if (w === 'uebersicht') zu = ['links']; else if (w === 'beide') zu = []; } catch (_) { /* egal */ }
   if (!zu.includes('links') && !zu.includes('rechts') && !matchMedia('(min-width: 1700px)').matches) zu.push('rechts');
   const lay = document.querySelector('.layout');
   // Mitte: Ansicht und Ergebnis untereinander in einem eigenen Bereich
@@ -13710,6 +13724,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.0.7', '2026-11-28', ['Menü «Mehr» › Optionen: Startwerte markieren, Farbschema, Lastfall-Farbe, Ansicht und Seiten beim Start; Handbuch 6.4 mit erklärter Diagramm-Abbildung.', 'Menu «Plus» › Options : marquer les valeurs initiales, thème, couleur des cas de charge, vue et côtés au démarrage.', 'Menu «Altro» › Opzioni: evidenziare i valori iniziali, tema, colore dei casi di carico, vista e lati all’avvio.']],
   ['v7.0.6', '2026-11-28', ['Handbuch Kap. 7: Rechenbeispiel mit neutralen Beispieldaten neu gerechnet.', 'Manuel chap. 7 : exemple de calcul recalculé avec des données d’exemple neutres.', 'Manuale cap. 7: esempio di calcolo ricalcolato con dati di esempio neutri.']],
   ['v7.0.5', '2026-11-28', ['Auswahl «Bezug» in der Kopfzeile der Ansicht (Diagramm und Zeichnung).', 'Choix «Référence» dans l’en-tête de la vue (diagramme et dessin).', 'Scelta «Riferimento» nell’intestazione della vista (diagramma e disegno).']],
   ['v7.0.4', '2026-11-28', ['Lastfälle mit eigener Steuerung über den Messpunkten; Bereich H-Punkte erscheint erst mit SOK.', 'Cas de charge avec leur propre réglage au-dessus des points de mesure ; la zone des points H n’apparaît qu’avec le DRS.', 'Casi di carico con impostazione propria sopra i punti di misura; l’area dei punti H appare solo con il PRF.']],
@@ -14236,3 +14251,61 @@ function _bezugSichtbar() {
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
+
+
+// ── Optionen (Menü «Mehr» › Optionen): Einstellungen des Geräts ─────────────
+const _opt = (k, v) => { try { return localStorage.getItem(k) ?? v; } catch (_) { return v; } };
+const _optSetzen = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* voll */ } };
+function startwerteMarkieren() { return _opt('dh_hilfe_startwerte', 'an') !== 'aus'; }
+// Startwert-Markierung ausgeschaltet: Felder ohne Markierung, kein Hinweis und kein i-Knopf.
+// Die Startwerte gelten intern weiter als ungeprüft (Rückfrage vor dem PDF bleibt).
+const _ungeprueftAnzeigenMitOption = ungeprueftAnzeigen;
+ungeprueftAnzeigen = function () {
+  const r = _ungeprueftAnzeigenMitOption.apply(this, arguments);
+  if (!startwerteMarkieren()) {
+    document.querySelectorAll('.ungeprueft').forEach(e => { e.classList.remove('ungeprueft'); e.removeAttribute('title'); });
+    if (typeof _hwStand === 'function') _hwStand();
+  }
+  return r;
+};
+function optionenOeffnen() {
+  let m = document.getElementById('opt-modal');
+  if (!m) {
+    m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'opt-modal';
+    m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'opt-titel');
+    m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+    document.body.appendChild(m);
+  }
+  const seg = (name, wert, wahl) => `<div class="seg-ctrl opt-seg" role="group" aria-label="${escHtml(t('opt.' + name))}">${wahl.map(([w, key]) =>
+    `<button type="button" class="seg-btn${w === wert ? ' active' : ''}" onclick="optionSetzen('${name}','${w}')">${t(key)}</button>`).join('')}</div>`;
+  const zeile = (name, inhalt, hinweis = '') => `<div class="opt-zeile"><div class="opt-lbl"><span>${t('opt.' + name)}</span>${hinweis ? `<small>${t(hinweis)}</small>` : ''}</div><div class="opt-wert">${inhalt}</div></div>`;
+  m.innerHTML = `<div class="modal-card opt-karte">
+    <div class="modal-header"><div class="modal-title" id="opt-titel">${t('opt.titel')}</div>
+      <button class="modal-close" type="button" onclick="document.getElementById('opt-modal').classList.remove('open')" aria-label="${t('ui.schliessen')}" title="${t('ui.schliessen')}">✕</button></div>
+    <h3 class="opt-gruppe">${t('opt.g.eingabe')}</h3>
+    ${zeile('startwerte', `<label class="schalter-zeile"><input type="checkbox" role="switch" ${startwerteMarkieren() ? 'checked' : ''} onchange="optionSetzen('startwerte', this.checked ? 'an' : 'aus')" aria-label="${escHtml(t('opt.startwerte'))}"><span class="schalter" aria-hidden="true"></span></label>`, 'opt.startwerte.x')}
+    <h3 class="opt-gruppe">${t('opt.g.darstellung')}</h3>
+    ${zeile('thema', seg('thema', _themaWahl(), [['auto', 'ui.thema.name.auto'], ['hell', 'ui.thema.name.hell'], ['dunkel', 'ui.thema.name.dunkel']]))}
+    ${zeile('lastfaelle', seg('lastfaelle', _lfGrau() ? 'grau' : 'temperatur', [['grau', 'lf.farbe.grau'], ['temperatur', 'lf.farbe.temp']]))}
+    <h3 class="opt-gruppe">${t('opt.g.start')}</h3>
+    ${zeile('ansicht', seg('ansicht', _opt('dh_start_ansicht', 'diagramm'), [['diagramm', 'opt.ansicht.diagramm'], ['zeichnung', 'opt.ansicht.zeichnung']]))}
+    ${zeile('seiten', seg('seiten', _opt('dh_start_seiten', 'zuletzt'), [['zuletzt', 'opt.seiten.zuletzt'], ['eingabe', 'opt.seiten.eingabe'], ['uebersicht', 'opt.seiten.uebersicht'], ['beide', 'opt.seiten.beide']]), 'opt.seiten.x')}
+    <p class="opt-fuss">${t('opt.fuss')}</p>
+    <div class="rf-knoepfe"><button class="rf-btn pri" type="button" onclick="document.getElementById('opt-modal').classList.remove('open')">${t('opt.fertig')}</button></div></div>`;
+  m.classList.add('open');
+}
+function optionSetzen(name, wert) {
+  if (name === 'startwerte') { _optSetzen('dh_hilfe_startwerte', wert); ungeprueftAnzeigen(); if (wert === 'an' && typeof _hwStand === 'function') _hwStand(); }
+  else if (name === 'thema') { _optSetzen('dh_thema', wert); themaAnwenden(wert); }
+  else if (name === 'lastfaelle') lfFarbeSetzen(wert);
+  else if (name === 'ansicht') _optSetzen('dh_start_ansicht', wert);
+  else if (name === 'seiten') _optSetzen('dh_start_seiten', wert);
+  if (name !== 'startwerte') optionenOeffnen();   // Auswahl neu zeichnen (Fenster bleibt offen)
+}
+// Optionen › Ansicht beim Start
+(function () {
+  const start = () => { if (_opt('dh_start_ansicht', 'diagramm') === 'zeichnung') setTimeout(() => { try { setCanvasView('zeichnung'); } catch (_) { /* egal */ } }, 0); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+// Startwert-Markierung beim Laden gleich ausblenden, wenn in den Optionen ausgeschaltet
+if (!startwerteMarkieren()) ungeprueftAnzeigen();

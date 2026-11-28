@@ -2508,14 +2508,14 @@ body [style*="font-style:italic"]:not(#hb-text *), body [style*="font-style: ita
 .modal-card { border-radius: var(--r-3); }
 .modal-title { font-size: var(--fs-xl); font-weight: 600; }
 .rf-knoepfe { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
-#rueckfrage .rf-btn, #lastfall-modal .rf-btn, #exp3d-modal .rf-btn, .mast-feld-edit .rf-btn, .rgl-knopf {
+#rueckfrage .rf-btn, #lastfall-modal .rf-btn, #exp3d-modal .rf-btn, #opt-modal .rf-btn, .mast-feld-edit .rf-btn, .rgl-knopf {
   height: 32px; padding: 0 .9rem; border-radius: var(--r-2); font: inherit; font-size: var(--fs-s); font-weight: 500; white-space: nowrap;
   border: 1px solid var(--border2); background: var(--card); color: var(--text); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; transition: border-color var(--t-schnell), color var(--t-schnell), background var(--t-schnell);
 }
-#rueckfrage .rf-btn:hover, #lastfall-modal .rf-btn:hover, #exp3d-modal .rf-btn:hover, .mast-feld-edit .rf-btn:hover, .rgl-knopf:hover { border-color: var(--primary); color: var(--primary); background: var(--card); }
-#rueckfrage .rf-btn.pri, #lastfall-modal .rf-btn.pri, #exp3d-modal .rf-btn.pri, .mast-feld-edit .rf-btn.pri, .rgl-knopf-pri { background: var(--primary); border-color: var(--primary); color: var(--on-acc); font-weight: 600; }
-#rueckfrage .rf-btn.pri:hover, #lastfall-modal .rf-btn.pri:hover, #exp3d-modal .rf-btn.pri:hover, .mast-feld-edit .rf-btn.pri:hover, .rgl-knopf-pri:hover { background: var(--primary-dk); border-color: var(--primary-dk); color: var(--on-acc); filter: none; }
+#rueckfrage .rf-btn:hover, #lastfall-modal .rf-btn:hover, #exp3d-modal .rf-btn:hover, #opt-modal .rf-btn:hover, .mast-feld-edit .rf-btn:hover, .rgl-knopf:hover { border-color: var(--primary); color: var(--primary); background: var(--card); }
+#rueckfrage .rf-btn.pri, #lastfall-modal .rf-btn.pri, #exp3d-modal .rf-btn.pri, #opt-modal .rf-btn.pri, .mast-feld-edit .rf-btn.pri, .rgl-knopf-pri { background: var(--primary); border-color: var(--primary); color: var(--on-acc); font-weight: 600; }
+#rueckfrage .rf-btn.pri:hover, #lastfall-modal .rf-btn.pri:hover, #exp3d-modal .rf-btn.pri:hover, #opt-modal .rf-btn.pri:hover, .mast-feld-edit .rf-btn.pri:hover, .rgl-knopf-pri:hover { background: var(--primary-dk); border-color: var(--primary-dk); color: var(--on-acc); filter: none; }
 #reglage-modal .rgl-knopf:not(.rgl-knopf-pri) { height: 26px; padding: 0 .55rem; font-size: var(--fs-xs); border-radius: var(--r-1); }
 /* ══ Ansicht «Abschnitt» ══ */
 .abs-knopf { height: 26px; padding: 0 .55rem; border-radius: var(--r-1); font-size: var(--fs-xs); display: inline-flex; align-items: center; gap: .25rem; color: var(--text); position: relative;
@@ -2829,3 +2829,16 @@ details.gleitet { overflow: hidden; }
 /* Auswahl «Bezug» in der Kopfzeile der Ansicht */
 .canvas-card #mp-bezug { height: 28px; font-size: var(--fs-s); padding: 0 1.6rem 0 .6rem; }
 .canvas-card #mp-bezug[hidden] { display: none; }
+/* Fenster «Optionen» */
+#opt-modal .opt-karte { max-width: 620px; }
+.opt-gruppe { margin: .9rem 0 .35rem; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--primary); }
+.opt-gruppe:first-of-type { margin-top: .2rem; }
+.opt-zeile { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid var(--s3); }
+.opt-lbl { display: flex; flex-direction: column; gap: .15rem; font-size: var(--fs-m); color: var(--text); min-width: 0; }
+.opt-lbl small { font-size: var(--fs-xs); color: var(--muted); line-height: 1.4; max-width: 30rem; }
+.opt-wert { flex-shrink: 0; }
+.opt-seg { margin: 0; }
+.opt-seg .seg-btn { flex: 0 0 auto; height: 28px; padding: 0 .7rem; font-size: var(--fs-s); }
+.opt-fuss { margin: .8rem 0 .2rem; font-size: var(--fs-xs); color: var(--muted); }
+#opt-modal .rf-knoepfe { display: flex; justify-content: flex-end; margin-top: .6rem; }
+@media (max-width: 640px) { .opt-zeile { flex-direction: column; align-items: flex-start; } }
