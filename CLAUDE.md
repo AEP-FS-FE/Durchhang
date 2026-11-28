@@ -44,14 +44,16 @@ https://ivanperic84.github.io/Durchhang/ (wird aus `main` veröffentlicht).
 - Keine Modellbezeichnungen in Commits/PRs. Attributionszeilen so verwenden, wie die
   Umgebung sie vorgibt.
 
-## Vorschau-Kopie (neues Design)
-- Ordner `vorschau/` = Probe-Kopie der App für das neue Design (Systemdesign wie App Vierendeel, drei Bereiche),
-  online unter https://ivanperic84.github.io/Durchhang/vorschau/. Die produktive App im Stammordner bleibt
-  unverändert, bis der Nutzer das Design freigibt; dann wird es in die Stammdateien übernommen und `vorschau/`
-  entfernt oder neu aufgesetzt.
-- Eigener Speicher (Präfix `vorschau:` über `Storage.prototype`, Skript im `<head>`), kein Service Worker
-  (`window.DH_VORSCHAU`), kein Manifest, Schild «VORSCHAU». Nicht für Nachweise.
-- Nicht in den Tests, nicht in `APP_DATEIEN`. Version und `CACHE_VERSION` dort nicht nachführen.
+## Oberfläche seit v7.0 (neues Design)
+- Drei Bereiche nebeneinander: Eingabe (links), Ansicht mit Diagramm / Zeichnung / Abschnitt (Mitte),
+  Übersicht mit Ergebnis, Eingabeparametern, Lastfällen, Kennwerten, Hinweisen (rechts); Statuszeile unten
+  mit Versionsprotokoll (`PROTOKOLL` in app.js — bei jeder Version einen Eintrag DE/FR/IT ergänzen).
+- Seiten über Griffe/Leisten ein- und ausklappen; 1200–1699 px eine Seite zur Zeit, ab 1700 px beide.
+- Viele Teile sind als Ergänzungen am Ende von app.js/app.css angehängt (Abschnitte «══ …»); bestehende
+  Funktionen werden dort teils umhüllt (z. B. `drawCanvas`, `updateHighlightCard`, `zeigeElement`).
+- Begriff «Stützpunkt» (Mast, Joch) statt «Mast»; die Foto-Messung behält «Mast». Systemhöhe sh ist nicht
+  in der Eingabe (fester Wert aus Betreiberdaten/Kettenwerk), steht unter «Eingabeparameter».
+- Die frühere Probe-Kopie `vorschau/` ist mit v7.0 entfernt.
 
 ## Aufbau
 | Datei | Inhalt |

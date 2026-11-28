@@ -44,7 +44,7 @@ async function appOeffnen(browser, url, optionen = {}) {
   // { daten: {…} }: Betreiberdaten (Format betreiberdaten.js) vor dem Laden ins Gerät legen
   const { dev = false, daten = null, bdHinweis = false, ...kontextOptionen } = optionen;
   const kontext = await browser.newContext({
-    viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', acceptDownloads: true, ...kontextOptionen,
+    viewport: { width: 1920, height: 1080 }, serviceWorkers: 'block', acceptDownloads: true, ...kontextOptionen,
   });
   if (dev) await kontext.addInitScript(() => { try { localStorage.setItem('dh_dev', '1'); } catch (e) {} });
   // Start-Hinweis zum Datenpaket nur, wenn ausdrücklich gewünscht ({ bdHinweis: true })

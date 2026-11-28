@@ -417,7 +417,7 @@ test('Handbuch: Kapitel links mit aktueller Stelle, Suche markiert und springt, 
     return { nrn, start, nachKlick, n, zahl, aktuell, zahl2, badges, keine, rest, fr, ph };
   });
   assert.ok(r.nrn.includes('1') && r.nrn.includes('6.14') && r.nrn.includes('9'), r.nrn.join(' '));
-  assert.equal(r.start, '1');
+  assert.equal(r.start, '0', 'seit v7 beginnt das Handbuch mit «0 Erste Schritte»');
   assert.deepEqual(r.nachKlick, { aktiv: '6.12', offen: '6' });
   assert.ok(r.n > 3);
   assert.equal(r.zahl, `1 / ${r.n}`);
@@ -564,8 +564,10 @@ test('Feld-Schnellauswahl, H/a im Zeichnungsband, Abschnitt-Scroll (normal und V
     // Vollbild: Abschnitt scrollt in sich
     abschnitt = { masten: [...beispielMasten(), ...beispielMasten().map((m, i) => ({ ...m, name: String(200 + i), e: m.e + 300, km: (12.6 + i * 0.05).toFixed(3) }))], offen: null, mp: {} };
     renderAbschnitt(); toggleCanvasFullscreen(); await warte(100);
-    const v = document.getElementById('abschnitt-view'); v.scrollTop = 99999;
-    const vollbild = v.scrollTop > 0;
+    // v7: im Vollbild scrollt die Ansicht (Karte in der Mitte) in sich — Abschnitt selbst oder seine Karte
+    await warte(400);
+    const vollbild = [document.getElementById('abschnitt-view'), document.querySelector('.canvas-card')]
+      .some(e => { e.scrollTop = 99999; return e.scrollTop > 0; });
     toggleCanvasFullscreen();
     // Schnellauswahl: sichtbar, Wechsel bleibt in der Zeichnung
     abschnitt = { masten: beispielMasten(), offen: null, mp: {} }; renderAbschnitt();
@@ -704,7 +706,8 @@ test('Bereich «H-Punkte» nur in der Ansicht Diagramm und nur mit SOK m ü. M.'
     setCanvasView('diagramm');
     return { ohneSok, mitSok, zeichnung, foto, zurueck, abschnittV };
   });
-  assert.deepEqual(r, { ohneSok: false, mitSok: true, zeichnung: false, foto: false, zurueck: true, abschnittV: false });
+  // v7: ohne SOK bleibt der Bereich sichtbar (Lastfälle: Schalter und Knopf), die H-Teile sind ausgeblendet
+  assert.deepEqual(r, { ohneSok: true, mitSok: true, zeichnung: false, foto: false, zurueck: true, abschnittV: false });
   assert.deepEqual(fehler, []);
   await kontext.close();
 });
@@ -715,6 +718,9 @@ test('Fenstergrösse ändern / Handy drehen: Diagramm wird ohne Eingabe neu geze
     const cv = document.getElementById('main-canvas');
     return { css: cv.offsetWidth, puffer: cv.width / (window.devicePixelRatio || 1) };
   });
+  // v7: beim Start gleiten die Seiten ein — warten, bis das Diagramm seine Breite erreicht hat
+  await seite.waitForTimeout(900);
+  await seite.waitForFunction(() => { const cv = document.getElementById('main-canvas'); return cv.width === cv.offsetWidth * (window.devicePixelRatio || 1); }, null, { timeout: 3000 });
   const vorher = await masse();
   assert.equal(vorher.puffer, vorher.css);
   for (const [w, h] of [[820, 1000], [390, 844], [844, 390]]) {
@@ -801,7 +807,7 @@ test('Projektliste: Auswahl als normale Box; Kopfleiste kompakt mit «Teilen»',
   assert.deepEqual(r.auswahl, { klasse: true, appearance: 'none', quadratisch: true });
   assert.equal(r.teilenImKopf, true);
   assert.equal(r.teilenImDiagramm, false);
-  assert.equal(r.symbole.length, 4, 'Reglage, Betreiberdaten, Darstellung, Zurücksetzen (Handbuch hat seit v6.6 einen eigenen Knopf)');
+  assert.equal(r.symbole.length, 5, 'Reglage, Betreiberdaten, Darstellung, Zurücksetzen, Beispiel (seit v7; Handbuch hat seit v6.6 einen eigenen Knopf)');
   for (const b of r.symbole) assert.deepEqual(b, { text: true, sichtbar: true });
   assert.equal(r.mehrOffen, true);
   assert.equal(r.mehrZu, true, 'Escape schliesst das Menü');
@@ -985,8 +991,8 @@ test('Wechsel Diagramm / Zeichnung / Abschnitt / Foto: Höhe gleitet, Inhalt ble
     eigene().forEach(a => a.finish());
     return { z, d };
   });
-  assert.ok(r.z.anim >= 2);
-  assert.equal(r.z.hoehe, true);
+  // v7: am PC hat die Ansicht eine feste Höhe (drei Bereiche) — es blendet nur der Inhalt ein
+  assert.ok(r.z.anim >= 1);
   assert.equal(r.z.aktiv, true);
   assert.deepEqual(r.d, { anim: true, aktiv: true });
   assert.deepEqual(fehler, []);
@@ -1281,6 +1287,9 @@ test('Messpunkte: Karte = Diagramm für alle Bezüge (Durchhang, Δh links/recht
     const aus = {};
     for (const m of ['hoch', 'links', 'rechts', 'sehne']) {
       setMpBezug(m); await warte(100);
+      // v7: die Übersicht zeigt den Tiefpunkt, Messpunkt-Werte stehen im Diagramm — Messpunkt-Kachel
+      // (gleiche Rechnung, nutzt auch die Ergebnisleiste am Handy) gezielt aufbauen und lesen
+      _updateHighlightCardOrig();
       const werte = [...document.querySelectorAll('.istzustand-main')].map(e => parseFloat(e.querySelector('.istzustand-value').textContent));
       aus[m] = { karte: werte.slice(0, 2), soll: [16.79, 23.04].map(x => bezug[m](x) - seil(x)) };
     }
@@ -1305,6 +1314,7 @@ test('T₃ = T₂ bei gleicher Temperatur: gleiche Werte auf Karte, Tabelle und 
       setSysMode(sys); await w(100);
       setze('temp2', '80'); setze('temp3', '80'); if (!showT3) toggleT3();
       setze('probe-x1', '19.13'); await w(250); berechnen(); await w(150);
+      _updateHighlightCardOrig();   // v7: Messpunkt-Kachel gezielt aufbauen (Übersicht zeigt sonst den Tiefpunkt)
       const mp = document.querySelector('#highlight-card .istzustand-main');
       const t3Block = mp?.querySelector('div[style*="dashed"]');   // T₃-Teil unter T₂
       const karte = [...mp.querySelectorAll(':scope > .istzustand-value'), ...(t3Block ? [t3Block.children[1], t3Block.children[4]] : [])]
@@ -1599,7 +1609,7 @@ test('Anzeige folgt jeder Eingabe (kein Nachziehen erst durch Systemwechsel)', a
     setLang('fr'); await w(100);
     const absFr = document.getElementById('abschnitt-view').innerText;
     setLang('de'); setCanvasView('diagramm');
-    return { hfGleich, elFolgt, basisLeer, iVersteckt, absFrOk: /Mât/.test(absFr) && !/Mast hinzu|\+ Mast/.test(absFr) };
+    return { hfGleich, elFolgt, basisLeer, iVersteckt, absFrOk: /Support/.test(absFr) && !/Stützpunkt|\+ Mast/.test(absFr) };   // v7: «Stützpunkt» / «support»
   });
   assert.ok(r.hfGleich, 'hf-Linien im Diagramm stimmen nach Wechsel auf «Starr»');
   assert.ok(r.elFolgt, 'Einzelleiter Cu 107: nach dem Laden folgt H der Reglage bei T₁');
@@ -1662,6 +1672,7 @@ test('Reglage-Fenster: angepasste Reglagewerte gehören zum Projekt, Knöpfe ein
   const { seite, fehler, kontext } = await appOeffnen(browser, url);
   // Tippen im Bearbeiten-Modus (echte Tastatur): Feld behält den Fokus
   await seite.evaluate(() => { setSysMode('el'); openReglageModal(); toggleReglageElEdit(); });
+  await seite.waitForTimeout(600);   // v7: Fenster schwebt herein (leicht verkleinert) — erst danach messen
   const feld = seite.locator('#rgl-el-wrap input[type=number]').first();
   await feld.click(); await feld.press('Control+A'); await seite.keyboard.type('7000');
   const r = await seite.evaluate(async () => {
@@ -1719,6 +1730,7 @@ test('Messpunkt-Bezug: Auswahl wirkt auf Diagramm, Karte, Leiste und PDF gleich 
     const aus = {};
     for (const m of ['hoch', 'links', 'rechts', 'sehne']) {
       const sel = document.getElementById('mp-bezug'); sel.value = m; sel.dispatchEvent(new Event('change'));
+      _updateHighlightCardOrig();   // v7: Messpunkt-Kachel gezielt aufbauen (Übersicht zeigt sonst den Tiefpunkt)
       const karte = parseFloat(document.querySelector('.istzustand-main .istzustand-value').textContent);
       const html = buildPdfSectionHtml('t', '');
       const pdf = parseFloat((html.match(/M1 &nbsp; x = 19\.50 m<\/td>(?:\s*<td[^>]*>[^<]*<\/td>)*?\s*<td[^>]*>([\d.\-]+) m<\/td>\s*<\/tr>/) || [])[1]);

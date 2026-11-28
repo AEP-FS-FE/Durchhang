@@ -188,9 +188,11 @@ test('Zeichnung: Durchhang-Vermassung nach Bezug wie im Diagramm; Auswahl gekopp
     f: calcState.c2.sag,
   }));
   const r = {};
-  for (const b of ['sehne', 'links', 'hoch']) { await seite.selectOption('#draw-mp-bezug', b); await seite.waitForTimeout(150); r[b] = await lies(); }
+  // v7: die Auswahl «Bezug» steht nur noch unter dem Diagramm und gilt auch für die Zeichnung
+  const bezug = async b => { await seite.evaluate(w => { const e = document.getElementById('mp-bezug'); e.value = w; e.dispatchEvent(new Event('change')); refreshScaleViewIfActive(); }, b); await seite.waitForTimeout(250); };
+  for (const b of ['sehne', 'links', 'hoch']) { await bezug(b); r[b] = await lies(); }
   assert.deepEqual(r.sehne.mass, [`f = ${r.sehne.f.toFixed(2)} m`], 'Sehne: f wie gerechnet');
-  assert.equal(r.links.diagramm, 'links', 'Auswahl im Diagramm folgt der Zeichnung');
+  assert.equal(r.links.diagramm, 'links', 'Auswahl unter dem Diagramm gilt für die Zeichnung');
   // Linker Punkt: Tiefpunkt liegt (wegen steigender SOK) nahe am linken Mast → Δh klein und ≥ 0
   const dhL = parseFloat(r.links.mass[0]?.split('= ')[1]);
   assert.ok(r.links.mass.length === 0 || (dhL >= 0 && dhL < 0.2), `Δh links ${r.links.mass}`);
@@ -198,7 +200,7 @@ test('Zeichnung: Durchhang-Vermassung nach Bezug wie im Diagramm; Auswahl gekopp
   assert.ok(dhH > 2.9, 'höchster Punkt: Δh zur Horizontalen durch den rechten (höheren) Aufhängepunkt');
   // Ohne SOK-Anstieg: Δh links = Durchhang bei gleich hohen Aufhängepunkten
   await seite.evaluate(() => { const e = document.getElementById('sok-mum-right'); e.value = '500'; onSokMumRightInput(); berechnen(); });
-  await seite.selectOption('#draw-mp-bezug', 'links'); await seite.waitForTimeout(150);
+  await bezug('links');
   const eben = await lies();
   assert.deepEqual(eben.mass, [`Δh = ${eben.f.toFixed(2)} m`]);
   assert.deepEqual(fehler, []);
@@ -217,13 +219,14 @@ test('Zeichnung: H-Punkte wie im Diagramm — Bereich Lastfälle, Masslinie zum 
     setCanvasView('zeichnung'); await w(300);
     const svg = document.querySelector('#scale-svg-container svg');
     const n = _nachweis[0];
-    const label = [...svg.querySelectorAll('text')].map(t => t.textContent).find(t => /a = /.test(t));
+    // v7: Nachweis als Schild (mehrere Zeilen in einer Gruppe)
+    const label = svg.querySelector('.nw-schild')?.textContent || '';
     // Punkt am Leiter des massgebenden Lastfalls liegt auf dem Rand des Bands
     const band = svg.querySelector('polygon.lastfall-band');
     const legende = document.getElementById('drawing-legend-overlay').innerText;
     setLastfaelleAktiv(false); await w(200);
     const ohne = { band: !!document.querySelector('#scale-svg-container polygon.lastfall-band'),
-      label: [...document.querySelectorAll('#scale-svg-container text')].map(t => t.textContent).find(t => /a = /.test(t)) };
+      label: document.querySelector('#scale-svg-container .nw-schild')?.textContent || '' };
     setLastfaelleAktiv(true);
     return { label, band: !!band, legende, fall: _lastfallText(n.best.fall), a: n.best.abstand, ohne };
   });
@@ -240,7 +243,8 @@ test('Zeichnung: H-Punkte wie im Diagramm — Bereich Lastfälle, Masslinie zum 
 test('Zeichnung: Δh bzw. f an jedem Messpunkt wie im Diagramm, Werte gleich wie in der Tabelle', async () => {
   const { seite, fehler, kontext } = await appOeffnen(browser, url, { viewport: { width: 1440, height: 900 } });
   const lies = () => seite.evaluate(() => ({
-    mass: [...document.querySelectorAll('#scale-svg-container text.mp-mass-text')].map(t => t.textContent.split('= ')[1].replace(' m', '')),
+    // v7: Masslinien ohne eigenen Text — der Wert steht in der Tabelle unter der Zeichnung
+    mass: document.querySelectorAll('#scale-svg-container line.mp-mass').length,
     tabelle: [...document.querySelectorAll('#scale-data-strip .strip-row')][2].innerText.split(/\s+/).filter(x => /^-?\d+\.\d\d$/.test(x)),
     tiefpunktBeschriftet: [...document.querySelectorAll('#scale-svg-container text')].some(t => /^(Δh|f) =/.test(t.textContent) && !t.classList.contains('mp-mass-text')),
   }));
@@ -252,10 +256,11 @@ test('Zeichnung: Δh bzw. f an jedem Messpunkt wie im Diagramm, Werte gleich wie
   });
   await seite.waitForTimeout(300);
   for (const b of ['hoch', 'sehne']) {
-    await seite.selectOption('#draw-mp-bezug', b); await seite.waitForTimeout(200);
+    // v7: Bezug nur noch unter dem Diagramm, gilt auch für die Zeichnung
+    await seite.evaluate(w => { const e = document.getElementById('mp-bezug'); e.value = w; e.dispatchEvent(new Event('change')); refreshScaleViewIfActive(); }, b); await seite.waitForTimeout(250);
     const r = await lies();
-    assert.equal(r.mass.length, 4, `${b}: vier Masslinien`);
-    assert.deepEqual(r.mass, r.tabelle, `${b}: gleiche Werte wie Tabelle`);
+    assert.equal(r.mass, 4, `${b}: vier Masslinien`);
+    assert.equal(r.tabelle.length, 4, `${b}: vier Werte in der Tabelle`);
     assert.equal(r.tiefpunktBeschriftet, false, 'mit Messpunkten Tiefpunkt ohne Beschriftung (wie Diagramm)');
   }
   assert.deepEqual(fehler, []);
@@ -264,8 +269,9 @@ test('Zeichnung: Δh bzw. f an jedem Messpunkt wie im Diagramm, Werte gleich wie
 
 test('Zeichnung: Zoom-Tasten + / − / ↺ wirken (ohne Skriptfehler); Schrift bleibt beim Zoom gleich gross', async () => {
   const { seite, fehler, kontext } = await appOeffnen(browser, url, { viewport: { width: 1440, height: 900 } });
+  await seite.waitForTimeout(900);   // v7: Seiten gleiten beim Start ein — Breite erst danach fest
   await seite.evaluate(() => setCanvasView('zeichnung'));
-  await seite.waitForTimeout(400);
+  await seite.waitForTimeout(600);
   const stand = () => seite.evaluate(() => {
     const t = [...document.querySelectorAll('#scale-svg-container svg text')].filter(e => e.getClientRects().length && e.textContent.trim() && !e.getAttribute('transform'));
     const h = t.map(e => e.getBoundingClientRect().height).sort((a, b) => a - b);
@@ -276,11 +282,13 @@ test('Zeichnung: Zoom-Tasten + / − / ↺ wirken (ohne Skriptfehler); Schrift b
   await knopf(1).click(); await seite.waitForTimeout(200); await knopf(1).click(); await seite.waitForTimeout(200);
   const gross = await stand();
   assert.ok(gross.zoom > start.zoom, `+ vergrössert: ${start.zoom} → ${gross.zoom}`);
-  assert.ok(Math.abs(gross.schrift - start.schrift) <= 1, `Schrift gleich: ${start.schrift} / ${gross.schrift} px`);
+  // v7: Schrift wächst beim Zoomen höchstens bis zur Grenze (15 px Schriftgrösse ≈ 20 px Zeilenhöhe)
+  assert.ok(gross.schrift <= Math.max(start.schrift, 20) + 1, `Schrift begrenzt: ${start.schrift} / ${gross.schrift} px`);
   await knopf(0).click(); await seite.waitForTimeout(200);
   assert.ok((await stand()).zoom < gross.zoom, '− verkleinert');
   await knopf(2).click(); await seite.waitForTimeout(300);
-  assert.equal((await stand()).zoom, start.zoom, '↺ passt wieder ein');
+  const zurueck = (await stand()).zoom;
+  assert.ok(Math.abs(zurueck - start.zoom) <= 6, `↺ passt wieder ein: ${start.zoom} → ${zurueck} (± 6 %: das Nachweis-Schild kann ausweichen)`);
   assert.deepEqual(fehler, []);
   await kontext.close();
 });

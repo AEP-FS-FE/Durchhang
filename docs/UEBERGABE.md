@@ -1,4 +1,10 @@
-# Übergabe Durchhang — Stand v6.0.3 (27. November 2026)
+# Übergabe Durchhang — Stand v7.0.0 (28. November 2026)
+
+> **v7.0 (28.11.2026):** Neues Design (drei Bereiche Eingabe | Ansicht | Übersicht, Statuszeile mit
+> Versionsprotokoll), «Stützpunkt» statt «Mast», Lastfälle als Tabelle und in Temperaturfarben,
+> Nachweis-Schild mit Reserve (in der Zeichnung ziehbar), H-Punkte mit Kote und ziehbar, Datei zweispaltig,
+> 3D-Export mit Inhaltswahl. Die Probe-Kopie `vorschau/` ist entfernt. Offen: Vorschläge D–K (nur besprechen).
+
 
 Ziel dieser Datei: Eine neue Claude-Sitzung (auch unter einem anderen Account) kann
 ohne Rückfragen zur Vorgeschichte weiterarbeiten. Die Kurzregeln stehen in `CLAUDE.md`
@@ -299,5 +305,7 @@ npm run test:sbb                                             # nur lokal: 42 Nod
 | v6.4.2 | – | Entwicklermodus: Wasserzeichen «ENTWICKLERMODUS» im Diagramm (nur Bildschirm, `!_diagrammDruck`); Stränge: Spalte «System · Leiter» sofort aus den Einstellungen links (`_strangSystemText`), Hinweis zur Seitenleiste. |
 | v6.5.0 | – | **Zugänglichkeit für Projektleiter** (Vorschläge A–C): A «Gerechnet mit» über den Ergebnissen, im Berechnungs- und Zeichnungs-PDF (`annahmenListe()`, Abweichungen orange, Beispielwerte rot); B Vorgabewerte «ungeprüft» gestrichelt bis geändert/angetippt (`_ungeprueft`, `UNGEPRUEFT_FELDER`), Projekte gelten als geprüft; C Rückfrage vor dem PDF über die Menüknöpfe (`pdfMitPruefung`), Vermerk «Beispielwerte – kein Nachweis» auf jeder PDF-Seite (`_pdfVermerk` in `_druckfenster`). Programmatische PDF-Funktionen bleiben ohne Rückfrage (Tests). Weitere Vorschläge (D–K, u. a. Erklärungen, Stufe «Einfach», Assistent, Praxistest) mit dem Nutzer offen. |
 | v6.5.1 | – | **Mindestabstand Pflicht**: ohne `minClearance > 0` kein Urteil (`ok = null`, `ohneMindest`), Anzeige ⚠ «Mindestabstand a fehlt – kein Nachweis» in Diagramm, Zeichnung, Abschnitt, PDF und «Gerechnet mit» (rot); Feld `#hind-min` markiert; Rückfrage vor dem PDF mit «Mindestabstand eingeben». Vorher galt «a ≥ 0» als erfüllt (grünes ✓ ohne Mindestabstand). Offen: Mindestabstände als Auswahl aus den Betreiberdaten (Rückfrage an Nutzer, Herkunft der Werte). |
+| v6.5.2–v6.7.1 | #68 | Vorgabewerte, Handbuch-Knopf mit Abbildungen, Systemdesign und Schriftstufen, Zoom-Tasten |
+| v7.0.0 | – | Neues Design aus der Vorschau (#42–#67) übernommen, Vorschau entfernt |
 
 Issue #20: NIS (später).

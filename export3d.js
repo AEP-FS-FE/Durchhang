@@ -52,16 +52,22 @@ function lv95Plausibel(e, n) {
 // ═════════════════════════════════════════════════════════════════════════
 const DXF_LAYER = {
   TRAGSEIL: 5, FAHRDRAHT: 1, HAENGER: 8, LEITER: 5,
-  TRAGSEIL_T1: 9, MAST: 7, SOK: 30, H_PUNKT: 3, HINDERNIS: 6, MESSPUNKT: 4, MINDESTABSTAND: 2,
-  HF_MIN: 150, HF_MAX: 40,
+  TRAGSEIL_T1: 9, STUETZPUNKT: 7, SOK: 30, H_PUNKT: 3, HINDERNIS: 6, MESSPUNKT: 4, MINDESTABSTAND: 2,
+  HF_MIN: 150, HF_MAX: 40, LASTFALL: 8, VERMASSUNG: 7,
 };
 const LAYER_FUER_ART = { tragseil: 'TRAGSEIL', fahrdraht: 'FAHRDRAHT', haenger: 'HAENGER', leiter: 'LEITER' };
 
 // linien: [{ layer, punkte: [[x,y,z], …] }] — aufeinanderfolgende Punkte werden verbunden
-function dxfErzeugen(linien) {
+// texte: [{ layer, p: [x,y,z], h, text }] — stehend in der Feldebene (x/z), nur ohne Georeferenz
+function dxfErzeugen(linien, texte = []) {
   const f = v => Number(v).toFixed(4);
   const benutzt = [];
   let ents = '';
+  for (const { layer, p, h, text } of texte) {
+    if (!benutzt.includes(layer)) benutzt.push(layer);
+    // Extrusion (0,-1,0): Objektkoordinaten x = Welt-x, y = Welt-z (Text steht senkrecht in der Feldebene)
+    ents += `0\nTEXT\n8\n${layer}\n10\n${f(p[0])}\n20\n${f(p[2])}\n30\n${f(-p[1])}\n40\n${f(h)}\n1\n${String(text).replace(/[\r\n]+/g, ' ')}\n210\n0.0\n220\n-1.0\n230\n0.0\n`;
+  }
   for (const { layer, punkte } of linien) {
     if (!benutzt.includes(layer)) benutzt.push(layer);
     for (let i = 0; i + 1 < punkte.length; i++) {
@@ -144,8 +150,14 @@ const IFC_FARBE = {           // Anzeigefarbe je Leiterart (RGB 0…1)
   fahrdraht: [0.72, 0.45, 0.20],
   haenger:   [0.55, 0.55, 0.58],
   leiter:    [0.29, 0.36, 0.72],
+  mindestabstand: [0.85, 0.62, 0.15],
+  hindernis: [0.40, 0.40, 0.44],
+  lastfall:  [0.62, 0.62, 0.68],
 };
-const IFC_OBJEKTTYP = { tragseil: 'Tragseil', fahrdraht: 'Fahrdraht', haenger: 'Haenger', leiter: 'Leiter' };
+const IFC_OBJEKTTYP = { tragseil: 'Tragseil', fahrdraht: 'Fahrdraht', haenger: 'Haenger', leiter: 'Leiter',
+  mindestabstand: 'Mindestabstand', hindernis: 'Hindernis', lastfall: 'Lastfall' };
+const IFC_TRANSPARENZ = { mindestabstand: 0.7, lastfall: 0.3 };
+const IFC_PROXY = ['mindestabstand', 'hindernis', 'lastfall'];   // keine Kabel: als IfcBuildingElementProxy
 
 function ifcWert(e) {
   switch (e.typ) {
@@ -214,7 +226,8 @@ function ifcErzeugen(modell, optionen = {}) {
     if (!stile.has(art)) {
       const [r, g, b] = IFC_FARBE[art] || IFC_FARBE.leiter;
       const farbe = neu(`IFCCOLOURRGB($,${stepReal(r)},${stepReal(g)},${stepReal(b)})`);
-      const schatt = neu(`IFCSURFACESTYLESHADING(${farbe},$)`);
+      const tr = IFC_TRANSPARENZ[art];
+      const schatt = neu(`IFCSURFACESTYLESHADING(${farbe},${tr ? stepReal(tr) : '$'})`);
       stile.set(art, neu(`IFCSURFACESTYLE(${stepText(IFC_OBJEKTTYP[art] || art)},.BOTH.,(${schatt}))`));
     }
     return stile.get(art);
@@ -233,7 +246,9 @@ function ifcErzeugen(modell, optionen = {}) {
     const form = neu(`IFCPRODUCTDEFINITIONSHAPE($,$,(${repAchse},${repKoerper}))`);
     const platz = neu(`IFCLOCALPLACEMENT(${platzSite},${achse0})`);
     const typ = l.art === 'haenger' ? '.USERDEFINED.' : '.CONDUCTORSEGMENT.';
-    const el = neu(`IFCCABLESEGMENT(${stepText(guid())},$,${stepText(l.name)},$,${stepText(IFC_OBJEKTTYP[l.art] || l.art)},${platz},${form},$,${typ})`);
+    const el = IFC_PROXY.includes(l.art)
+      ? neu(`IFCBUILDINGELEMENTPROXY(${stepText(guid())},$,${stepText(l.name)},$,${stepText(IFC_OBJEKTTYP[l.art] || l.art)},${platz},${form},$,.USERDEFINED.)`)
+      : neu(`IFCCABLESEGMENT(${stepText(guid())},$,${stepText(l.name)},$,${stepText(IFC_OBJEKTTYP[l.art] || l.art)},${platz},${form},$,${typ})`);
     elemente.push(el);
     if (l.material) material(l.material).elemente.push(el);
     if (l.eigenschaften && l.eigenschaften.length) psetFuer.push({ el, eig: l.eigenschaften });
