@@ -2826,3 +2826,6 @@ details.gleitet { overflow: hidden; }
 .lf-knopf:disabled { opacity: .45; cursor: default; }
 @media (any-pointer: coarse) { .lf-knopf::after { content: ''; position: absolute; inset: -7px -2px; } }
 .hind-lf-hinweis { font-size: var(--fs-xs); color: var(--muted); }
+/* Auswahl «Bezug» in der Kopfzeile der Ansicht */
+.canvas-card #mp-bezug { height: 28px; font-size: var(--fs-s); padding: 0 1.6rem 0 .6rem; }
+.canvas-card #mp-bezug[hidden] { display: none; }

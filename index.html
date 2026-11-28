@@ -821,6 +821,13 @@
       </div>
       <div style="display:flex;align-items:center;gap:.5rem">
         <span class="drag-hint" id="canvas-drag-hint" data-i18n="canvas.drag" style="display:none"></span>
+        <!-- Bezug der Angabe am Messpunkt (Diagramm und Zeichnung, Leiste, PDF) — in der Kopfzeile der Ansicht -->
+        <select id="mp-bezug" class="mp-bezug" onchange="setMpBezug(this.value)" title="Bezug der Angabe am Messpunkt" data-i18n-title="mp.bezug.titel" aria-label="Bezug der Angabe am Messpunkt" data-i18n-aria="mp.bezug.titel">
+          <option value="hoch" data-i18n="mp.bezug.hoch">Δh zum höchsten Punkt</option>
+          <option value="links" data-i18n="mp.bezug.links">Δh zum linken Punkt</option>
+          <option value="rechts" data-i18n="mp.bezug.rechts">Δh zum rechten Punkt</option>
+          <option value="sehne" data-i18n="mp.bezug.sehne">Durchhang (Sehne)</option>
+        </select>
         <!-- Teilen: in der Kopfleiste; hier nur im Vollbild (Kopfleiste dann verdeckt) -->
         <button id="share-btn-fs" class="nur-vollbild zoom-btn" onclick="toggleShareMenu(event)" title="Export / Teilen" data-i18n-title="ui.export.teilen"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 12h10M8 3v7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M5 6l3-3 3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button id="fullscreen-btn" onclick="toggleCanvasFullscreen()"
@@ -1148,13 +1155,7 @@
           <label class="schalter-zeile" title="Lastfälle: Bereich aller Leiterlagen und Abstandsprüfung über alle Lastfälle" data-i18n-title="lf.aktiv.titel"><input type="checkbox" role="switch" id="lastfaelle-aktiv" checked onchange="setLastfaelleAktiv(this.checked)"><span class="schalter" aria-hidden="true"></span><span data-i18n="lf.aktiv">Alle Lastfälle</span></label>
           <button type="button" class="lf-knopf" id="lf-knopf" onclick="openLastfaelle()" data-i18n="lf.knopf">Lastfälle …</button>
         </span>
-        <!-- Bezug der Angabe am Messpunkt (Diagramm, Karten, Leiste, PDF) -->
-        <select id="mp-bezug" class="mp-bezug" onchange="setMpBezug(this.value)" title="Bezug der Angabe am Messpunkt" data-i18n-title="mp.bezug.titel" aria-label="Bezug der Angabe am Messpunkt" data-i18n-aria="mp.bezug.titel">
-          <option value="hoch" data-i18n="mp.bezug.hoch">Δh zum höchsten Punkt</option>
-          <option value="links" data-i18n="mp.bezug.links">Δh zum linken Punkt</option>
-          <option value="rechts" data-i18n="mp.bezug.rechts">Δh zum rechten Punkt</option>
-          <option value="sehne" data-i18n="mp.bezug.sehne">Durchhang (Sehne)</option>
-        </select>
+
         <button id="probe-reset-btn" data-i18n="canvas.probe.reset" onclick="clearMesspunkte()" title="Messpunkte löschen" data-i18n-title="ui.mp.loeschen.titel"
           style="font-size:.72rem;padding:.22rem .65rem;border-radius:7px;border:1px solid var(--border);background:var(--bg);color:var(--muted);cursor:pointer;white-space:nowrap;flex-shrink:0;line-height:1.4">
           ✕ Reset
