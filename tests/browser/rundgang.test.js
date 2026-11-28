@@ -718,6 +718,9 @@ test('Fenstergrösse ändern / Handy drehen: Diagramm wird ohne Eingabe neu geze
     const cv = document.getElementById('main-canvas');
     return { css: cv.offsetWidth, puffer: cv.width / (window.devicePixelRatio || 1) };
   });
+  // v7: beim Start gleiten die Seiten ein — warten, bis das Diagramm seine Breite erreicht hat
+  await seite.waitForTimeout(900);
+  await seite.waitForFunction(() => { const cv = document.getElementById('main-canvas'); return cv.width === cv.offsetWidth * (window.devicePixelRatio || 1); }, null, { timeout: 3000 });
   const vorher = await masse();
   assert.equal(vorher.puffer, vorher.css);
   for (const [w, h] of [[820, 1000], [390, 844], [844, 390]]) {
