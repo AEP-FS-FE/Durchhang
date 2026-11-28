@@ -2635,3 +2635,64 @@ body [style*="font-style:italic"]:not(#hb-text *), body [style*="font-style: ita
 .schiene:hover .senkrecht, .layout:has(.griff-links:hover) .schiene-links .senkrecht, .layout:has(.griff-rechts:hover) .schiene-rechts .senkrecht {
   color: var(--primary); font-weight: 800; letter-spacing: .14em; }
 .schiene:hover > svg { color: var(--primary); }
+
+/* ── Bewegung: weich und ruhig (Runde «Bewegung») ──────────────────────────
+   --t-feder: leichtes Nachfedern für Schalter und Schieber */
+:root { --t-feder: cubic-bezier(.34, 1.36, .64, 1); }
+
+/* Schalter: Knopf gleitet mit leichtem Nachfedern, beim Drücken etwas breiter */
+input[type=checkbox]:not([role=switch]):not(.auswahl), .schalter { transition: background .25s var(--t-kurve), opacity .2s; }
+input[type=checkbox]:not([role=switch]):not(.auswahl)::after, .schalter::after {
+  transition: transform .32s var(--t-feder), width .18s var(--t-kurve); }
+input[type=checkbox]:not([role=switch]):not(.auswahl):active:not(:disabled)::after,
+.schalter-zeile:active input:not(:disabled) + .schalter::after { width: 16px; }
+input[type=checkbox]:not([role=switch]):not(.auswahl):checked:active:not(:disabled)::after,
+.schalter-zeile:active input:checked:not(:disabled) + .schalter::after { transform: translateX(10px); }
+@media (any-pointer: coarse) {
+  input[type=checkbox]:not([role=switch]):not(.auswahl):active:not(:disabled)::after { width: 20px; }
+  input[type=checkbox]:not([role=switch]):not(.auswahl):checked:active:not(:disabled)::after { transform: translateX(12px); }
+}
+
+/* Auswahlleisten (Segmente): ein gemeinsamer «Daumen» gleitet zur gewählten Taste */
+.seg-ctrl.mit-daumen { position: relative; isolation: isolate; }
+.seg-ctrl.mit-daumen > .seg-btn { position: relative; z-index: 1; }
+.seg-ctrl.mit-daumen > .seg-btn.active { background: transparent !important; box-shadow: none !important; }
+.seg-daumen { position: absolute; z-index: 0; left: 0; top: 0; width: 0; height: 0; pointer-events: none;
+  background: var(--card); border-radius: var(--r-2); box-shadow: 0 1px 4px rgba(0,0,0,.14); opacity: 0; }
+.darst-seg .seg-daumen { border-radius: 7px; box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+.seg-ctrl.daumen-bereit > .seg-daumen {
+  transition: transform .38s var(--t-feder), width .38s var(--t-feder), height .3s var(--t-kurve), opacity .2s; }
+/* Reiter über dem Diagramm: Daumen als Unterstrich */
+.canvas-view-seg.mit-daumen > .seg-btn.active { border-bottom-color: transparent !important; }
+.canvas-view-seg .seg-daumen { background: var(--primary); box-shadow: none; border-radius: 2px; }
+
+/* Fenster: Hintergrund blendet weich ein, die Karte schwebt von unten herein und
+   federt leicht nach; beim Schliessen etwas schneller zurück */
+.modal-overlay { opacity: 0;
+  transition: opacity .2s ease-in, display .22s allow-discrete, overlay .22s allow-discrete; }
+.modal-overlay.open { opacity: 1;
+  transition: opacity .28s ease-out, display .28s allow-discrete, overlay .28s allow-discrete; }
+@starting-style { .modal-overlay.open { opacity: 0; } }
+.modal-overlay > * { transform: translateY(14px) scale(.97); opacity: 0;
+  transition: transform .2s ease-in, opacity .18s ease-in; }
+.modal-overlay.open > * { transform: none; opacity: 1;
+  transition: transform .45s var(--t-feder), opacity .25s ease-out; }
+@starting-style { .modal-overlay.open > * { transform: translateY(22px) scale(.96); opacity: 0; } }
+
+/* Menüs im Kopf: klappen leicht vom Knopf her auf */
+.kopf-menu, #share-menu { transform-origin: top right; transition: opacity .2s ease-out, transform .28s var(--t-feder); }
+@starting-style { .kopf-menu, #share-menu { opacity: 0; transform: translateY(-6px) scale(.97); } }
+
+/* Gleiten in den Seitenleisten (Hinweise, aufklappbare Blöcke): siehe _gleitEin/_gleitAus in app.js */
+.gleit-platz { overflow: hidden; pointer-events: none; flex-shrink: 0; }
+.gleit-platz > * { margin-top: 0 !important; }
+.hw-flug { position: fixed; z-index: 1150; margin: 0 !important; pointer-events: none; box-sizing: border-box; }
+details.gleitet { overflow: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay, .modal-overlay.open, .modal-overlay > *, .modal-overlay.open > *, .kopf-menu, #share-menu,
+  .seg-ctrl.daumen-bereit > .seg-daumen, input[type=checkbox]::after, .schalter::after { transition: none !important; }
+}
+#sh-field { display: none !important; }   /* Systemhöhe: nur über Betreiberdaten / Kettenwerk änderbar */
+.karten-leiste .hw-knopf { margin-block: -.5rem; }   /* i-Knopf verändert die Höhe der Kopfleiste nicht (kein Ruck) */
+.field-row:has(> #sh-field) { grid-template-columns: 1fr; }   /* ohne Systemhöhe: Zugkraft über die ganze Breite */

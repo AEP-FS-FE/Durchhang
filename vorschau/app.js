@@ -3505,8 +3505,9 @@ function updateSysModeUI(mode) {
   // Belastet-Anzeige: nur N-FL
   zeigeElement(document.getElementById('h-belastet-display'), isNfl);
 
-  // Systemhöhe sh: nur N-FL und R-FL
-  zeigeElement(document.getElementById('sh-field'), !(isEl));
+  // Systemhöhe sh: fester Wert des Kettenwerks (Betreiberdaten / eigenes Kettenwerk),
+  // in der Eingabe nicht änderbar — steht in der Übersicht unter «Eingabeparameter»
+  zeigeElement(document.getElementById('sh-field'), false);
 
   // Temperaturfelder: T1 bei R-FL ausblenden, T2 auch bei R-FL zeigen (für Eislast-Bedingung)
   zeigeElement(document.getElementById('t1-field'), !(isRfl));
@@ -11488,8 +11489,8 @@ function exportDxf(opt = {}) {
     punkte: Array.from({ length: N + 1 }, (_, i) => { const x = L * i / N; return P(x, catY(x, c1)); }) });
   if (opt.masten !== false) {
     if (!achse) {   // Masten nur ohne Koordinaten: mit Koordinaten ist der Mast nicht am Aufhängepunkt
-      linien.push({ layer: 'MAST', punkte: [P(0, 0), P(0, h1)] });
-      linien.push({ layer: 'MAST', punkte: [P(L, 0), P(L, h2)] });
+      linien.push({ layer: 'STUETZPUNKT', punkte: [P(0, 0), P(0, h1)] });
+      linien.push({ layer: 'STUETZPUNKT', punkte: [P(L, 0), P(L, h2)] });
     }
     if (hasSok) linien.push({ layer: 'SOK', punkte: [P(0, 0), P(L, 0)] });
   }
@@ -13155,6 +13156,7 @@ function eingabeparameterListe() {
   const ausProjekt = !!opt?.dataset?.ausProjekt, eigen = !isEl && String(sel?.value || '').startsWith('custom_');
   add(t('card.system'), sysName(sysMode));
   add(t(isEl ? 'sys.material' : 'sys.kombination'), leiter + (ausProjekt ? ` (${t('bd.aus.projekt')})` : eigen ? ` (${t('ann.eigen')})` : ''), ausProjekt || eigen ? 'abw' : '');
+  if (!isEl && c.sh > 0) add(t('par.sh'), `${fN(c.sh, 2)} m`);
   if (isNfl || isEl) add(t('ep.ba'), t(elBerechnungsart === 'starr' ? 'par.ba.starr' : 'par.ba.ausg'), elBerechnungsart === 'starr' ? 'abw' : '');
   if (spanMode === 'ruling') add(t('info.lm'), `${fN(c.Lm, 2)} m (${t('ann.felder').replace('{n}', spanCount)})`);
   else add(t('val.feld.L'), `${fN(c.L, 2)} m`);
@@ -13193,32 +13195,42 @@ ungeprueftAnzeigen = function () { const r = _ungeprueftAnzeigenOrig.apply(this,
 function _hwEinklappen() {
   const hw = document.getElementById('ungeprueft-hw'), k = document.getElementById('hw-knopf');
   if (!hw || !k || _hwZu) return;
-  const fertig = () => { _hwZu = true; _hwStand(); k.classList.remove('hw-puls'); void k.offsetWidth; k.classList.add('hw-puls'); };
-  if (hw.classList.contains('hw-weg') || hw.style.display === 'none' || !hw.getClientRects().length) { fertig(); return; }
-  k.hidden = false;
-  const a = hw.getBoundingClientRect(), b = k.getBoundingClientRect();
-  if (!hw.animate || matchMedia('(prefers-reduced-motion: reduce)').matches || !b.width) { fertig(); return; }
-  const dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2);
+  const puls = () => { k.classList.remove('hw-puls'); void k.offsetWidth; k.classList.add('hw-puls'); };
+  const sichtbar = !hw.classList.contains('hw-weg') && hw.style.display !== 'none' && hw.getClientRects().length;
+  if (!sichtbar || !hw.animate || _bewegungAus()) { _hwZu = true; _hwStand(); puls(); return; }
+  // Eine Kopie fliegt zum i-Knopf; am Platz des Hinweises schliesst sich die Lücke
+  // weich, sodass der Inhalt der Seitenleiste nach oben gleitet statt zu springen.
+  const a = hw.getBoundingClientRect();
+  const flug = _gleitKopie(hw); flug.classList.add('hw-flug');
+  Object.assign(flug.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+  document.body.appendChild(flug);
+  _gleitAus(hw, () => { _hwZu = true; _hwStand(); }, { ohneKopie: true, dauer: 520 });
   k.style.visibility = 'hidden';
-  hw.animate([
-    { transform: 'none', opacity: 1, borderRadius: '6px' },
-    { transform: `translate(${dx}px, ${dy}px) scale(${(b.width / a.width).toFixed(3)}, ${(b.height / a.height).toFixed(3)})`, opacity: .2, borderRadius: '50%' },
-  ], { duration: 550, easing: 'cubic-bezier(.4, 0, .2, 1)' }).onfinish = () => { k.style.visibility = ''; fertig(); };
+  const b = k.getBoundingClientRect();
+  if (!b.width) { flug.remove(); k.style.visibility = ''; puls(); return; }
+  const dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2);
+  flug.animate([
+    { transform: 'none', opacity: 1, borderRadius: '10px' },
+    { transform: `translate(${dx}px, ${dy}px) scale(${(b.width / a.width).toFixed(3)}, ${(b.height / a.height).toFixed(3)})`, opacity: .15, borderRadius: '50%' },
+  ], { duration: 560, easing: 'cubic-bezier(.4, 0, .2, 1)' }).onfinish = () => { flug.remove(); k.style.visibility = ''; puls(); };
 }
 function hwOeffnen() {
   const hw = document.getElementById('ungeprueft-hw'), k = document.getElementById('hw-knopf');
   const b = k && !k.hidden ? k.getBoundingClientRect() : null;
   _hwZu = false; _hwStand();
-  // Umkehrung des Einklappens: der Hinweis wächst aus dem i-Knopf heraus
-  if (hw && b && b.width && hw.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  // Umkehrung: der Platz öffnet sich weich (Inhalt gleitet nach unten), eine Kopie
+  // wächst aus dem i-Knopf an die Stelle des Hinweises
+  if (hw && b && b.width && hw.animate && !_bewegungAus() && hw.getClientRects().length) {
     const a = hw.getBoundingClientRect();
-    if (a.width) {
-      const dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2);
-      hw.animate([
-        { transform: `translate(${dx}px, ${dy}px) scale(${(b.width / a.width).toFixed(3)}, ${(b.height / a.height).toFixed(3)})`, opacity: .2, borderRadius: '50%' },
-        { transform: 'none', opacity: 1, borderRadius: '6px' },
-      ], { duration: 450, easing: 'cubic-bezier(.22, 1, .3, 1)' });
-    }
+    const flug = _gleitKopie(hw); flug.classList.add('hw-flug');
+    Object.assign(flug.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+    document.body.appendChild(flug);
+    _gleitEin(hw, { dauer: 460, verdeckt: true });
+    const dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2);
+    flug.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(${(b.width / a.width).toFixed(3)}, ${(b.height / a.height).toFixed(3)})`, opacity: .15, borderRadius: '50%' },
+      { transform: 'none', opacity: 1, borderRadius: '10px' },
+    ], { duration: 460, easing: 'cubic-bezier(.22, 1, .3, 1)' }).onfinish = () => flug.remove();
   }
   clearTimeout(_hwTimer); _hwTimer = setTimeout(_hwEinklappen, 6000);
 }
@@ -13230,7 +13242,7 @@ var _hindInfoOffen = false;
 function hindInfoUmschalten() {
   _hindInfoOffen = !_hindInfoOffen;
   const p = document.getElementById('hind-legende'), k = document.getElementById('hind-info-knopf');
-  if (p) p.hidden = !_hindInfoOffen;
+  if (p) { if (_hindInfoOffen) { p.hidden = false; _gleitEin(p); } else _gleitAus(p, () => { p.hidden = true; }); }
   if (k) k.setAttribute('aria-expanded', String(_hindInfoOffen));
 }
 
@@ -13466,3 +13478,120 @@ function protokollOeffnen() {
     <table class="info-tab prot-tab"><tbody>${PROTOKOLL.map(([v, d, tx]) => `<tr><td><strong>${v}</strong><br><span class="prot-datum">${d.split('-').reverse().join('.')}</span></td><td>${escHtml(tx[li])}</td></tr>`).join('')}</tbody></table></div>`;
   m.classList.add('open');
 }
+
+// ── Bewegung: weich gleiten statt springen ──────────────────────────────────
+// Hinweise und Blöcke in den Seitenleisten öffnen und schliessen mit einer
+// Höhenbewegung; der Inhalt darunter gleitet mit. Der Zustand (sichtbar/verborgen)
+// gilt sofort — beim Schliessen schrumpft nur ein Platzhalter mit einer Kopie.
+function _bewegungAus() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+let _gleitBereit = false;
+setTimeout(() => { _gleitBereit = true; }, 1500);
+const _GLEIT_KURVE = 'cubic-bezier(.22, 1, .3, 1)';
+function _gleitKopie(el) {
+  const k = el.cloneNode(true);
+  k.removeAttribute('id'); k.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  k.setAttribute('aria-hidden', 'true'); k.inert = true;
+  return k;
+}
+function _gleitEin(el, opt = {}) {
+  if (!el || !el.animate || _bewegungAus()) return;
+  el.getAnimations().forEach(a => a.cancel());
+  const h = el.offsetHeight; if (!h) return;
+  const cs = getComputedStyle(el);
+  const alt = el.style.overflow, altF = el.style.flexShrink; el.style.overflow = 'hidden'; el.style.flexShrink = '0';
+  const an = el.animate([
+    { height: '0px', paddingTop: '0px', paddingBottom: '0px', marginTop: '0px', marginBottom: '0px', boxSizing: 'border-box', opacity: 0 },
+    { height: h + 'px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, marginTop: cs.marginTop, marginBottom: cs.marginBottom, boxSizing: 'border-box', opacity: opt.verdeckt ? 0 : 1 },
+  ], { duration: opt.dauer || 340, easing: _GLEIT_KURVE });
+  const ende = () => { el.style.overflow = alt; el.style.flexShrink = altF; };
+  an.onfinish = ende; an.oncancel = ende;
+  return an;
+}
+function _gleitAus(el, verstecken, opt = {}) {
+  if (!el || !el.animate || _bewegungAus() || !el.getClientRects().length) { verstecken(); return; }
+  el.getAnimations().forEach(a => a.cancel());
+  const cs = getComputedStyle(el), h = el.offsetHeight;
+  const mt = cs.marginTop, mb = cs.marginBottom;
+  const platz = document.createElement('div');
+  platz.className = 'gleit-platz'; platz.setAttribute('aria-hidden', 'true');
+  Object.assign(platz.style, { height: h + 'px', marginTop: mt, marginBottom: mb, marginLeft: cs.marginLeft, marginRight: cs.marginRight });
+  if (!opt.ohneKopie) { const k = _gleitKopie(el); k.style.margin = '0'; platz.appendChild(k); }
+  el.before(platz);
+  verstecken();
+  platz.animate([
+    { height: h + 'px', marginTop: mt, marginBottom: mb, opacity: 1 },
+    { height: '0px', marginTop: '0px', marginBottom: '0px', opacity: 0 },
+  ], { duration: opt.dauer || 300, easing: 'cubic-bezier(.4, 0, .2, 1)' }).onfinish = () => platz.remove();
+}
+function _gleitDarf(el) {
+  if (!_gleitBereit || !el.isConnected || _bewegungAus() || !el.animate) return false;
+  if (!el.closest('.sidebar, #info-seite, .modal-card')) return false;
+  if (/^(TR|TD|TH|TBODY|THEAD|SPAN|BUTTON|OPTION|LABEL|INPUT|SELECT|svg|SUB|SUP|B|STRONG|EM|A)$/.test(el.tagName)) return false;
+  const par = el.parentElement;
+  if (!par || !par.getClientRects().length) return false;
+  const pd = getComputedStyle(par);
+  return pd.display === 'block' || pd.display === 'flow-root' || (/flex/.test(pd.display) && pd.flexDirection.startsWith('column'));
+}
+const _zeigeElementOrig = zeigeElement;
+zeigeElement = function (el, sichtbar) {
+  if (!el || !_gleitDarf(el)) return _zeigeElementOrig(el, sichtbar);
+  const war = el.style.display !== 'none' && el.getClientRects().length > 0;
+  if (!!sichtbar === war) return _zeigeElementOrig(el, sichtbar);
+  if (sichtbar) { _zeigeElementOrig(el, true); if (el.getClientRects().length) _gleitEin(el); }
+  else _gleitAus(el, () => _zeigeElementOrig(el, false));
+};
+// Aufklappbare Blöcke (<details>) in Seitenleisten, Übersicht und Fenstern
+document.addEventListener('click', e => {
+  const s = e.target.closest('summary'); const d = s?.parentElement;
+  if (!d || d.tagName !== 'DETAILS' || e.defaultPrevented || !d.closest('.sidebar, #info-seite, .modal-card') || _bewegungAus() || !d.animate) return;
+  e.preventDefault();
+  d.getAnimations().forEach(a => a.cancel());
+  const h0 = d.offsetHeight, oeffnen = !d.open;
+  d.open = true; const hAuf = d.offsetHeight;
+  d.open = false; const hZu = d.offsetHeight;
+  d.open = true;
+  d.classList.add('gleitet');
+  const an = d.animate([{ height: h0 + 'px', boxSizing: 'border-box' }, { height: (oeffnen ? hAuf : hZu) + 'px', boxSizing: 'border-box' }],
+    { duration: oeffnen ? 360 : 280, easing: oeffnen ? _GLEIT_KURVE : 'cubic-bezier(.4, 0, .2, 1)' });
+  an.onfinish = () => { d.classList.remove('gleitet'); if (!oeffnen) d.open = false; };
+  an.oncancel = () => d.classList.remove('gleitet');
+});
+
+// Auswahlleisten: ein «Daumen» gleitet zur gewählten Taste (statt umzuspringen)
+(function () {
+  const offen = new Set(); let geplant = 0;
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(e => e.forEach(x => vormerken(x.target.closest('.seg-ctrl')))) : null;
+  function setzen(seg) {
+    if (!seg || !seg.isConnected) return;
+    let d = seg.querySelector(':scope > .seg-daumen');
+    if (!d) {
+      d = document.createElement('span'); d.className = 'seg-daumen'; d.setAttribute('aria-hidden', 'true');
+      seg.prepend(d); seg.classList.add('mit-daumen');
+      if (ro) { ro.observe(seg); }
+    }
+    if (ro) seg.querySelectorAll(':scope > .seg-btn').forEach(b => { if (!b._daumenRo) { b._daumenRo = true; ro.observe(b); } });
+    const b = seg.querySelector(':scope > .seg-btn.active');
+    if (!b || !b.offsetWidth) { d.style.opacity = '0'; return; }
+    const unter = seg.classList.contains('canvas-view-seg');
+    const x = b.offsetLeft, w = b.offsetWidth, y = unter ? b.offsetTop + b.offsetHeight - 2 : b.offsetTop, h = unter ? 2 : b.offsetHeight;
+    Object.assign(d.style, { width: w + 'px', height: h + 'px', transform: `translate(${x}px, ${y}px)`, opacity: '1' });
+    if (!seg.classList.contains('daumen-bereit')) requestAnimationFrame(() => requestAnimationFrame(() => seg.classList.add('daumen-bereit')));
+  }
+  function vormerken(seg) {
+    if (!seg) return; offen.add(seg);
+    if (!geplant) geplant = requestAnimationFrame(() => { geplant = 0; const l = [...offen]; offen.clear(); l.forEach(setzen); });
+  }
+  function start() {
+    document.querySelectorAll('.seg-ctrl').forEach(vormerken);
+    new MutationObserver(liste => {
+      for (const m of liste) {
+        if (m.type === 'attributes') { if (m.target.classList?.contains('seg-btn')) vormerken(m.target.parentElement?.closest('.seg-ctrl')); continue; }
+        if (m.target.classList?.contains('seg-ctrl')) { vormerken(m.target); continue; }
+        m.addedNodes.forEach(n => { if (n.nodeType !== 1) return;
+          if (n.classList.contains('seg-ctrl')) vormerken(n);
+          else if (n.firstElementChild) n.querySelectorAll('.seg-ctrl').forEach(vormerken); });
+      }
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

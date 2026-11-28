@@ -553,7 +553,7 @@ window.DH_VORSCHAU = true;
       <!-- Optionale Mastangaben: eingeklappt, öffnen sich automatisch, sobald
            ein Wert vorhanden ist (siehe _mastangabenOeffnenFallsBelegt) -->
       <details id="mastangaben" class="mast-details">
-        <summary data-i18n="ui.mastangaben">Mastangaben: SOK m ü. M., Name, KM, Koordinaten</summary>
+        <summary data-i18n="ui.mastangaben">Stützpunkte: SOK m ü. M., Name, KM, Koordinaten</summary>
       <!-- SOK m ü. M. (optional) -->
       <div style="margin-top:.65rem">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.3rem">
@@ -784,11 +784,11 @@ window.DH_VORSCHAU = true;
             <div style="font-size:.72rem;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:.3rem">
               <span>⊕</span> <span id="three-pt-hdr" data-i18n="par.3pt.hdr">3-Punkte-Messung</span>
             </div>
-            <div id="three-pt-subtitle" data-i18n="par.3pt.sub" style="font-size:.67rem;font-weight:400;color:var(--tertiary);margin-top:.15rem">Punkt C zwischen den Masten</div>
+            <div id="three-pt-subtitle" data-i18n="par.3pt.sub" style="font-size:.67rem;font-weight:400;color:var(--tertiary);margin-top:.15rem">Punkt C zwischen den Stützpunkten</div>
           </div>
           <!-- Felder untereinander -->
           <div class="field">
-            <label><span data-i18n-html="ui.position.xc">Position x<sub>C</sub></span> <span id="xC-from-label" data-i18n="par.3pt.xC" style="font-weight:400;color:var(--tertiary)">ab Mast A</span></label>
+            <label><span data-i18n-html="ui.position.xc">Position x<sub>C</sub></span> <span id="xC-from-label" data-i18n="par.3pt.xC" style="font-weight:400;color:var(--tertiary)">ab Stützpunkt A</span></label>
             <div class="input-wrap">
               <input type="number" id="xC" value="" placeholder="—" step="0.5" min="0"
                 oninput="on3ptInput()" onchange="on3ptInput()">
