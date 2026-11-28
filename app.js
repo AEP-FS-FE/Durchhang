@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.0.1';
+const APP_VERSION = 'v7.0.2';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -32,7 +32,7 @@ const DIAGRAMM_FARBEN = {
     marke: '#1e2a4a', markeText: '#e8ecfb', hpunkt: '#3a3c48',
     gut: '#2f7a3d', warn: '#8a6100', hindernisFlaeche: 'rgba(95,97,108,.14)',
     hfMin: '#4a5cb8', hfMax: '#8a6d10', hfBand: 'rgba(47,158,84,.10)', fd: '#3a3c48',
-    lastfallBand: 'rgba(95,97,108,.13)', hindernis: '#3a3c48',
+    lastfallBand: 'rgba(95,97,108,.08)', hindernis: '#3a3c48',
   },
   dunkel: {
     hg1: '#121317', hg2: '#0b0c0f', raster: '#2a2c32', achse: '#8b8d97',
@@ -43,7 +43,7 @@ const DIAGRAMM_FARBEN = {
     marke: '#7c8de0', markeText: '#0e0f11', hpunkt: '#b8bac4',
     gut: '#6fcf8e', warn: '#d6b25a', hindernisFlaeche: 'rgba(139,141,151,.18)',
     hfMin: '#7c8de0', hfMax: '#d4b04a', hfBand: 'rgba(111,207,142,.12)', fd: '#b8bac4',
-    lastfallBand: 'rgba(184,186,196,.14)', hindernis: '#b8bac4',
+    lastfallBand: 'rgba(184,186,196,.09)', hindernis: '#b8bac4',
   },
 };
 let _diagrammDruck = false;
@@ -57,7 +57,7 @@ const ZEICHNUNG_FARBEN = {
     t1: '#c0c0c0', t1Text: '#999', t3: '#6b7280', fd: '#888888', rfl: '#eb0000',
     hindernis: '#3a3a3a', gut: '#2f7a3d', schlecht: '#dc2626', warnung: '#8a6100',
     hfMin: '#4a5cb8', hfMax: '#9a7b1a', hfBand: 'rgba(47,158,84,.09)',
-    lastfallBand: 'rgba(95,97,108,.13)',   // wie Diagramm
+    lastfallBand: 'rgba(95,97,108,.08)',   // wie Diagramm
   },
   dunkel: {
     hg: '#15161a', raster: '#2a2c32', rasterText: '#6b6e76', achse: '#8b8d97', bruch: '#6b6e76',
@@ -66,7 +66,7 @@ const ZEICHNUNG_FARBEN = {
     t1: '#5e616b', t1Text: '#8b8d97', t3: '#9aa3b5', fd: '#9a9ca6', rfl: '#ff6b6b',
     hindernis: '#b8bac4', gut: '#6fcf8e', schlecht: '#ef6b6b', warnung: '#d6b25a',
     hfMin: '#7c8de0', hfMax: '#d4b04a', hfBand: 'rgba(111,207,142,.12)',
-    lastfallBand: 'rgba(184,186,196,.14)',
+    lastfallBand: 'rgba(184,186,196,.09)',
   },
 };
 function zeichnungFarben(druck = false) {
@@ -13643,6 +13643,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.0.2', '2026-11-28', ['Lastfälle transparenter und standardmässig grau (Temperaturfarben im Fenster «Lastfälle» wählbar).', 'Cas de charge plus transparents et gris par défaut (couleurs de température au choix dans la fenêtre «Cas de charge»).', 'Casi di carico più trasparenti e grigi di default (colori di temperatura a scelta nella finestra «Casi di carico»).']],
   ['v7.0.1', '2026-11-28', ['Fenster «Datei»: Einträge einzeilig, flache Sortierknöpfe; sauberer Übergang unter der Kopfzeile der Eingabe.', 'Fenêtre «Fichier» : entrées sur une ligne, boutons de tri plus bas ; transition nette sous l’en-tête de la saisie.', 'Finestra «File»: voci su una riga, pulsanti di ordinamento più bassi; transizione pulita sotto l’intestazione dell’immissione.']],
   ['v7.0', '2026-11-28', ['Neues Design: Eingabe, Ansicht und Übersicht nebeneinander; Lastfälle als Tabelle und in Temperaturfarben; Nachweis-Schild mit Reserve; H-Punkte mit Kote, ziehbar; Stützpunkt statt Mast; Datei zweispaltig; 3D-Export mit Inhaltswahl; eigene Anmerkungen; Versionsprotokoll.', 'Nouveau design : saisie, vue et aperçu côte à côte ; cas de charge en tableau et en couleurs de température ; encadré de vérification avec réserve ; points H cotés et déplaçables ; support au lieu de mât ; fichier sur deux colonnes ; export 3D avec choix du contenu ; notes personnelles ; journal des versions.', 'Nuovo design: immissione, vista e panoramica affiancate; casi di carico in tabella e in colori di temperatura; riquadro di verifica con riserva; punti H quotati e trascinabili; sostegno invece di palo; file su due colonne; esportazione 3D con scelta del contenuto; annotazioni proprie; registro delle versioni.']],
   ['v6.7', '2026-11-28', ['Systemdesign wie «Vierendeel», Systemschrift, Schriftstufen; Zoom-Tasten der Zeichnung repariert.', 'Design système comme «Vierendeel», police système, niveaux de taille ; boutons de zoom du dessin réparés.', 'Design di sistema come «Vierendeel», carattere di sistema, livelli di dimensione; pulsanti di zoom del disegno riparati.']],
@@ -13919,8 +13920,9 @@ function nachweisText(a, ok) {
 
 // ── Lastfälle in Temperaturfarben (oben kalt = blau, unten warm = rot) oder grau ──
 // Einstellung im Fenster «Lastfälle», bleibt im Gerät.
-var LF_BAND_DECKUNG = 0.2;   // var: wird schon beim ersten Zeichnen gebraucht
-function _lfGrau() { try { return localStorage.getItem('dh_lf_farbe') === 'grau'; } catch (_) { return false; } }
+var LF_BAND_DECKUNG = 0.12;   // var: wird schon beim ersten Zeichnen gebraucht
+// Startwert grau; Temperaturfarben nur, wenn im Fenster «Lastfälle» gewählt
+function _lfGrau() { try { return localStorage.getItem('dh_lf_farbe') !== 'temperatur'; } catch (_) { return true; } }
 // null = grau; sonst Farben der kältesten (oben) und wärmsten (unten) Temperatur
 function lfFarben() {
   if (_lfGrau()) return null;
