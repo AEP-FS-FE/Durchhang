@@ -6956,10 +6956,29 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     [..._huelle].reverse().forEach(p => ctx.lineTo(cx(p.x), cy(p.min)));
     ctx.closePath(); ctx.fill(); ctx.restore();
   }
+  view.hGriffe = [];   // H-Punkte zum Ziehen (Bildschirm-Lage, Messpunkt-Nummer)
   _nachweis.forEach(({ h, best, ok, unten }) => {
     if (!best) return;
     const farbe = ok === true ? DF.gut : ok === false ? DF.fehler : DF.warn;
     const P = hindernisPunkte(h.punkte);
+    // Vorschau: jeder H-Punkt mit Kote beschriftet und als Griff zum Ziehen (Raster 0.10 m)
+    (h.punkte || []).filter(p => Number.isFinite(p?.x) && Number.isFinite(p?.h) && p.x >= 0 && p.x <= L).forEach(p => {
+      const px = cx(p.x), py = cy(p.h), sp = unten ? 1 : -1;
+      if (!_diagrammDruck && p.m) view.hGriffe.push({ m: p.m, px, py });
+      ctx.save();
+      ctx.font = `600 10px ${DIAGRAMM_SCHRIFT}`;
+      const txt = `${p.m ? 'H' + p.m + ' ' : ''}${p.h.toFixed(2)}`;
+      const tw = ctx.measureText(txt).width, tx = Math.min(Math.max(px - tw / 2, padL + 2), padL + plotW - tw - 2);
+      const ty = Math.min(Math.max(py + sp * 22 + 3.5, padT + 10), padT + plotH - 3);
+      ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeStyle = DF.hg1; ctx.fillStyle = DF.hindernis;
+      ctx.strokeText(txt, tx, ty); ctx.fillText(txt, tx, ty);
+      textBoxen.push({ x: tx - 2, y: ty - 11, w: tw + 4, h: 15 });
+      if (!_diagrammDruck) {   // Griff: kleiner Ring auf dem Punkt
+        ctx.beginPath(); ctx.arc(px, py, 4.5, 0, 2 * Math.PI);
+        ctx.fillStyle = DF.hg1; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = DF.hindernis; ctx.stroke();
+      }
+      ctx.restore();
+    });
     const seite = unten ? 1 : -1;   // Schraffur auf der Seite des Hindernisses
     ctx.strokeStyle = DF.hindernis; ctx.fillStyle = DF.hindernis;
     if (h.verbinden && P.length > 1) {
@@ -8140,6 +8159,7 @@ function lastfallUebernehmen() {
 
 function hitTarget(px, py) {
   const R = 18;
+  for (const g of (view.hGriffe || [])) if ((px - g.px) ** 2 + (py - g.py) ** 2 < 10 * 10) return 'hp' + g.m;
   if ((px - view.h1x) ** 2 + (py - view.h1y) ** 2 < R * R) return 'h1';
   if ((px - view.h2x) ** 2 + (py - view.h2y) ** 2 < R * R) return 'h2';
   if (view.probe1CX !== null && Math.abs(px - view.probe1CX) < 8) return 'probe1';
@@ -8168,6 +8188,13 @@ function startDrag(e) {
   const { x, y } = canvasPt(e);
   const which = hitTarget(x, y);
 
+  if (/^hp[1-4]$/.test(which || '')) {
+    const i = +which.slice(2);
+    if (probeSperre[i - 1]) { meldung(t('probe.gesperrt'), 'info', 2500); return; }
+    drag = { which, startCY: y, startCX: x, startH: probeHWerte[i - 1], startX: _probeXs()[i - 1] };
+    canvas.style.cursor = 'move';
+    return;
+  }
   if (which === 'h1' || which === 'h2') {
     const startVal = parseFloat(document.getElementById(which).value) || 0;
     drag = { which, startCY: y, startVal };
@@ -8204,7 +8231,8 @@ function moveDrag(e) {
 
   if (!drag) {
     const hit = hitTarget(x, y);
-    if (hit === 'h1' || hit === 'h2')   canvas.style.cursor = 'ns-resize';
+    if (/^hp[1-4]$/.test(hit || ''))    canvas.style.cursor = 'move';
+    else if (hit === 'h1' || hit === 'h2')   canvas.style.cursor = 'ns-resize';
     else if (['probe1','probe2','probe3','probe4'].includes(hit)) canvas.style.cursor = 'ew-resize';
     else if (inPlotArea(x, y))          canvas.style.cursor = 'crosshair';
     else                                canvas.style.cursor = 'default';
@@ -8212,6 +8240,26 @@ function moveDrag(e) {
   }
 
   const snap = v => Math.round(v / 0.1) * 0.1;
+  if (/^hp[1-4]$/.test(drag.which)) {
+    // H-Punkt: Kote und Lage x im Raster 0.10 m; x bleibt zwischen den Nachbar-Messpunkten
+    const i = +drag.which.slice(2), xs = _probeXs();
+    const hNeu = +snap(drag.startH - (y - drag.startCY) / view.scaleY).toFixed(2);
+    let xNeu = snap(Math.max(0, Math.min(calcState?.L ?? Infinity, drag.startX + (x - drag.startCX) / view.scaleX)));
+    const links = xs.slice(0, i - 1).filter(v => v !== null && v !== undefined);
+    const rechts = xs.slice(i).filter(v => v !== null && v !== undefined);
+    const lo = links.length ? Math.max(...links) + 0.1 : -Infinity, hi = rechts.length ? Math.min(...rechts) - 0.1 : Infinity;
+    if (lo <= hi) xNeu = Math.min(hi, Math.max(lo, xNeu));
+    xNeu = +xNeu.toFixed(2);
+    probeHWerte[i - 1] = hNeu;
+    xs[i - 1] = xNeu; _probeXsSetzen(xs);
+    const hx = document.getElementById(`probe-h${i}`); if (hx) hx.value = hNeu.toFixed(2);
+    berechnenEntprellt();
+    tooltip.style.display = 'block';
+    tooltip.style.left = (clientX - tooltip.offsetWidth / 2) + 'px';
+    tooltip.style.top  = (clientY - 44) + 'px';
+    tooltip.textContent = `H${i} = ${hNeu.toFixed(2)} ${t('bp.mum.abbrev')} · x = ${xNeu.toFixed(2)} m`;
+    return;
+  }
   if (['probe1','probe2','probe3','probe4'].includes(drag.which)) {
     let rx = snap(realX(x));
     // Vorschau: nur zwischen den Nachbarn verschieben (M2 bleibt zwischen M1 und M3),
@@ -8256,7 +8304,9 @@ function moveDrag(e) {
 function endDrag() {
   if (!drag) return;
   const wasProbe = ['probe1','probe2','probe3','probe4'].includes(drag.which);
+  const wasH = /^hp[1-4]$/.test(drag.which);
   drag = null;
+  if (wasH) { zeigeElement(tooltip, false); canvas.style.cursor = 'default'; berechnen(); updateAllMesspunkte(); _triggerDrawingRebuild(); return; }
   zeigeElement(tooltip, false);
   canvas.style.cursor = 'default';
   if (wasProbe) {
