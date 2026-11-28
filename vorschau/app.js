@@ -8175,7 +8175,16 @@ function moveDrag(e) {
 
   const snap = v => Math.round(v / 0.1) * 0.1;
   if (['probe1','probe2','probe3','probe4'].includes(drag.which)) {
-    const rx = snap(realX(x));
+    let rx = snap(realX(x));
+    // Vorschau: nur zwischen den Nachbarn verschieben (M2 bleibt zwischen M1 und M3),
+    // damit die Reihenfolge links → rechts den Feldern unten entspricht
+    {
+      const i = +drag.which.slice(5), xs = _probeXs();
+      const links = xs.slice(0, i - 1).filter(v => v !== null && v !== undefined);
+      const rechts = xs.slice(i).filter(v => v !== null && v !== undefined);
+      const lo = links.length ? Math.max(...links) + 0.1 : -Infinity, hi = rechts.length ? Math.min(...rechts) - 0.1 : Infinity;
+      if (lo <= hi) rx = Math.min(hi, Math.max(lo, rx));
+    }
     const elMap = { probe1:'probe-x1', probe2:'probe-x2', probe3:'probe-x3', probe4:'probe-x4' };
     if (drag.which === 'probe1') probeX1 = rx;
     else if (drag.which === 'probe2') probeX2 = rx;
@@ -8213,6 +8222,7 @@ function endDrag() {
   zeigeElement(tooltip, false);
   canvas.style.cursor = 'default';
   if (wasProbe) {
+    _mpSortieren();
     quickDraw();
     updateAllMesspunkte();
   } else {
@@ -13161,3 +13171,22 @@ function _urteilPdf() {
   const zusatz = n && minClearance > 0 ? ` (≥ ${fN(minClearance, 2)} m)` : '';
   return `<div style="margin:4px 0 10px;padding:9px 13px;border:1.5px solid ${f[0]};border-radius:8px;background:${f[1]};color:${f[0]};font-weight:700;font-size:11pt">${escHtml(u.text)}${zusatz}</div>`;
 }
+
+
+// Vorschau: Messpunkte immer von links nach rechts nummeriert (M1 < M2 < M3 < M4);
+// x, H-Wert und Schloss wandern gemeinsam. Nach Setzen per Klick und nach Eingabe.
+function _mpSortieren() {
+  const xs = _probeXs();
+  const p = xs.map((x, i) => ({ x, h: probeHWerte[i] ?? null, lock: !!probeSperre[i] })).filter(e => e.x !== null && e.x !== undefined);
+  const sortiert = [...p].sort((a, b) => a.x - b.x);
+  const schonSortiert = xs.filter(v => v !== null && v !== undefined).every((v, k, a) => k === 0 || a[k - 1] <= v)
+    && xs.findIndex(v => v === null || v === undefined) === (p.length < 4 ? p.length : -1);
+  if (schonSortiert) return false;
+  const leer = { x: null, h: null, lock: false };
+  const v = [...sortiert, leer, leer, leer, leer].slice(0, 4);
+  _mpSetzen({ x: v.map(e => e.x), h: v.map(e => e.h), lock: v.map(e => e.lock), verbinden: hVerbinden });
+  for (let i = 1; i <= 4; i++) { const el = document.getElementById(`probe-x${i}`); if (el) el.value = v[i - 1].x === null ? '' : v[i - 1].x.toFixed(2); }
+  berechnenEntprellt(); _triggerDrawingRebuild();
+  return true;
+}
+[1, 2, 3, 4].forEach(i => document.getElementById(`probe-x${i}`)?.addEventListener('change', () => setTimeout(_mpSortieren, 0)));
