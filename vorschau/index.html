@@ -144,10 +144,6 @@ window.DH_VORSCHAU = true;
     <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3" width="12" height="2" rx="1" fill="currentColor"/><rect x="2" y="7" width="12" height="2" rx="1" fill="currentColor"/><rect x="2" y="11" width="8" height="2" rx="1" fill="currentColor"/></svg>
     <span data-i18n="ui.reglage">Reglagetabelle</span>
   </button>
-  <button class="share-item" type="button" onclick="beispielAbstandLaden()">
-    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1.5 5C5 11 11 11 14.5 5M8 1.5v4M6 3.5h4"/></svg>
-    <span data-i18n="bsp.menue">Beispiel: Abstandsnachweis</span>
-  </button>
   <button class="share-item" type="button" id="bd-menu-btn" onclick="closeMehrMenu();openBetreiberdaten()">
     <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><ellipse cx="8" cy="3.8" rx="5.5" ry="2" stroke="currentColor" stroke-width="1.5"/><path d="M2.5 3.8v8.4c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2V3.8M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2" stroke="currentColor" stroke-width="1.5"/></svg>
     <span data-i18n="bd.titel">Betreiberdaten</span>
@@ -161,6 +157,11 @@ window.DH_VORSCHAU = true;
     <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 1 1.1 3.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><polyline points="2.5,4.5 2.5,8 6,8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span data-i18n="ui.reset">Zurücksetzen</span>
   </button>
+  <div class="kopf-menu-trenner" role="separator"></div>
+  <button class="share-item" type="button" onclick="beispielAbstandLaden()">
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1.5 5C5 11 11 11 14.5 5M8 1.5v4M6 3.5h4"/></svg>
+    <span data-i18n="bsp.menue">Beispiel: Abstandsnachweis</span>
+  </button>
 </div>
 
 <div id="share-menu" style="display:none;position:fixed;z-index:1100;background:var(--bg);border:1px solid var(--border);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.12);min-width:215px;overflow:hidden">
@@ -168,6 +169,11 @@ window.DH_VORSCHAU = true;
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3 12h10M8 3v7m0 0L5 7m3 3 3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               Berechnung PDF
             </button>
+<button class="share-item" id="share-item-draw-pdf" onclick="closeShareMenu();pdfMitPruefung('zeichnung')">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3 12h10M8 3v7m0 0L5 7m3 3 3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Zeichnung PDF
+            </button>
+            <div style="height:1px;background:var(--border);margin:.1rem 0"></div>
             <button class="share-item" onclick="export3dFragen('dxf')">
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2L14 5.5V10.5L8 14L2 10.5V5.5L8 2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 2V14M2 5.5L14 5.5M2 10.5L14 10.5" stroke="currentColor" stroke-width="1" stroke-linejoin="round" opacity="0.5"/></svg>
               <span data-i18n="exp.dxf">3D-DXF</span>
@@ -176,11 +182,7 @@ window.DH_VORSCHAU = true;
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2L14 5.5V10.5L8 14L2 10.5V5.5L8 2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 8L14 5.5M8 8L2 5.5M8 8V14" stroke="currentColor" stroke-width="1" stroke-linejoin="round" opacity="0.5"/></svg>
               <span data-i18n="exp.ifc">IFC4 (BIM)</span>
             </button>
-            <div style="height:1px;background:var(--border);margin:.1rem 0"></div>
-            <button class="share-item" id="share-item-draw-pdf" onclick="closeShareMenu();pdfMitPruefung('zeichnung')">
-              <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3 12h10M8 3v7m0 0L5 7m3 3 3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              Zeichnung PDF
-            </button>
+            
             <button class="share-item" id="share-foto-dl" onclick="fotoSaveImage();closeShareMenu()" style="display:none">
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3 12h10M8 3v7m0 0L5 7m3 3 3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               Fotoaufnahme PNG
@@ -1287,8 +1289,9 @@ window.DH_VORSCHAU = true;
   </div>
   <div id="info-inhalt"></div>
   <div class="info-fuss">
-    <button type="button" class="info-pdf haupt" onclick="pdfMitPruefung('berechnung')"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4z M9.5 1.5V5H13 M6 8.5h5 M6 11h5"/></svg><span data-i18n="info.bericht">Bericht (PDF)</span></button>
-    <button type="button" class="info-pdf" onclick="pdfMitPruefung('zeichnung')"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1.5 4.5C5 11 11 11 14.5 4.5 M1.5 13.5h13"/></svg><span data-i18n="info.zeichnung">Zeichnung (PDF)</span></button>
+    <button type="button" class="info-pdf haupt" onclick="pdfMitPruefung('berechnung')"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4z M9.5 1.5V5H13 M6 8.5h5 M6 11h5"/></svg><span data-i18n="info.bericht">Bericht</span></button>
+    <button type="button" class="info-pdf" onclick="pdfMitPruefung('zeichnung')"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1.5 4.5C5 11 11 11 14.5 4.5 M1.5 13.5h13"/></svg><span data-i18n="info.zeichnung">Zeichnung</span></button>
+    <button type="button" class="info-pdf" onclick="export3dFragen('ifc', true)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l6 3.5v5L8 14l-6-3.5v-5z M8 2v12 M2 5.5l6 3.5 6-3.5"/></svg><span data-i18n="info.modell">Modell</span></button>
   </div>
 </aside>
 <div id="statuszeile" role="status" aria-live="polite"></div>
