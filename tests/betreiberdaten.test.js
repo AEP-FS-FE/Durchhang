@@ -129,3 +129,20 @@ test('Bezeichnung mit Stand', () => {
   assert.equal(BD.bdNotiz({ de: 'a', fr: 'b' }, 'it'), 'a');
   assert.equal(BD.bdNotiz('nur Text', 'fr'), 'nur Text');
 });
+
+test('Validierung: freiwilliger Verweis auf das V&V-Dossier, Excel hin und zurück, Versionsvergleich', () => {
+  const ohne = BD.bdPruefen(BD.BEISPIEL_DATEN);
+  assert.equal(ohne.daten.validierung, null, 'ohne Abschnitt: keine Validierung');
+  const roh = { ...BD.BEISPIEL_DATEN, validierung: { dokument: 'V&V-Dossier Muster', stand: '2026-11-29', app_version: '7.0.9',
+    ergebnis: 'alle Prüfungen bestanden', ablage: 'Ablage X', pruefungen: [{ datum: '2025-05-26', text: 'Vergleich mit Vorversion' }] } };
+  const r = BD.bdPruefen(roh);
+  assert.deepEqual(r.fehler, []);
+  assert.equal(r.daten.validierung.app_version, 'v7.0.9');
+  const zurueck = BD.bdPruefen(BD.bdAusBlaettern(BD.bdZuBlaettern(r.daten)));
+  assert.deepEqual(zurueck.daten.validierung, r.daten.validierung);
+  assert.equal(BD.bdValidierungVeraltet(r.daten, 'v7.0.9'), false);
+  assert.equal(BD.bdValidierungVeraltet(r.daten, 'v7.1.0'), true);
+  assert.equal(BD.bdValidierungVeraltet(r.daten, 'v7.0.8'), false);
+  const falsch = BD.bdPruefen({ ...BD.BEISPIEL_DATEN, validierung: { stand: '29.11.2026', app_version: 'neu' } });
+  assert.ok(falsch.fehler.some(f => /Dokument/.test(f)) && falsch.fehler.some(f => /Stand/.test(f)) && falsch.fehler.some(f => /App-Version/.test(f)));
+});

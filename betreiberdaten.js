@@ -17,7 +17,10 @@
  *                     sh, H_Fd, T1, abnutzung_max,
  *                     normal: { H_Ts, quelle, werte_ub[13] | null },
  *                     starr?: { H_Ts, quelle, werte_ub[13] } }],
- *     hf: { … siehe HF_SCHLUESSEL } }
+ *     hf: { … siehe HF_SCHLUESSEL },
+ *     validierung?: { dokument, stand: 'JJJJ-MM-TT', app_version: 'vX.Y.Z', ergebnis, ablage,
+ *                     pruefungen: [{ datum, text }] } }       (freiwillig: Verweis auf das
+ *                                                               V&V-Dossier, das separat abgelegt ist)
  * Werte-Reihen gelten für −20 … +40 °C in 5-K-Schritten (BD_TEMPS), in N.
  *
  * Ohne Seite (DOM) nutzbar; Prüfung ohne Browser: npm test.
@@ -145,6 +148,7 @@ function bdPruefen(roh, pruef = {}) {
     titel: _bdText(roh.titel) || 'Betreiberdaten',
     betreiber: _bdText(roh.betreiber), stand: _bdText(roh.stand), beispiel: roh.beispiel === true,
     quellen: {}, einzelleiter: { vorgabe_N: null, leiter: {} }, kettenwerke: [], hf: {},
+    validierung: null,
   };
   if (d.stand && !/^\d{4}-\d{2}-\d{2}$/.test(d.stand)) fehler.push('Stand: Datum als JJJJ-MM-TT angeben.');
   for (const k of ['reglage', 'starr', 'spannweite', 'hf']) d.quellen[k] = _bdText(roh.quellen?.[k]);
@@ -206,7 +210,29 @@ function bdPruefen(roh, pruef = {}) {
     if (w == null) { fehler.push(`hf: Wert ${g}${f ? '.' + f : ''} fehlt.`); continue; }
     if (f) (d.hf[g] = d.hf[g] || {})[f] = w; else d.hf[g] = w;
   }
+  // Validierung (freiwillig): Verweis auf das V&V-Dossier
+  const v = roh.validierung;
+  if (v && typeof v === 'object' && [v.dokument, v.stand, v.app_version, v.ergebnis].some(x => !_bdLeer(x))) {
+    const val = { dokument: _bdText(v.dokument), stand: _bdText(v.stand), app_version: _bdText(v.app_version),
+      ergebnis: _bdText(v.ergebnis), ablage: _bdText(v.ablage),
+      pruefungen: (Array.isArray(v.pruefungen) ? v.pruefungen : [])
+        .map(p => ({ datum: _bdText(p?.datum), text: _bdText(p?.text) })).filter(p => p.text) };
+    if (!val.dokument) fehler.push('Validierung: Dokument (Nummer oder Titel des V&V-Dossiers) fehlt.');
+    if (val.stand && !/^\d{4}-\d{2}-\d{2}$/.test(val.stand)) fehler.push('Validierung: Stand als JJJJ-MM-TT angeben.');
+    if (val.app_version && !/^v?\d+\.\d+\.\d+$/.test(val.app_version)) fehler.push('Validierung: geprüfte App-Version als X.Y.Z angeben.');
+    if (val.app_version && !val.app_version.startsWith('v')) val.app_version = 'v' + val.app_version;
+    d.validierung = val;
+  }
   return fehler.length ? { daten: null, fehler } : { daten: d, fehler };
+}
+
+// Ist die laufende App neuer als die validierte Version? (Vergleich X.Y.Z)
+function bdValidierungVeraltet(d, appVersion) {
+  const a = String(d?.validierung?.app_version || '').replace(/^v/, '').split('.').map(Number);
+  const b = String(appVersion || '').replace(/^v/, '').split('.').map(Number);
+  if (a.length !== 3 || b.length !== 3 || [...a, ...b].some(x => !Number.isFinite(x))) return false;
+  for (let i = 0; i < 3; i++) if (b[i] !== a[i]) return b[i] > a[i];
+  return false;
 }
 
 // ── In die Programmtabellen übernehmen ──
@@ -280,7 +306,14 @@ function bdZuBlaettern(d) {
   }
   const hf = [['Parameter', 'Wert', 'Beschreibung'],
     ...HF_SCHLUESSEL.map(([g, f, b]) => [f ? `${g}.${f}` : g, f ? d.hf[g][f] : d.hf[g], b])];
-  return { Info: info, Einzelleiter: el, Kettenwerke: kw, hf };
+  const bl = { Info: info, Einzelleiter: el, Kettenwerke: kw, hf };
+  if (d.validierung) {
+    const v = d.validierung;
+    bl.Validierung = [['Feld', 'Wert', 'Datum'], ['Dokument', v.dokument, ''], ['Stand (JJJJ-MM-TT)', v.stand, ''],
+      ['Geprüfte App-Version', v.app_version, ''], ['Ergebnis', v.ergebnis, ''], ['Ablage', v.ablage, ''],
+      ...v.pruefungen.map(p => ['Prüfung', p.text, p.datum])];
+  }
+  return bl;
 }
 
 // Blätter → Rohdaten (danach bdPruefen). Spalten werden über die Kopfzeile gefunden.
@@ -331,6 +364,16 @@ function bdAusBlaettern(b) {
     const [g, f] = _bdText(z[0]).split('.');
     if (f) (roh.hf[g] = roh.hf[g] || {})[f] = z[1]; else roh.hf[g] = z[1];
   }
+  // Validierung (freiwilliges Blatt)
+  if (b.Validierung) {
+    const v = roh.validierung = { pruefungen: [] };
+    const feld = { 'Dokument': 'dokument', 'Stand (JJJJ-MM-TT)': 'stand', 'Geprüfte App-Version': 'app_version', 'Ergebnis': 'ergebnis', 'Ablage': 'ablage' };
+    for (const z of zeilen(b.Validierung)) {
+      const n = _bdText(z[0]);
+      if (n === 'Prüfung') v.pruefungen.push({ text: z[1], datum: _bdDatum(z[2]) });
+      else if (feld[n]) v[feld[n]] = n.startsWith('Stand') ? _bdDatum(z[1]) : z[1];
+    }
+  }
   return roh;
 }
 
@@ -355,6 +398,6 @@ function bdBezeichnung(d) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     BD_FORMAT, BD_VERSION, BD_TEMPS, BD_SPEICHER, HF_SCHLUESSEL, BEISPIEL_DATEN,
-    bdNotiz, bdPruefen, bdAnwenden, bdZuBlaettern, bdAusBlaettern, bdBezeichnung,
+    bdNotiz, bdPruefen, bdAnwenden, bdZuBlaettern, bdAusBlaettern, bdBezeichnung, bdValidierungVeraltet,
   };
 }

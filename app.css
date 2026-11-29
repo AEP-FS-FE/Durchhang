@@ -2853,3 +2853,10 @@ details.gleitet { overflow: hidden; }
 .lf-infobox { border: 1px solid var(--border) !important; box-shadow: 0 2px 8px rgba(0,0,0,.08) !important; font-size: var(--fs-xs) !important; color: var(--text2) !important; padding: .25rem .5rem !important; }
 .lf-infobox strong { font-weight: 600; color: var(--text); }
 .lf-infobox .lf-reset { height: 22px; }
+/* Betreiberdaten: Block «Validierung» */
+.bd-validierung { margin-top: .7rem; padding-top: .6rem; border-top: 1px solid var(--s3); }
+.bd-val-tab { width: 100%; margin-top: .25rem; }
+.bd-val-alt { margin: .4rem 0 0; font-size: var(--fs-s); color: var(--warn-text); }
+.bd-val-pr { margin-top: .4rem; font-size: var(--fs-s); color: var(--text2); }
+.bd-val-pr ul { margin: .3rem 0 0; padding-left: 1.1rem; }
+.bd-val-pr li span { color: var(--muted); }

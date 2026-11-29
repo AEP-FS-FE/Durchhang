@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.0.9';
+const APP_VERSION = 'v7.1.0';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -6255,6 +6255,7 @@ function annahmenListe() {
   if (_nachweis.some(n => n.best)) add(lastfaelleAktiv
     ? t('ann.lf.alle').replace('{n}', lastfaelle(lastfallEinst, sysMode).length) : t('ann.lf.aktuell'), lastfaelleAktiv ? '' : 'abw');
   add(`${t('pdf.quelle')}: ${betreiberdatenText()}`, betreiberDaten?.beispiel ? 'krit' : '');
+  { const v = validierungText(); add(`${t('val.titel')}: ${v.text}`, v.art); }
   return L;
 }
 function annahmenAnzeigen() {
@@ -13441,6 +13442,7 @@ function eingabeparameterListe() {
     add(t('ep.lf'), lastfaelleAktiv ? t('ep.lf.alle').replace('{n}', lastfaelle(lastfallEinst, sysMode).length) : t('ep.lf.aktuell'), lastfaelleAktiv ? '' : 'abw');
   }
   add(t('info.daten'), betreiberdatenText(), (!betreiberDaten || betreiberDaten.beispiel) ? 'krit' : '');
+  { const v = validierungText(); add(t('val.titel'), v.text, v.art); }
   return L;
 }
 async function infoHandbuch(id) {
@@ -13725,6 +13727,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.1', '2026-11-29', ['Validierung: Verweis auf das V&V-Dossier im Datenpaket, Anzeige in Betreiberdaten, Eingabeparametern, PDF und Protokoll; Hinweis, wenn die App neuer ist als die validierte Version.', 'Validation : référence au dossier V&V dans le paquet de données, affichage dans les données d’exploitant, paramètres d’entrée, PDF et journal ; remarque si l’application est plus récente que la version validée.', 'Validazione: riferimento al dossier V&V nel pacchetto dati, visualizzazione in dati del gestore, parametri di input, PDF e registro; nota se l’app è più recente della versione validata.']],
   ['v7.0.9', '2026-11-28', ['Angeklickter Lastfall im Diagramm ruhiger (feine gestrichelte Linie, schlichte Infobox).', 'Cas de charge sélectionné plus sobre dans le diagramme (ligne fine en tirets, encadré simple).', 'Caso di carico selezionato più sobrio nel diagramma (linea sottile tratteggiata, riquadro semplice).']],
   ['v7.0.8', '2026-11-28', ['Lastfälle-Tabelle ruhiger, ohne Spalte Zugkraft Fahrdraht.', 'Tableau des cas de charge plus sobre, sans colonne traction du fil de contact.', 'Tabella dei casi di carico più sobria, senza colonna tiro del filo di contatto.']],
   ['v7.0.7', '2026-11-28', ['Menü «Mehr» › Optionen: Startwerte markieren, Farbschema, Lastfall-Farbe, Ansicht und Seiten beim Start; Handbuch 6.4 mit erklärter Diagramm-Abbildung.', 'Menu «Plus» › Options : marquer les valeurs initiales, thème, couleur des cas de charge, vue et côtés au démarrage.', 'Menu «Altro» › Opzioni: evidenziare i valori iniziali, tema, colore dei casi di carico, vista e lati all’avvio.']],
@@ -13755,7 +13758,7 @@ function protokollOeffnen() {
   }
   m.innerHTML = `<div class="modal-card prot-karte"><div class="modal-header"><div class="modal-title" id="prot-titel">${t('prot.titel')}</div>
     <button class="modal-close" type="button" onclick="document.getElementById('prot-modal').classList.remove('open')" aria-label="${t('ui.schliessen')}" title="${t('ui.schliessen')}">✕</button></div>
-    <p class="exp3d-text"><span class="sz-hg" title="${t('sz.herausgeber')}">Fachentwicklung FS</span> · ${t('prot.aktuell')}: ${APP_VERSION}</p>
+    <p class="exp3d-text"><span class="sz-hg" title="${t('sz.herausgeber')}">Fachentwicklung FS</span> · ${t('prot.aktuell')}: ${APP_VERSION}<br>${t('val.titel')}: ${escHtml(validierungText().text)}</p>
     <table class="info-tab prot-tab"><tbody>${PROTOKOLL.map(([v, d, tx]) => `<tr><td><strong>${v}</strong><br><span class="prot-datum">${d.split('-').reverse().join('.')}</span></td><td>${escHtml(tx[li])}</td></tr>`).join('')}</tbody></table></div>`;
   m.classList.add('open');
 }
@@ -14312,3 +14315,38 @@ function optionSetzen(name, wert) {
 })();
 // Startwert-Markierung beim Laden gleich ausblenden, wenn in den Optionen ausgeschaltet
 if (!startwerteMarkieren()) ungeprueftAnzeigen();
+
+
+// ── Validierung: Verweis auf das V&V-Dossier aus dem Datenpaket ─────────────
+// Text für Übersicht («Eingabeparameter») und PDF («Gerechnet mit»); art wie dort:
+// '' = in Ordnung, 'abw' = App neuer als die validierte Version bzw. keine Angabe, 'krit' = Beispieldaten
+function validierungText() {
+  const d = betreiberDaten, v = d?.validierung;
+  if (!d || d.beispiel) return { text: t('val.beispiel'), art: 'krit' };
+  if (!v) return { text: t('val.keine'), art: 'abw' };
+  const teile = [v.dokument];
+  if (v.app_version) teile.push(t('val.fuer').replace('{v}', v.app_version));
+  if (v.stand) teile.push(v.stand.split('-').reverse().join('.'));
+  const alt = bdValidierungVeraltet(d, APP_VERSION);
+  return { text: teile.join(' · ') + (alt ? ' — ' + t('val.veraltet.kurz').replace('{app}', APP_VERSION) : ''), art: alt ? 'abw' : '' };
+}
+// Fenster «Betreiberdaten»: Block «Validierung»
+function _bdValidierungBlock() {
+  let el = document.getElementById('bd-validierung');
+  const aktiv = document.querySelector('#bd-modal .bd-aktiv');
+  if (!el && aktiv) { el = document.createElement('div'); el.id = 'bd-validierung'; el.className = 'bd-validierung'; aktiv.after(el); }
+  if (!el) return;
+  const d = betreiberDaten, v = d?.validierung;
+  if (!d || d.beispiel || !v) {
+    el.innerHTML = `<div class="bd-label">${t('val.titel')}</div><div class="bd-zeile">${escHtml(d && !d.beispiel ? t('val.keine') : t('val.beispiel'))}</div>`;
+    return;
+  }
+  const alt = bdValidierungVeraltet(d, APP_VERSION);
+  const z = (lbl, wert) => wert ? `<tr><td>${escHtml(lbl)}</td><td>${escHtml(wert)}</td></tr>` : '';
+  el.innerHTML = `<div class="bd-label">${t('val.titel')}</div>
+    <table class="info-tab bd-val-tab">${z(t('val.dokument'), v.dokument)}${z(t('val.app'), v.app_version)}${z(t('val.stand'), v.stand ? v.stand.split('-').reverse().join('.') : '')}${z(t('val.ergebnis'), v.ergebnis)}${z(t('val.ablage'), v.ablage)}</table>
+    ${alt ? `<p class="bd-val-alt">${escHtml(t('val.veraltet').replace('{app}', APP_VERSION).replace('{v}', v.app_version))}</p>` : ''}
+    ${v.pruefungen.length ? `<details class="bd-val-pr"><summary>${t('val.pruefungen')} (${v.pruefungen.length})</summary><ul>${v.pruefungen.map(p => `<li>${p.datum ? `<span>${escHtml(/^\d{4}-\d{2}-\d{2}$/.test(p.datum) ? p.datum.split('-').reverse().join('.') : p.datum)}</span> ` : ''}${escHtml(p.text)}</li>`).join('')}</ul></details>` : ''}`;
+}
+const _bdDialogFuellenOhneVal = _bdDialogFuellen;
+_bdDialogFuellen = function () { const r = _bdDialogFuellenOhneVal.apply(this, arguments); try { _bdValidierungBlock(); } catch (e) { _spur('Validierung', e); } return r; };

@@ -307,5 +307,7 @@ npm run test:sbb                                             # nur lokal: 42 Nod
 | v6.5.1 | – | **Mindestabstand Pflicht**: ohne `minClearance > 0` kein Urteil (`ok = null`, `ohneMindest`), Anzeige ⚠ «Mindestabstand a fehlt – kein Nachweis» in Diagramm, Zeichnung, Abschnitt, PDF und «Gerechnet mit» (rot); Feld `#hind-min` markiert; Rückfrage vor dem PDF mit «Mindestabstand eingeben». Vorher galt «a ≥ 0» als erfüllt (grünes ✓ ohne Mindestabstand). Offen: Mindestabstände als Auswahl aus den Betreiberdaten (Rückfrage an Nutzer, Herkunft der Werte). |
 | v6.5.2–v6.7.1 | #68 | Vorgabewerte, Handbuch-Knopf mit Abbildungen, Systemdesign und Schriftstufen, Zoom-Tasten |
 | v7.0.0 | – | Neues Design aus der Vorschau (#42–#67) übernommen, Vorschau entfernt |
+| v7.0.1–v7.0.9 | #70–#78 | Feinschliff Oberfläche, Handbuch-Abbildungen mit Nummern, Optionen, Kap. 7 neutral |
+| v7.1.0 | – | Validierung: Blatt «Validierung» im Datenpaket (Verweis aufs V&V-Dossier), Anzeige in App/PDF, Prüfprotokoll `npm run pruefprotokoll` |
 
 Issue #20: NIS (später).
