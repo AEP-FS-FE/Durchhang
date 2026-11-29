@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.1.2';
+const APP_VERSION = 'v7.2.0';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -2967,8 +2967,9 @@ else bdHinweisAktualisieren();
 const BD_HINWEIS_KEY = 'dh_bd_hinweis';
 async function bdStartHinweis() {
   if (!betreiberDaten?.beispiel) return;
+  // anderes Fenster (z. B. Willkommen / Erste Schritte) hat Vorrang: Hinweis beim nächsten Start
+  if (document.querySelector('.modal-overlay.open')) return;
   try { if (localStorage.getItem(BD_HINWEIS_KEY)) return; localStorage.setItem(BD_HINWEIS_KEY, '1'); } catch (e) { return; }
-  if (document.querySelector('.modal-overlay.open')) return;   // anderes Fenster hat Vorrang
   const ja = await frageBestaetigung(t('bd.start.text'), { titel: t('bd.start.titel'), ok: t('bd.start.oeffnen'), abbrechen: t('bd.start.spaeter') });
   if (ja) openBetreiberdaten();
 }
@@ -8471,18 +8472,49 @@ canvas.addEventListener('contextmenu', e => {
   e.preventDefault();
   const { x, y } = canvasPt(e);
   const which = hitTarget(x, y);
-  const deleteMap = { probe1: ['probeX1','probe-x1'], probe2: ['probeX2','probe-x2'], probe3: ['probeX3','probe-x3'], probe4: ['probeX4','probe-x4'] };
-  if (deleteMap[which] && probeSperre[+which.slice(5) - 1]) { meldung(t('probe.gesperrt'), 'info', 2500); return; }
-  if (deleteMap[which]) {
-    const [varName, elId] = deleteMap[which];
-    if (which === 'probe1') probeX1 = null;
-    else if (which === 'probe2') probeX2 = null;
-    else if (which === 'probe3') probeX3 = null;
-    else probeX4 = null;
-    document.getElementById(elId).value = '';
-    quickDraw(); updateAllMesspunkte();
-  }
+  const m = /^(?:probe|hp)([1-4])$/.exec(which || '');   // Messpunkt-Linie oder sein H-Punkt
+  if (m) mpKontextmenue(+m[1], e.clientX, e.clientY, y);
 });
+// Rechtsklick (bzw. langes Tippen) auf einen Messpunkt: Löschen, Sperren, H-Punkt an der Stelle setzen
+function mpKontextmenue(i, clientX, clientY, py) {
+  mpKontextZu();
+  const gesperrt = !!probeSperre[i - 1];
+  const hNeu = +(Math.round((view.yHi - (py - view.padT) / view.scaleY) / 0.1) * 0.1).toFixed(2);
+  const m = document.createElement('div'); m.id = 'mp-kontext'; m.className = 'kopf-menu'; m.setAttribute('role', 'menu');
+  const eintrag = (aktion, text, svg, aus = false) => `<button class="share-item" type="button" role="menuitem" data-aktion="${aktion}"${aus ? ' disabled' : ''}>${svg}<span>${text}</span></button>`;
+  const ico = d => `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  m.innerHTML = `<div class="mp-kontext-kopf">M${i}</div>`
+    + eintrag('h', `${t('mp.km.h')} <span class="mp-kontext-wert">H${i} ${hNeu.toFixed(2)}</span>`, ico('<path d="M3 4h10M8 7v6M5.5 10.5L8 13l2.5-2.5"/>'), gesperrt)
+    + eintrag('sperren', t(gesperrt ? 'mp.km.entsperren' : 'mp.km.sperren'), ico('<rect x="3" y="7" width="10" height="7.5" rx="1.5"/>' + (gesperrt ? '<path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0"/>' : '<path d="M5.2 7V5a2.8 2.8 0 0 1 5.4-1"/>')))
+    + '<div class="kopf-menu-trenner" role="separator"></div>'
+    + eintrag('loeschen', t('mp.km.loeschen'), ico('<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 9h5.8l.6-9"/>'), gesperrt);
+  document.body.appendChild(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(4, Math.min(clientX, innerWidth - r.width - 4)) + 'px';
+  m.style.top = Math.max(4, Math.min(clientY, innerHeight - r.height - 4)) + 'px';
+  m.addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-aktion]'); if (!b || b.disabled) return;
+    const aktion = b.dataset.aktion; mpKontextZu();
+    if (aktion === 'sperren') messpunktSperren(i);
+    else if (aktion === 'h') { setProbeH(i, hNeu); _mpAnzeigen(); }
+    else if (aktion === 'loeschen') {
+      const xs = _probeXs(); xs[i - 1] = null; _probeXsSetzen(xs);
+      const f = document.getElementById(`probe-x${i}`); if (f) f.value = '';
+      quickDraw(); updateAllMesspunkte();
+    }
+  });
+  // das öffnende Ereignis (contextmenu) folgt auf pointerdown: Beobachter sofort setzen
+  document.addEventListener('pointerdown', _mpKontextAussen, true);
+  document.addEventListener('keydown', _mpKontextTaste, true);
+  window.addEventListener('scroll', mpKontextZu, { capture: true, once: true });
+}
+function _mpKontextAussen(e) { if (!e.target.closest('#mp-kontext')) mpKontextZu(); }
+function _mpKontextTaste(e) { if (e.key === 'Escape') { e.stopPropagation(); mpKontextZu(); } }
+function mpKontextZu() {
+  document.getElementById('mp-kontext')?.remove();
+  document.removeEventListener('pointerdown', _mpKontextAussen, true);
+  document.removeEventListener('keydown', _mpKontextTaste, true);
+}
 
 // ═══════════════════════════════════════════════════════════════
 // AUTO-CALC ON INPUT CHANGE
@@ -9002,9 +9034,14 @@ function _zeichnungBauen(stripInSvg) {
   }
   _lastDrawingScale = scale;
   const ppm   = 1000 / scale;          // horizontal: mm per metre
-  const vEx   = drawingVEx || 1;
-  // Vertical: ppm * vEx, capped so yRange fits in drawH
-  const ppm_v = Math.min(ppm * vEx, plotH / (yRange * 1.08));
+  // Überhöhung: gewählt (drawingVEx) bzw. wirksam, wenn die Höhe sonst nicht aufs Blatt passt.
+  // Wirksam wird der grösste übliche Faktor, der passt — Legende und Massstab V nennen ihn.
+  const vExWahl = drawingVEx || 1;
+  const _vMax = plotH / (yRange * 1.08) / ppm;
+  const vEx = vExWahl <= _vMax ? vExWahl
+    : ([20, 10, 5, 4, 2.5, 2, 1].find(v => v <= vExWahl && v <= _vMax) ?? +_vMax.toFixed(2));
+  const ppm_v = ppm * vEx;
+  if (!stripInSvg) _vexWirksamZeigen(vExWahl, vEx);
 
   // Symbol scale: in interactive view divide by zoom so symbols stay constant size
   const symSc = stripInSvg ? 1 : (1 / (drawingZoom || 1));
@@ -9960,6 +9997,16 @@ function adjustDrawingZoom(newZoom) {
   if (lbl) lbl.textContent = Math.round(drawingZoom * 100) + '%';
 }
 
+// Hinweis neben der Auswahl: gewählte Überhöhung passt nicht aufs Blatt → wirksamer Faktor
+function _vexWirksamZeigen(wahl, wirksam) {
+  const el = document.getElementById('vex-wirksam'); if (!el) return;
+  const gekappt = wirksam < wahl;
+  el.hidden = !gekappt;
+  if (gekappt) {
+    el.textContent = t('draw.vex.wirksam').replace('{n}', String(wirksam));
+    el.title = t('draw.vex.wirksam.x');
+  }
+}
 function setDrawingVEx(val) {
   drawingVEx = parseInt(val) || 1;
   refreshScaleViewIfActive();
@@ -13732,6 +13779,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.2', '2026-11-29', ['Erste Schritte: eine Seite für neue Benutzer im Menü «Mehr», druckbar als PDF; beim ersten Start einmal ein Hinweis. Rechtsklick auf einen Messpunkt im Diagramm: Löschen, Sperren, H-Punkt an der Stelle setzen. Zeichnung: passt die Überhöhung nicht aufs Blatt, nennen Legende und Massstab V die wirksame Überhöhung (Hinweis «wirksam …×»). Auswahl «Bezug» zurückhaltend grau.', 'Premiers pas : une page pour les nouveaux utilisateurs dans le menu « Plus », imprimable en PDF ; au premier démarrage, un avis unique. Clic droit sur un point de mesure dans le diagramme : supprimer, verrouiller, placer le point H à cet endroit. Dessin : si l’exagération ne tient pas sur la feuille, la légende et l’échelle V indiquent l’exagération effective (avis « effectif …× »). Sélection « Référence » discrète en gris.', 'Primi passi: una pagina per i nuovi utenti nel menu «Altro», stampabile in PDF; al primo avvio un avviso unico. Clic destro su un punto di misura nel diagramma: eliminare, bloccare, posizionare il punto H in quel punto. Disegno: se l’esagerazione non sta sul foglio, legenda e scala V indicano l’esagerazione effettiva (avviso «effettiva …×»). Selezione «Riferimento» discreta in grigio.']],
   ['v7.1.2', '2026-11-29', ['Projekte: Auswahl «→ Projekt» gleich hoch wie die Knöpfe daneben; Prüfung, dass jede Eingabe die Anzeige sofort nachführt. H-Punkte: Masslinie wieder bis zum Leiter, Schild im Diagramm verschiebbar (Doppelklick: zurück), Höhenschild am Stützpunkt über der Schraffur.', 'Projets : la sélection « → Projet » a la même hauteur que les boutons voisins ; contrôle que chaque saisie met l’affichage à jour immédiatement. Points H : cote de nouveau jusqu’au conducteur, encadré déplaçable dans le diagramme (double-clic : retour), étiquette de hauteur au support au-dessus des hachures.', 'Progetti: la selezione «→ Progetto» ha la stessa altezza dei pulsanti accanto; verifica che ogni immissione aggiorni subito la visualizzazione. Punti H: quota di nuovo fino al conduttore, riquadro spostabile nel diagramma (doppio clic: ritorno), etichetta di altezza al sostegno sopra il tratteggio.']],
   ['v7.1.1', '2026-11-29', ['Lastfälle (N-FL): H zeigt die Zugkraft im Tragseil wie im Ergebnis (vorher Tragseil + Fahrdraht).', 'Cas de charge (LC N) : H indique la traction du câble porteur comme dans le résultat (avant : câble porteur + fil de contact).', 'Casi di carico (LC N): H mostra il tiro della fune portante come nel risultato (prima: fune portante + filo di contatto).']],
   ['v7.1', '2026-11-29', ['Validierung: Verweis auf das V&V-Dossier im Datenpaket, Anzeige in Betreiberdaten, Eingabeparametern, PDF und Protokoll; Hinweis, wenn die App neuer ist als die validierte Version.', 'Validation : référence au dossier V&V dans le paquet de données, affichage dans les données d’exploitant, paramètres d’entrée, PDF et journal ; remarque si l’application est plus récente que la version validée.', 'Validazione: riferimento al dossier V&V nel pacchetto dati, visualizzazione in dati del gestore, parametri di input, PDF e registro; nota se l’app è più recente della versione validata.']],
@@ -14389,3 +14437,72 @@ _bdDialogFuellen = function () { const r = _bdDialogFuellenOhneVal.apply(this, a
 // Kettenlinie von Tragseil und Fahrdraht (VEM) mit H = H_Ts + H_Fd — angezeigt wird H_Ts,
 // gleich wie im Ergebnis (früher stand in der Tabelle die Summe).
 function _lfHTs(k) { return (k?.z?.c2 && k.c === k.z.c2_vem) ? k.z.c2.H : k.c.H; }
+
+
+// ══ Erste Schritte (Menü «Mehr», einmaliger Hinweis beim ersten Start, druckbar) ══
+const ES_SCHRITTE = [1, 2, 3, 4, 5, 6];
+function _esBild() {
+  // schematischer Aufbau der App, einfarbig
+  return `<svg class="es-bild" viewBox="0 0 360 120" role="img" aria-label="${escHtml(t('es.bild'))}">
+    <rect x="1" y="1" width="358" height="118" rx="6" fill="none" stroke="currentColor" stroke-opacity=".35"/>
+    <rect x="1" y="1" width="358" height="16" rx="6" fill="currentColor" fill-opacity=".06"/>
+    <rect x="8" y="24" width="80" height="88" rx="4" fill="currentColor" fill-opacity=".05" stroke="currentColor" stroke-opacity=".35"/>
+    <rect x="96" y="24" width="168" height="88" rx="4" fill="none" stroke="currentColor" stroke-opacity=".35"/>
+    <rect x="272" y="24" width="80" height="88" rx="4" fill="currentColor" fill-opacity=".05" stroke="currentColor" stroke-opacity=".35"/>
+    ${[38, 50, 62, 74].map(y => `<rect x="16" y="${y}" width="${y % 24 ? 52 : 64}" height="5" rx="2" fill="currentColor" fill-opacity=".25"/>`).join('')}
+    <path d="M106 52 Q180 104 254 52" fill="none" stroke="currentColor" stroke-width="1.6"/>
+    ${[38, 50, 62, 74].map(y => `<rect x="280" y="${y}" width="${y % 24 ? 48 : 60}" height="5" rx="2" fill="currentColor" fill-opacity=".25"/>`).join('')}
+    <text x="48" y="104" text-anchor="middle" font-size="9" fill="currentColor">${escHtml(t('es.bild.eingabe'))}</text>
+    <text x="180" y="104" text-anchor="middle" font-size="9" fill="currentColor">${escHtml(t('es.bild.ansicht'))}</text>
+    <text x="312" y="104" text-anchor="middle" font-size="9" fill="currentColor">${escHtml(t('es.bild.uebersicht'))}</text>
+  </svg>`;
+}
+function _esInhalt(druck = false) {
+  return `<p class="es-intro">${escHtml(t('es.intro'))}</p>
+    ${_esBild()}
+    <ol class="es-liste">${ES_SCHRITTE.map(n => `<li><span class="es-nr" aria-hidden="true">${n}</span><div><strong>${escHtml(t(`es.s${n}.t`))}</strong>
+      <p>${escHtml(t(`es.s${n}.x`))}</p>${n === 1 && !druck ? `<button type="button" class="proj-btn es-link" onclick="document.getElementById('es-modal').classList.remove('open');openBetreiberdaten()">${escHtml(t('es.s1.knopf'))}</button>` : ''}</div></li>`).join('')}</ol>
+    <p class="es-fuss">${escHtml(t('es.fuss'))}</p>`;
+}
+function ersteSchritteOeffnen() {
+  let m = document.getElementById('es-modal');
+  if (!m) {
+    m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'es-modal';
+    m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'es-titel');
+    m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+    document.body.appendChild(m);
+  }
+  const zu = `document.getElementById('es-modal').classList.remove('open')`;
+  m.innerHTML = `<div class="modal-card es-karte">
+    <div class="modal-header"><div class="modal-title" id="es-titel">${t('es.titel')}</div>
+      <button class="modal-close" type="button" onclick="${zu}" aria-label="${t('ui.schliessen')}" title="${t('ui.schliessen')}">✕</button></div>
+    ${_esInhalt()}
+    <div class="rf-knoepfe">
+      <button class="rf-btn" type="button" onclick="${zu};openHandbuch()">${t('es.handbuch')}</button>
+      <button class="rf-btn" type="button" onclick="ersteSchritteDrucken()">${t('es.drucken')}</button>
+      <button class="rf-btn pri" type="button" onclick="${zu}">${t('opt.fertig')}</button></div></div>`;
+  m.classList.add('open');
+}
+function ersteSchritteDrucken() {
+  const stil = `<style>.es-intro{margin:0 0 4mm}.es-bild{display:block;width:110mm;margin:0 0 5mm;color:#333}
+    .es-liste{list-style:none;padding:0;margin:0}.es-liste li{display:flex;gap:4mm;margin:0 0 4mm;break-inside:avoid}
+    .es-nr{flex:none;width:7mm;height:7mm;border:1px solid #333;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600}
+    .es-liste p{margin:1mm 0 0}.es-fuss{margin-top:6mm;color:#555;font-size:.9em}</style>`;
+  // eigenes Druckfenster ohne Vermerk «Beispielwerte» (Anleitung, keine Berechnung)
+  const win = window.open('', '_blank');
+  if (!win) { meldung(t('msg.popup.blockiert'), 'warnung'); return; }
+  win.document.write(`<!DOCTYPE html><html lang="${currentLang}"><head><meta charset="UTF-8"><title>${escHtml(t('es.titel'))} — Durchhang</title>
+<style>${_pdfStil()}</style>${stil}</head><body><h1>${escHtml(t('es.titel'))} — Durchhang ${escHtml(APP_VERSION)}</h1>${_esInhalt(true)}</body></html>`);
+  win.document.close();
+  const drucken = () => { win.focus(); win.print(); };
+  win.onload = () => { const f = win.document.fonts; f && f.ready ? f.ready.then(drucken, drucken) : drucken(); };
+}
+// Einmal je Gerät beim ersten Start: Hinweis auf die Ersten Schritte
+const ES_HINWEIS_KEY = 'dh_erste_schritte';
+async function ersteSchritteStartHinweis() {
+  if (document.querySelector('.modal-overlay.open')) return;
+  try { if (localStorage.getItem(ES_HINWEIS_KEY)) return; localStorage.setItem(ES_HINWEIS_KEY, '1'); } catch (e) { return; }
+  const ja = await frageBestaetigung(t('es.start.text'), { titel: t('es.start.titel'), ok: t('es.start.ok'), abbrechen: t('es.start.spaeter') });
+  if (ja) ersteSchritteOeffnen();
+}
+window.addEventListener('load', () => setTimeout(ersteSchritteStartHinweis, 250));

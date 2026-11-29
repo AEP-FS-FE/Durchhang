@@ -173,6 +173,68 @@ test('Start ohne Betreiberdaten: Hinweis auf das Datenpaket einmal je Gerät, Hi
   await b.kontext.close();
 });
 
+test('Zeichnung: Überhöhung — passt sie nicht aufs Blatt, nennen Hinweis, Legende und Massstab V die wirksame (runde) Überhöhung', async () => {
+  const { seite, fehler, kontext } = await appOeffnen(browser, url, { viewport: { width: 1440, height: 900 } });
+  await seite.evaluate(() => { const e = document.getElementById('sok-mum-left'); e.value = '540'; e.dispatchEvent(new Event('input', { bubbles: true })); setCanvasView('zeichnung'); });
+  const lies = async (ext, v) => {
+    await seite.evaluate(e => setDrawingExtent(e), ext); await seite.selectOption('#vex-select', v); await seite.waitForTimeout(250);
+    return seite.evaluate(() => ({ hinweis: document.getElementById('vex-wirksam').hidden ? '' : document.getElementById('vex-wirksam').textContent,
+      legende: document.querySelector('.dl-massstab').textContent }));
+  };
+  const s20 = await lies('sok', '20'), k5 = await lies('kettenwerk', '5'), k20 = await lies('kettenwerk', '20');
+  const faktor = txt => +(/Überhöhung ([\d.]+)×/.exec(txt) || [])[1];
+  const massstab = txt => /H 1:(\d+) · V 1:(\d+)/.exec(txt).slice(1).map(Number);
+  // bis SOK: 20× passt nicht → wirksamer Faktor < 20, im Hinweis wie in der Legende
+  assert.ok(faktor(s20.legende) < 20, s20.legende);
+  assert.equal(s20.hinweis, `wirksam ${faktor(s20.legende)}×`);
+  // Massstab V = H / Faktor, ganzzahlig
+  for (const r of [s20, k5, k20]) { const [h, v] = massstab(r.legende); assert.equal(v, h / faktor(r.legende), r.legende); }
+  // Kettenwerk: 5× passt ohne Hinweis
+  assert.equal(k5.hinweis, ''); assert.equal(faktor(k5.legende), 5);
+  assert.deepEqual(fehler, []);
+  await kontext.close();
+});
+
+test('Erste Schritte: Willkommen einmal je Gerät, Fenster mit 6 Schritten DE/FR/IT, Menü, Drucken; Datenpaket-Hinweis beim nächsten Start', async () => {
+  const { seite, fehler, kontext } = await appOeffnen(browser, url, { esHinweis: true, bdHinweis: true });
+  await seite.waitForFunction(() => document.getElementById('rueckfrage').classList.contains('open'), null, { timeout: 5000 });
+  assert.match(await seite.evaluate(() => document.getElementById('rf-text').textContent), /Erste/);
+  await seite.click('#rf-ok');
+  const r = await seite.evaluate(async () => {
+    const m = document.getElementById('es-modal');
+    const de = { offen: m.classList.contains('open'), schritte: m.querySelectorAll('.es-liste li').length, bild: !!m.querySelector('svg.es-bild'),
+      text: m.innerText, rueckfrage: document.getElementById('rueckfrage').classList.contains('open') };
+    m.classList.remove('open');
+    const aus = {};
+    for (const l of ['fr', 'it']) { setLang(l); ersteSchritteOeffnen(); aus[l] = document.getElementById('es-modal').innerText; document.getElementById('es-modal').classList.remove('open'); }
+    setLang('de');
+    // Menü «Mehr»
+    toggleMehrMenu({ stopPropagation() {} }); document.getElementById('es-menu-btn').click();
+    const ausMenue = document.getElementById('es-modal').classList.contains('open');
+    // Drucken: Druckfenster abfangen
+    let html = ''; window.open = () => ({ document: { write(h) { html += h; }, close() {} }, focus() {}, print() {} });
+    ersteSchritteDrucken();
+    return { de, aus, ausMenue, druck: html };
+  });
+  assert.equal(r.de.offen, true, 'Willkommen → Fenster öffnet');
+  assert.equal(r.de.schritte, 6);
+  assert.ok(r.de.bild, 'Schema der App');
+  assert.match(r.de.text, /Betreiberdaten laden/);
+  assert.match(r.aus.fr, /Premiers pas/); assert.match(r.aus.it, /Primi passi/);
+  assert.doesNotMatch(r.aus.fr + r.aus.it, /es\.s\d|es\.titel/, 'keine fehlenden Übersetzungen');
+  assert.equal(r.ausMenue, true, 'über das Menü «Mehr» erreichbar');
+  assert.match(r.druck, /Erste Schritte — Durchhang v\d/); assert.doesNotMatch(r.druck, /es-link/, 'ohne Knopf im Druck');
+  // Neu laden: kein Willkommen mehr, dafür jetzt der Datenpaket-Hinweis (wurde beim ersten Start zurückgestellt)
+  await seite.reload({ waitUntil: 'load' });
+  await seite.waitForFunction(() => document.getElementById('rueckfrage').classList.contains('open'), null, { timeout: 5000 });
+  assert.match(await seite.evaluate(() => document.getElementById('rf-text').textContent), /SharePoint/);
+  await seite.click('#rf-abbrechen');
+  await seite.reload({ waitUntil: 'load' }); await seite.waitForTimeout(900);
+  assert.equal(await seite.evaluate(() => document.getElementById('rueckfrage').classList.contains('open')), false, 'danach Ruhe');
+  assert.deepEqual(fehler, []);
+  await kontext.close();
+});
+
 test('Zeichnung: Durchhang-Vermassung nach Bezug wie im Diagramm; Auswahl gekoppelt; Tiefpunkt bei steigender SOK', async () => {
   const { seite, fehler, kontext } = await appOeffnen(browser, url, { viewport: { width: 1440, height: 900 } });
   await seite.evaluate(() => {
