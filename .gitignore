@@ -35,3 +35,6 @@ desktop.ini
 
 # ── Node ──
 node_modules/
+
+# V&V-Dossier und Prüfprotokolle (SBB-intern, nur lokal / SharePoint)
+VV-Dossier/

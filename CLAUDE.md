@@ -77,13 +77,16 @@ https://ivanperic84.github.io/Durchhang/ (wird aus `main` veröffentlicht).
 
 ## Prüfen vor jedem Commit
 ```bash
-npm test                                   # Node-Tests (Stand: 69, alle grün)
-CHROMIUM_PFAD=/opt/pw-browsers/chromium npm run test:browser   # Browser (Stand: 99)
+npm test                                   # Node-Tests (Stand: 70, alle grün)
+npm run test:browser                       # Browser (Stand: 101)
 npm run test:sbb                           # nur lokal: SBB-Fälle (Node 42, Browser 12 inkl. 288 Rechenfälle)
 ```
 - Browser-Tests mit `timeout` starten (z. B. `timeout 900 …`); in Prüfskripten Playwright-
   Kontexte mit `serviceWorkers: 'block'`, sonst wird eine alte Fassung aus dem Cache geladen.
 - Barrierefreiheit: axe-core (0 Verstösse ist der Stand) — Vorgehen in docs/UEBERGABE.md.
+- **Validierung (V&V):** vor jeder Freigabe `npm run pruefprotokoll` (nur lokal, alle Tests inkl. SBB) → Protokoll in
+  `VV-Dossier/` (ausgeschlossen, SBB-intern). Dort auch Dossier-Entwurf und Datenpaket mit Blatt «Validierung»;
+  `Grundlagen SBB/` ist schreibgeschützt (Besitzer root) — neue Dateien für den SharePoint in `VV-Dossier/` ablegen.
 
 ## Konventionen beim Ändern
 - **Version** bei jeder Auslieferung an 4 Stellen erhöhen: `APP_VERSION` in app.js,
