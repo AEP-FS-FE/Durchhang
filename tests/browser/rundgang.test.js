@@ -1620,6 +1620,60 @@ test('Anzeige folgt jeder Eingabe (kein Nachziehen erst durch Systemwechsel)', a
   await kontext.close();
 });
 
+test('Jedes Eingabefeld: Anzeige sofort aktuell (N-FL, R-FL, Einzelleiter, nach Projekt laden)', async () => {
+  // Jedes sichtbare Feld der Eingabe wird wie von Hand geändert. Danach wird eine vollständige
+  // Neuberechnung erzwungen (wie sie sonst ein Systemwechsel auslöst). Ändert sich die Anzeige
+  // dadurch noch, hatte sie vorher nicht nachgezogen.
+  const { seite, fehler, kontext } = await appOeffnen(browser, url);
+  const befund = await seite.evaluate(async () => {
+    const w = ms => new Promise(r => setTimeout(r, ms));
+    const txt = id => (document.getElementById(id)?.innerText || '').replace(/\s+/g, ' ').trim();
+    const cvHash = () => { const d = document.getElementById('main-canvas').toDataURL(); let h = 0; for (let i = 0; i < d.length; i += 7) h = (h * 31 + d.charCodeAt(i)) | 0; return h; };
+    const anzeige = () => ({ ergebnis: txt('results'), kachel: txt('highlight-card'), status: txt('statuszeile'), ep: txt('ep-box'), info: txt('info-inhalt'), diagramm: cvHash() });
+    const nachziehen = async () => { berechnen(); if (typeof infoSeiteAktualisieren === 'function') infoSeiteAktualisieren(); if (typeof statuszeileAktualisieren === 'function') statuszeileAktualisieren(); quickDraw(); await w(120); };
+    const sichtbar = e => e.getClientRects().length && !e.disabled && !e.readOnly && !e.closest('[hidden]') && getComputedStyle(e).visibility !== 'hidden';
+    const gruppe = x => x.parentElement.id || x.closest('.card')?.querySelector('.card-title')?.textContent.trim();
+    const felder = () => [...document.querySelectorAll('.sidebar input, .sidebar select, .sidebar .seg-btn:not(.active)')]
+      .filter(e => sichtbar(e) && !['file', 'hidden', 'range'].includes(e.type) && !e.closest('#combo-info, #el-reglage-info, .koord-block, #foto-sidebar'))
+      .map(e => e.id ? '#' + e.id : (e.classList.contains('seg-btn') ? `seg:${gruppe(e)}:${e.textContent.trim()}` : null))
+      .filter(Boolean);
+    const aendern = sel => {
+      if (sel.startsWith('seg:')) {
+        const [, grp, name] = sel.split(':');
+        const b = [...document.querySelectorAll('.sidebar .seg-btn:not(.active)')].find(x => x.textContent.trim() === name && gruppe(x) === grp);
+        if (!b) return false; b.click(); return true;
+      }
+      const e = document.querySelector(sel); if (!e || !sichtbar(e)) return false;
+      e.focus();
+      if (e.type === 'checkbox') { e.click(); return true; }
+      if (e.tagName === 'SELECT') e.selectedIndex = (e.selectedIndex + 1) % e.options.length;
+      else { const v = parseFloat(e.value); e.value = Number.isFinite(v) ? String(+(v + (Math.abs(v) > 5 ? Math.round(v * 0.1) : 1)).toFixed(3)) : (e.type === 'number' ? '5' : 'X1'); }
+      e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); e.blur();
+      return true;
+    };
+    const ergebnis = []; let geprueft = 0;
+    for (const lauf of ['nfl', 'rfl', 'el', 'nfl-projekt']) {
+      setSysMode(lauf.split('-')[0]); await w(150);
+      if (lauf.endsWith('projekt')) { setProjectState(JSON.parse(JSON.stringify(getProjectState()))); await w(200); }
+      const basis = JSON.stringify(getProjectState());
+      for (const sel of felder()) {
+        setProjectState(JSON.parse(basis)); berechnen(); await w(60);
+        if (!aendern(sel)) continue;
+        geprueft++; await w(250);
+        const a = anzeige(); await nachziehen(); const b = anzeige();
+        const diff = Object.keys(a).filter(k => a[k] !== b[k]);
+        if (diff.length) ergebnis.push(`${lauf} ${sel}: ${diff.join(', ')}`);
+      }
+      setProjectState(JSON.parse(basis)); berechnen();
+    }
+    return { ergebnis, geprueft };
+  });
+  assert.ok(befund.geprueft > 60, `genügend Felder geprüft (${befund.geprueft})`);
+  assert.deepEqual(befund.ergebnis, [], 'Anzeige zog erst nach Neuberechnung nach');
+  assert.deepEqual(fehler, []);
+  await kontext.close();
+});
+
 test('Reglagewerte: hergeleitete auf 100 N gerundet, Infobox nennt den Bezugswert bei +10 °C wie das H-Feld', async () => {
   const { seite, fehler, kontext } = await appOeffnen(browser, url);
   const r = await seite.evaluate(async () => {
