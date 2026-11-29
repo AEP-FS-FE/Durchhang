@@ -2849,3 +2849,7 @@ details.gleitet { overflow: hidden; }
 .lf-tab .lf-punkt { width: 7px; height: 7px; opacity: .55; }
 .lf-tab tr.lf-reihe.aktiv td { background: var(--s2) !important; color: var(--text) !important; font-weight: 500 !important; }
 .lf-tab tr.mass td:first-child::after { color: var(--muted); }
+/* Infobox des angeklickten Lastfalls: schlicht (feiner Rahmen, kleiner Schatten) */
+.lf-infobox { border: 1px solid var(--border) !important; box-shadow: 0 2px 8px rgba(0,0,0,.08) !important; font-size: var(--fs-xs) !important; color: var(--text2) !important; padding: .25rem .5rem !important; }
+.lf-infobox strong { font-weight: 600; color: var(--text); }
+.lf-infobox .lf-reset { height: 22px; }
