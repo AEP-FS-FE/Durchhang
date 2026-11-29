@@ -1833,3 +1833,15 @@ test('Diagramm ohne Messpunkt: Masslinie am Tiefpunkt folgt dem gewählten Bezug
   assert.deepEqual(fehler, []);
   await kontext.close();
 });
+
+test('Lastfälle-Tabelle: H = Zugkraft im Tragseil wie im Ergebnis (N-FL, nicht Tragseil + Fahrdraht)', async () => {
+  const { seite, fehler, kontext } = await appOeffnen(browser, url);
+  const r = await seite.evaluate(() => {
+    setSysMode('nfl'); document.getElementById('temp2').value = '-20'; berechnen();
+    const zeile = [...document.querySelectorAll('.lf-tab tbody tr')].find(z => /−20 °C/.test(z.cells[0].textContent));
+    return { tabelle: Number(zeile.cells[2].textContent.replace(/\D/g, '')), ergebnis: Math.round(calcState.c2.H) };
+  });
+  assert.equal(r.tabelle, r.ergebnis);
+  assert.deepEqual(fehler, []);
+  await kontext.close();
+});
