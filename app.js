@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.1.1';
+const APP_VERSION = 'v7.1.2';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -7092,16 +7092,12 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
         ctx.beginPath(); ctx.moveTo(x0, y0 - seite * 6); ctx.lineTo(x0 - 4, y0 - seite * 1); ctx.lineTo(x0 + 4, y0 - seite * 1); ctx.closePath(); ctx.fill();
       });
     }
-    // Masslinie an der massgebenden Stelle: Leiter (massgebender Lastfall) ↔ Hindernis, Wert daneben
-    // die Markierung zeigt vom Hindernis auf die Grenze des Mindestabstands
-    // (Leiter im massgebenden Lastfall ± a_min); dazwischen fein gestrichelt der Mindestabstand
+    // Masslinie an der massgebenden Stelle: Hindernis ↔ Leiter (massgebender Lastfall), Wert im Schild
     const bxp = cx(best.x), yLeiter = aY(best.x, catY(best.x, best.c)), yk = cy(best.uk);
-    const mc = minClearance > 0 ? minClearance : null;
-    const yl = cy(mc ? yLeiter + (unten ? -mc : mc) : yLeiter), ylL = cy(yLeiter);
+    const yl = cy(yLeiter);
     ctx.strokeStyle = farbe; ctx.fillStyle = farbe; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(bxp, yk); ctx.lineTo(bxp, yl);
     ctx.moveTo(bxp - 5, yk); ctx.lineTo(bxp + 5, yk); ctx.moveTo(bxp - 5, yl); ctx.lineTo(bxp + 5, yl); ctx.stroke();
-    if (mc) { ctx.save(); ctx.setLineDash([2, 3]); ctx.globalAlpha = .55; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(bxp, yl); ctx.lineTo(bxp, ylL); ctx.stroke(); ctx.restore(); }
     ctx.beginPath(); ctx.arc(bxp, yl, 3, 0, 2 * Math.PI); ctx.fill();
     // Hauptaussage als Schild wie bei den Messpunkten — oben gross «a = … ✓/✗»,
     // darunter Mindestabstand und Reserve. Liegt jenseits der Grenze (verdeckt das Hindernis nicht).
@@ -7110,8 +7106,12 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     ctx.font = `600 10px ${DIAGRAMM_SCHRIFT}`; const w2 = ctx.measureText(z2).width;
     const boxW = Math.max(w1, w2) + 18, boxH = 40;
     const rechts = bxp + 10 + boxW <= padL + plotW;
-    const bx = rechts ? bxp + 10 : bxp - 10 - boxW;
-    let by = yl < yk ? yl - 10 - boxH : yl + 10;   // Hindernis unten → Schild über der Grenze, sonst darunter
+    let bx = rechts ? bxp + 10 : bxp - 10 - boxW;
+    // neben der Masslinie zwischen Hindernis und Leiter, wenn dort Platz ist; sonst jenseits des Leiters
+    let by = Math.abs(yk - yl) >= boxH + 24 ? (yk + yl) / 2 - boxH / 2 : (yl < yk ? yl - 10 - boxH : yl + 10);
+    // von Hand verschoben (Ziehen, Doppelklick setzt zurück): Versatz in Bildschirm-Pixeln
+    if (!_diagrammDruck && _nwDiagVersatz) { bx += _nwDiagVersatz.dx; by += _nwDiagVersatz.dy; }
+    bx = Math.max(padL + 4, Math.min(bx, padL + plotW - boxW - 4));
     by = Math.max(padT + 4, Math.min(by, padT + plotH - boxH - 4));
     view.nwSchild = { x: bx, y: by, w: boxW, h: boxH };
     view.nwMass = { x: bxp - 8, y: Math.min(yk, yl) - 4, w: 16, h: Math.abs(yk - yl) + 8 };
@@ -7121,9 +7121,10 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     ctx.save(); ctx.setTransform(_T); ctx.setLineDash([]);
     ctx.fillStyle = DF.box; ctx.strokeStyle = farbe; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.roundRect(bx, by, boxW, boxH, 6); ctx.fill(); ctx.stroke();
-    // feine Verbindung vom Schild zum Punkt an der Grenze
-    ctx.lineWidth = 1; ctx.globalAlpha = .7; ctx.beginPath();
-    ctx.moveTo(rechts ? bx : bx + boxW, Math.max(by + 6, Math.min(yl, by + boxH - 6))); ctx.lineTo(bxp + (rechts ? 3 : -3), yl); ctx.stroke();
+    // feine Verbindung vom nächsten Randpunkt des Schilds zum Punkt am Leiter
+    const zx = Math.max(bx, Math.min(bxp, bx + boxW)), zy = Math.max(by, Math.min(yl, by + boxH));
+    const nebenLinie = Math.abs(zx - bxp) <= 12 && by + boxH > Math.min(yk, yl) && by < Math.max(yk, yl);   // liegt direkt an der Masslinie
+    if (!nebenLinie && Math.hypot(zx - bxp, zy - yl) > 4) { ctx.lineWidth = 1; ctx.globalAlpha = .7; ctx.beginPath(); ctx.moveTo(zx, zy); ctx.lineTo(bxp, yl); ctx.stroke(); }
     ctx.globalAlpha = 1; ctx.textAlign = 'left';
     ctx.font = `bold 14px ${DIAGRAMM_SCHRIFT}`; ctx.fillStyle = farbe; ctx.fillText(z1, bx + 9, by + 17);
     ctx.font = `600 10px ${DIAGRAMM_SCHRIFT}`; ctx.fillStyle = DF.achse; ctx.fillText(z2, bx + 9, by + 32);
@@ -7280,6 +7281,10 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     const txt  = hasSok
       ? `${hDraw.toFixed(2)} ${t('bp.mum.abbrev')}`
       : `h = ${hRaw.toFixed(2)} m`;
+    // zuletzt zeichnen (über Schraffur, Bändern und Lastfällen): als Auftrag merken
+    if (_nwSchilder) { const _T = ctx.getTransform(); _nwSchilder.push(() => { ctx.save(); ctx.setTransform(_T); ctx.setLineDash([]); ctx.globalAlpha = 1; _hoeheSchild(); ctx.restore(); }); }
+    else _hoeheSchild();
+    function _hoeheSchild() {
     ctx.font = `bold 9px ${DIAGRAMM_SCHRIFT}`;
     const boxW = ctx.measureText(txt).width + 16, boxH = 24, gap = 8;
     const onRight = align === 'left';
@@ -7296,6 +7301,7 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     ctx.textAlign = 'left';
     ctx.fillStyle = DF.text;
     ctx.fillText(txt, bx + 7, by + 15);
+    }
   }
   heightLabel(h1px, h1py, h1d, h1, 'left');
   heightLabel(h2px, h2py, h2d, h2, 'right');
@@ -9551,15 +9557,14 @@ function _zeichnungBauen(stripInSvg) {
         obstSvg += `<polygon points="${ox.toFixed(2)},${(oy - seite * ta).toFixed(2)} ${(ox - tb).toFixed(2)},${(oy - seite * 0.2 * symSc).toFixed(2)} ${(ox + tb).toFixed(2)},${(oy - seite * 0.2 * symSc).toFixed(2)}" fill="${obsClr}" opacity="0.85"/>`;
       });
     }
-    const _mcN = minClearance > 0 ? minClearance : null, _yLtr = absY(best.x, catY(best.x, best.c));
-    const bx = sx(best.x), by = sy(best.uk), ly = sy(_mcN ? _yLtr + (unten ? -_mcN : _mcN) : _yLtr), lyL = sy(_yLtr);
+    const _yLtr = absY(best.x, catY(best.x, best.c));
+    const bx = sx(best.x), by = sy(best.uk), ly = sy(_yLtr);
     // Masslinie an der massgebenden Stelle: Leiter ↔ Hindernis mit Endstrichen, Wert daneben
     const tk = 1.2 * symSc, msw = (0.45 * symSc).toFixed(3);
     obstSvg += `<line x1="${bx.toFixed(2)}" y1="${by.toFixed(2)}" x2="${bx.toFixed(2)}" y2="${ly.toFixed(2)}" stroke="${farbe}" stroke-width="${msw}"/>`
       + `<line x1="${(bx - tk).toFixed(2)}" y1="${by.toFixed(2)}" x2="${(bx + tk).toFixed(2)}" y2="${by.toFixed(2)}" stroke="${farbe}" stroke-width="${msw}"/>`
       + `<line x1="${(bx - tk).toFixed(2)}" y1="${ly.toFixed(2)}" x2="${(bx + tk).toFixed(2)}" y2="${ly.toFixed(2)}" stroke="${farbe}" stroke-width="${msw}"/>`
-      + (_mcN ? `<line x1="${bx.toFixed(2)}" y1="${ly.toFixed(2)}" x2="${bx.toFixed(2)}" y2="${lyL.toFixed(2)}" stroke="${farbe}" stroke-width="${(0.3 * symSc).toFixed(3)}" stroke-dasharray="${(0.6 * symSc).toFixed(2)} ${(0.9 * symSc).toFixed(2)}" opacity="0.6"/>` : '')
-      + `<circle cx="${bx.toFixed(2)}" cy="${ly.toFixed(2)}" r="${(0.9 * symSc).toFixed(2)}" fill="${farbe}"/>`;   // Grenze des Mindestabstands (massgebender Lastfall)
+      + `<circle cx="${bx.toFixed(2)}" cy="${ly.toFixed(2)}" r="${(0.9 * symSc).toFixed(2)}" fill="${farbe}"/>`;   // Leiter im massgebenden Lastfall
     const links = best.x > L * 0.7;
     // Zweizeilig: Abstand, darunter der massgebende Lastfall (die Zeile «massgebend …» unter dem
     // Diagramm ist in der Zeichnung nicht sichtbar). Zeile 2 folgt beim Ausweichen (tspan[data-zeile]).
@@ -13727,6 +13732,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.1.2', '2026-11-29', ['Projekte: Auswahl «→ Projekt» gleich hoch wie die Knöpfe daneben; Prüfung, dass jede Eingabe die Anzeige sofort nachführt. H-Punkte: Masslinie wieder bis zum Leiter, Schild im Diagramm verschiebbar (Doppelklick: zurück), Höhenschild am Stützpunkt über der Schraffur.', 'Projets : la sélection « → Projet » a la même hauteur que les boutons voisins ; contrôle que chaque saisie met l’affichage à jour immédiatement. Points H : cote de nouveau jusqu’au conducteur, encadré déplaçable dans le diagramme (double-clic : retour), étiquette de hauteur au support au-dessus des hachures.', 'Progetti: la selezione «→ Progetto» ha la stessa altezza dei pulsanti accanto; verifica che ogni immissione aggiorni subito la visualizzazione. Punti H: quota di nuovo fino al conduttore, riquadro spostabile nel diagramma (doppio clic: ritorno), etichetta di altezza al sostegno sopra il tratteggio.']],
   ['v7.1.1', '2026-11-29', ['Lastfälle (N-FL): H zeigt die Zugkraft im Tragseil wie im Ergebnis (vorher Tragseil + Fahrdraht).', 'Cas de charge (LC N) : H indique la traction du câble porteur comme dans le résultat (avant : câble porteur + fil de contact).', 'Casi di carico (LC N): H mostra il tiro della fune portante come nel risultato (prima: fune portante + filo di contatto).']],
   ['v7.1', '2026-11-29', ['Validierung: Verweis auf das V&V-Dossier im Datenpaket, Anzeige in Betreiberdaten, Eingabeparametern, PDF und Protokoll; Hinweis, wenn die App neuer ist als die validierte Version.', 'Validation : référence au dossier V&V dans le paquet de données, affichage dans les données d’exploitant, paramètres d’entrée, PDF et journal ; remarque si l’application est plus récente que la version validée.', 'Validazione: riferimento al dossier V&V nel pacchetto dati, visualizzazione in dati del gestore, parametri di input, PDF e registro; nota se l’app è più recente della versione validata.']],
   ['v7.0.9', '2026-11-28', ['Angeklickter Lastfall im Diagramm ruhiger (feine gestrichelte Linie, schlichte Infobox).', 'Cas de charge sélectionné plus sobre dans le diagramme (ligne fine en tirets, encadré simple).', 'Caso di carico selezionato più sobrio nel diagramma (linea sottile tratteggiata, riquadro semplice).']],
@@ -14068,6 +14074,33 @@ function nachweisZeilen(a, ok, name) {
 
 // Lastfall-Farben: Temperaturfarbe, leicht entsättigt (ruhiger als die Kurvenfarben)
 var _nwSchilder;   // Aufträge für Nachweis-Schilder (siehe drawCanvas-Hülle)
+var _nwDiagVersatz = null;   // Nachweis-Schild im Diagramm von Hand verschoben: { dx, dy } in Pixeln
+// Nachweis-Schild im Diagramm ziehen (Maus/Finger); Doppelklick legt es wieder an die Standardlage
+(function () {
+  const cv = document.getElementById('main-canvas'); if (!cv) return;
+  let zug = null;
+  const pt = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const imSchild = p => { const s = view.nwSchild; return s && p.x >= s.x && p.x <= s.x + s.w && p.y >= s.y && p.y <= s.y + s.h; };
+  cv.addEventListener('pointerdown', e => {
+    const p = pt(e); if (!imSchild(p)) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    zug = { x: p.x, y: p.y, v: { ...(_nwDiagVersatz || { dx: 0, dy: 0 }) } };
+    cv.setPointerCapture?.(e.pointerId); cv.style.cursor = 'move';
+  }, true);
+  const sperren = e => { const q = e.touches?.[0] || e; if (zug || imSchild(pt(q))) { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); } };
+  ['mousedown', 'touchstart', 'touchmove'].forEach(n => cv.addEventListener(n, sperren, { capture: true, passive: false }));
+  cv.addEventListener('pointermove', e => {
+    const p = pt(e);
+    if (!zug) { if (imSchild(p)) cv.style.cursor = 'move'; return; }
+    e.stopImmediatePropagation(); e.preventDefault();
+    _nwDiagVersatz = { dx: zug.v.dx + p.x - zug.x, dy: zug.v.dy + p.y - zug.y };
+    quickDraw();
+  }, true);
+  const ende = e => { if (!zug) return; zug = null; cv.style.cursor = 'default'; e.stopImmediatePropagation(); };
+  cv.addEventListener('pointerup', ende, true); cv.addEventListener('pointercancel', ende, true);
+  cv.addEventListener('click', e => { if (imSchild(pt(e))) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  cv.addEventListener('dblclick', e => { if (!imSchild(pt(e))) return; e.stopImmediatePropagation(); _nwDiagVersatz = null; quickDraw(); }, true);
+})();
 function lfTon(T) { return t2TempColor(T).replace(/hsl\((\d+),(\d+)%/, (_, h, sat) => `hsl(${h},${Math.round(sat * 0.8)}%`); }
 
 // ── Fenster «Datei» (Vorschlag A): links Projekte, rechts Angaben zur gewählten Berechnung ──
