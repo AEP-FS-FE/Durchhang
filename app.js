@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.1.0';
+const APP_VERSION = 'v7.1.1';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -13679,7 +13679,7 @@ function _lastfallTabelle() {
     const lfText = mitFd ? [`${k.f.aktuell ? t('lf.aktuell') + ' ' : ''}${k.f.T < 0 ? '−' : k.f.T > 0 ? '+' : ''}${Math.abs(k.f.T)} °C`]
       .concat(k.f.zl > 0 ? [t('lf.eis.kurz').replace('{zl}', fN(k.f.zl, 0))] : []).join(', ') : _lastfallText(k.f);
     return `<tr class="lf-reihe${_lfAnsicht === i ? ' aktiv' : ''}${mass ? ' mass' : ''}" tabindex="0" role="button" aria-pressed="${_lfAnsicht === i}" onclick="lastfallZeigen(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();lastfallZeigen(${i})}">
-      <td><span class="lf-punkt" style="background:${lfFarben() ? lfTon(k.f.T) : 'var(--tertiary)'}"></span>${escHtml(lfText)}</td><td>${f3(k.c.sag)}</td><td>${fN(k.c.H, 0)}</td>${mitFd ? `<td>${abn} %</td>` : ''}${nw ? `<td>${a === null ? '—' : fN(a, 2)}</td>` : ''}</tr>`;
+      <td><span class="lf-punkt" style="background:${lfFarben() ? lfTon(k.f.T) : 'var(--tertiary)'}"></span>${escHtml(lfText)}</td><td>${f3(k.c.sag)}</td><td>${fN(_lfHTs(k), 0)}</td>${mitFd ? `<td>${abn} %</td>` : ''}${nw ? `<td>${a === null ? '—' : fN(a, 2)}</td>` : ''}</tr>`;
   }).join('');
   return `<section class="info-abschnitt"><h2>${t('lf.tab.titel')}</h2>
     <table class="info-tab lf-tab"><thead><tr><th>${t('exp3d.lastfall')}</th><th>f [m]</th><th>H [N]</th>${mitFd ? `<th title="${escHtml(t('lf.tab.abn.titel'))}">${t('lf.tab.abn')}</th>` : ''}${nw ? '<th>a [m]</th>' : ''}</tr></thead><tbody>${zeilen}</tbody></table>
@@ -13721,12 +13721,13 @@ function _lastfallUeberlagern() {
     cv.parentElement.style.position = 'relative'; cv.after(box);
   }
   box.style.top = (cv.offsetTop + 10) + 'px'; box.style.left = (cv.offsetLeft + view.padL + 10) + 'px';
-  box.innerHTML = `<strong>${t('exp3d.lastfall')}:</strong> ${escHtml(_lastfallText(k.f))} · f = ${f3(k.c.sag)} m · H = ${fN(k.c.H, 0)} N
+  box.innerHTML = `<strong>${t('exp3d.lastfall')}:</strong> ${escHtml(_lastfallText(k.f))} · f = ${f3(k.c.sag)} m · H = ${fN(_lfHTs(k), 0)} N
     <button type="button" class="lf-reset" onclick="lastfallZuruecksetzen()">${t('lf.reset')}</button>`;
 }
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.1.1', '2026-11-29', ['Lastfälle (N-FL): H zeigt die Zugkraft im Tragseil wie im Ergebnis (vorher Tragseil + Fahrdraht).', 'Cas de charge (LC N) : H indique la traction du câble porteur comme dans le résultat (avant : câble porteur + fil de contact).', 'Casi di carico (LC N): H mostra il tiro della fune portante come nel risultato (prima: fune portante + filo di contatto).']],
   ['v7.1', '2026-11-29', ['Validierung: Verweis auf das V&V-Dossier im Datenpaket, Anzeige in Betreiberdaten, Eingabeparametern, PDF und Protokoll; Hinweis, wenn die App neuer ist als die validierte Version.', 'Validation : référence au dossier V&V dans le paquet de données, affichage dans les données d’exploitant, paramètres d’entrée, PDF et journal ; remarque si l’application est plus récente que la version validée.', 'Validazione: riferimento al dossier V&V nel pacchetto dati, visualizzazione in dati del gestore, parametri di input, PDF e registro; nota se l’app è più recente della versione validata.']],
   ['v7.0.9', '2026-11-28', ['Angeklickter Lastfall im Diagramm ruhiger (feine gestrichelte Linie, schlichte Infobox).', 'Cas de charge sélectionné plus sobre dans le diagramme (ligne fine en tirets, encadré simple).', 'Caso di carico selezionato più sobrio nel diagramma (linea sottile tratteggiata, riquadro semplice).']],
   ['v7.0.8', '2026-11-28', ['Lastfälle-Tabelle ruhiger, ohne Spalte Zugkraft Fahrdraht.', 'Tableau des cas de charge plus sobre, sans colonne traction du fil de contact.', 'Tabella dei casi di carico più sobria, senza colonna tiro del filo di contatto.']],
@@ -14350,3 +14351,8 @@ function _bdValidierungBlock() {
 }
 const _bdDialogFuellenOhneVal = _bdDialogFuellen;
 _bdDialogFuellen = function () { const r = _bdDialogFuellenOhneVal.apply(this, arguments); try { _bdValidierungBlock(); } catch (e) { _spur('Validierung', e); } return r; };
+
+// Zugkraft im Tragseil je Lastfall. Bei N-FL ist die gezeichnete Kurve die gemeinsame
+// Kettenlinie von Tragseil und Fahrdraht (VEM) mit H = H_Ts + H_Fd — angezeigt wird H_Ts,
+// gleich wie im Ergebnis (früher stand in der Tabelle die Summe).
+function _lfHTs(k) { return (k?.z?.c2 && k.c === k.z.c2_vem) ? k.z.c2.H : k.c.H; }
