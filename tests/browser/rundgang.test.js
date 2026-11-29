@@ -807,7 +807,7 @@ test('Projektliste: Auswahl als normale Box; Kopfleiste kompakt mit «Teilen»',
   assert.deepEqual(r.auswahl, { klasse: true, appearance: 'none', quadratisch: true });
   assert.equal(r.teilenImKopf, true);
   assert.equal(r.teilenImDiagramm, false);
-  assert.equal(r.symbole.length, 5, 'Reglage, Betreiberdaten, Darstellung, Zurücksetzen, Beispiel (seit v7; Handbuch hat seit v6.6 einen eigenen Knopf)');
+  assert.equal(r.symbole.length, 6, 'Erste Schritte, Reglage, Betreiberdaten, Optionen, Zurücksetzen, Beispiel (Erste Schritte seit v7.2; Handbuch hat seit v6.6 einen eigenen Knopf)');
   for (const b of r.symbole) assert.deepEqual(b, { text: true, sichtbar: true });
   assert.equal(r.mehrOffen, true);
   assert.equal(r.mehrZu, true, 'Escape schliesst das Menü');
@@ -1670,6 +1670,34 @@ test('Jedes Eingabefeld: Anzeige sofort aktuell (N-FL, R-FL, Einzelleiter, nach 
   });
   assert.ok(befund.geprueft > 60, `genügend Felder geprüft (${befund.geprueft})`);
   assert.deepEqual(befund.ergebnis, [], 'Anzeige zog erst nach Neuberechnung nach');
+  assert.deepEqual(fehler, []);
+  await kontext.close();
+});
+
+test('Messpunkt im Diagramm: Rechtsklick-Menü — H-Punkt an der Stelle setzen, Sperren, Löschen', async () => {
+  const { seite, fehler, kontext } = await appOeffnen(browser, url, { viewport: { width: 1440, height: 900 } });
+  const setz = (id, v) => seite.evaluate(([id, v]) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, [id, v]);
+  await setz('sok-mum-left', '540.00'); await setz('sok-mum-right', '540.00'); await setz('probe-x1', '15');
+  await seite.waitForTimeout(400);
+  const b = await (await seite.$('#main-canvas')).boundingBox();
+  const px = b.x + await seite.evaluate(() => view.probe1CX), py = b.y + 200;
+  const erwartetH = await seite.evaluate(y => +(Math.round((view.yHi - (y - view.padT) / view.scaleY) / 0.1) * 0.1).toFixed(2), 200);
+  const rechts = () => seite.mouse.click(px, py, { button: 'right' });
+  await rechts();
+  assert.match(await seite.evaluate(() => document.getElementById('mp-kontext').innerText), /M1[\s\S]*H-Punkt hier setzen[\s\S]*Sperren[\s\S]*Messpunkt löschen/);
+  await seite.click('#mp-kontext [data-aktion="h"]');
+  assert.deepEqual(await seite.evaluate(() => [probeHWerte[0], document.getElementById('probe-h1').value, !!document.getElementById('mp-kontext')]), [erwartetH, String(erwartetH), false]);
+  // auch auf dem H-Punkt selbst; Sperren schützt vor Löschen
+  await rechts(); await seite.click('#mp-kontext [data-aktion="sperren"]');
+  await rechts();
+  assert.deepEqual(await seite.evaluate(() => [probeSperre[0], document.querySelector('#mp-kontext [data-aktion="loeschen"]').disabled, document.querySelector('#mp-kontext [data-aktion="h"]').disabled]), [true, true, true]);
+  await seite.keyboard.press('Escape');
+  assert.equal(await seite.evaluate(() => !!document.getElementById('mp-kontext')), false, 'Escape schliesst');
+  await rechts(); await seite.click('#mp-kontext [data-aktion="sperren"]');
+  await rechts(); await seite.mouse.click(b.x + 5, b.y + 5);
+  assert.equal(await seite.evaluate(() => !!document.getElementById('mp-kontext')), false, 'Klick daneben schliesst');
+  await rechts(); await seite.click('#mp-kontext [data-aktion="loeschen"]');
+  assert.deepEqual(await seite.evaluate(() => [_probeXs()[0], document.getElementById('probe-x1').value]), [null, '']);
   assert.deepEqual(fehler, []);
   await kontext.close();
 });
