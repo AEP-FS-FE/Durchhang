@@ -2,6 +2,7 @@
 // fehlerhafte Datei, Speichern, zurück zu Beispielwerten, Projekt mit
 // unbekanntem Kettenwerk, Vermerk im PDF. Nur neutrale Testdaten.
 'use strict';
+const { TESTDATEN } = require('../testdaten.js');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -15,7 +16,7 @@ after(async () => { await browser?.close(); server?.close(); });
 
 // Testdaten: Beispielwerte, aber als «echte» Betreiberdaten mit eigenem Titel und Stand
 function testdaten() {
-  const d = JSON.parse(JSON.stringify(BD.BEISPIEL_DATEN));
+  const d = JSON.parse(JSON.stringify(TESTDATEN));
   Object.assign(d, { titel: 'Testdaten', betreiber: 'Test', stand: '2025-01-15', beispiel: false });
   d.quellen.reglage = 'Test-Reglage 1';
   d.kettenwerke[0].schluessel = 'test_nfl_a';
@@ -61,7 +62,7 @@ test('Start ohne Datei: Beispielwerte mit Hinweis, Reglage-Fenster und PDF nenne
 });
 
 test('JSON laden: geprüft, im Gerät gespeichert, angewendet; bleibt nach Neuladen', async () => {
-  const { seite, fehler, kontext } = await appOeffnen(browser, url);
+  const { seite, fehler, kontext } = await appOeffnen(browser, url, { daten: false });   // neues Gerät, ohne Datenpaket
   await fensterAbfangen(seite);
   await seite.evaluate(() => openBetreiberdaten());
   await seite.setInputFiles('#bd-datei', { name: 'testdaten.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(testdaten())) });
@@ -98,7 +99,7 @@ test('JSON laden: geprüft, im Gerät gespeichert, angewendet; bleibt nach Neula
 });
 
 test('Excel laden; fehlerhafte Datei wird abgewiesen und ändert nichts', async () => {
-  const { seite, fehler, kontext } = await appOeffnen(browser, url);
+  const { seite, fehler, kontext } = await appOeffnen(browser, url, { daten: false });   // neues Gerät, ohne Datenpaket
   await seite.evaluate(() => openBetreiberdaten());
   // Fehlerhaft: Werte-Reihe zu kurz, unbekannter Leiter
   const falsch = testdaten();
@@ -146,7 +147,8 @@ test('Speichern als Excel und JSON; zurück zu Beispielwerten', async () => {
   await seite.waitForFunction(() => betreiberDaten.beispiel === true);
   const r = await seite.evaluate(() => ({ gespeichert: localStorage.getItem('dh_betreiberdaten'),
     name: document.getElementById('bd-name').textContent, auswahl: document.getElementById('preset-select').value }));
-  assert.deepEqual(r, { gespeichert: null, name: 'Beispielwerte – keine Vorgabe', auswahl: 'bsp_nfl_stcu50_cu107' });
+  // v7.4: ohne Datenpaket keine Kettenwerke — die Auswahl bleibt leer
+  assert.deepEqual(r, { gespeichert: null, name: 'Beispielwerte – keine Vorgabe', auswahl: '' });
   assert.equal(await sichtbar(seite, 'bd-hinweis'), true);
   // Vorlage: mit Beispielwerten heisst die Datei «betreiberdaten-vorlage»
   const [dlV] = await Promise.all([seite.waitForEvent('download'), seite.click('button[onclick="betreiberdatenSpeichern(\'xlsx\')"]')]);
@@ -198,6 +200,37 @@ test('Fenster Betreiberdaten: Menü, drei Sprachen ohne rohe Schlüssel, Esc sch
   assert.match(texte.it, /Dati del gestore/);
   await seite.keyboard.press('Escape');
   assert.equal(await seite.evaluate(() => document.getElementById('bd-modal').classList.contains('open')), false);
+  assert.deepEqual(fehler, []);
+  await kontext.close();
+});
+
+test('Ohne Datenpaket (v7.4): nur Einzelleiter Cu 95 · Beispiel; N-FL/R-FL ohne Kettenwerk mit Hinweis; Projekt mit anderem Leiter bleibt ladbar', async () => {
+  const { seite, fehler, kontext } = await appOeffnen(browser, url, { daten: false });
+  const r = await seite.evaluate(async () => {
+    const w = ms => new Promise(res => setTimeout(res, ms));
+    const o = id => [...document.getElementById(id).options].map(x => x.textContent.trim());
+    const start = { sys: sysMode, el: o('el-material-select'), ergebnis: !!calcState };
+    const nfl = {};
+    for (const s of ['nfl', 'rfl']) {
+      setSysMode(s); await w(80);
+      nfl[s] = { liste: o('preset-select'), rechnet: !!calcState, fehler: document.getElementById('error-box').textContent };
+    }
+    setSysMode('el'); await w(80);
+    const st = getProjectState(); st.fields['el-material-select'] = 'cu107'; setProjectState(st); await w(150);
+    const projekt = { wert: document.getElementById('el-material-select').value, liste: o('el-material-select'), rechnet: !!calcState };
+    return { start, nfl, projekt };
+  });
+  assert.equal(r.start.sys, 'el', 'Start beim Einzelleiter');
+  assert.deepEqual(r.start.el, ['Cu 95 mm² · Beispiel']);
+  assert.ok(r.start.ergebnis);
+  for (const s of ['nfl', 'rfl']) {
+    assert.deepEqual(r.nfl[s].liste, ['— Kettenwerke aus dem Datenpaket —']);
+    assert.equal(r.nfl[s].rechnet, false, `${s}: kein Ergebnis aus alten Feldwerten`);
+    assert.match(r.nfl[s].fehler, /aus dem Datenpaket/);
+  }
+  assert.equal(r.projekt.wert, 'cu107');
+  assert.deepEqual(r.projekt.liste, ['Cu 95 mm² · Beispiel', 'Cu 107 mm² – nicht im Datenpaket']);
+  assert.ok(r.projekt.rechnet);
   assert.deepEqual(fehler, []);
   await kontext.close();
 });

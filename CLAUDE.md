@@ -30,8 +30,11 @@ https://ivanperic84.github.io/Durchhang/ (wird aus `main` veröffentlicht).
   Siemens-Buch). `.gitignore` schliesst `*.xlsm`, `*.xlsx`, `*.pdf`, `Grundlagen SBB/` aus.
 - **Keine SBB-Betreiberdaten im Code** (seit v6.2, Entscheid des Nutzers): Reglagetabellen,
   Kettenwerk-Vorgaben, hf-Parameter und SBB-Dokumentnummern kommen nur aus der Datei, die in
-  der App geladen wird (`betreiberdaten.js`, Fenster «Betreiberdaten»). Ohne Datei rechnet die
-  App mit neutralen `BEISPIEL_DATEN`. SBB-Testfälle (27 Beispiele, 480 hf-Fälle, 288 Rechenfälle
+  der App geladen wird (`betreiberdaten.js`, Fenster «Betreiberdaten»). Ohne Datei zeigt die App
+  seit v7.4 nur den Einzelleiter Cu 95 als Beispiel (`BEISPIEL_DATEN`), keine Kettenwerke; die
+  Einzelleiter-Liste zeigt genau die Leiter des Pakets (Entscheid des Nutzers: «sonst verwirrt es»).
+  Die Tests laden standardmässig `tests/testdaten.js` (frühere Beispielwerte mit 4 Kettenwerken und
+  allen 14 Leitern, `beispiel: true`); `appOeffnen(…, { daten: false })` = neues Gerät ohne Paket. SBB-Testfälle (27 Beispiele, 480 hf-Fälle, 288 Rechenfälle
   mit SBB-Werten) und `sbb-daten.json` liegen nur lokal in `tests-sbb/` (ausgeschlossen,
   `npm run test:sbb`). Die Datei für den SharePoint liegt bei `Grundlagen SBB/sbb-daten.json` /
   `.xlsx`. Physikalische Leiterdaten (q, E, α, A) und Kettenwerk-Gewichte bleiben im Code.
@@ -77,8 +80,8 @@ https://ivanperic84.github.io/Durchhang/ (wird aus `main` veröffentlicht).
 
 ## Prüfen vor jedem Commit
 ```bash
-npm test                                   # Node-Tests (Stand: 70, alle grün)
-npm run test:browser                       # Browser (Stand: 106)
+npm test                                   # Node-Tests (Stand: 71, alle grün)
+npm run test:browser                       # Browser (Stand: 109)
 npm run test:sbb                           # nur lokal: SBB-Fälle (Node 42, Browser 12 inkl. 288 Rechenfälle)
 ```
 - Browser-Tests mit `timeout` starten (z. B. `timeout 900 …`); in Prüfskripten Playwright-

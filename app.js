@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.3.0';
+const APP_VERSION = 'v7.4.0';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -2946,12 +2946,17 @@ async function betreiberdatenEntfernen() {
 
 // Nach Laden/Entfernen: Tabellen neu einsetzen, Auswahl und Anzeige neu aufbauen
 function _betreiberdatenNeuAnwenden() {
+  const vorherOhneKw = !Object.keys(KETTENWERK_PRESETS).length;
   for (const k of Object.keys(_RGL_ORIGINAL)) delete _RGL_ORIGINAL[k];
   _betreiberdatenStart();
+  // stand die App nur mangels Kettenwerken beim Einzelleiter: mit dem neuen Paket zu N-FL
+  if (vorherOhneKw && sysMode === 'el' && betreiberDaten.kettenwerke.some(k => k.system === 'nfl')) { sysMode = 'nfl'; updateSysModeUI('nfl'); }
   _reglageAnpassungenAnwenden();
   if (sysMode === 'el') { elReglageHmaxOvr = null; elReglageLrefOvr = null; elMaterialChanged(); }
   else rebuildPresetDropdown(sysMode);
   bdHinweisAktualisieren();
+  elLeiterListe();
+  if (sysMode === 'el') elMaterialChanged();
   if (document.getElementById('reglage-modal')?.classList.contains('open')) { _rglKettenwerkeZeigen(); renderReglageElTable(); }
   berechnen();
 }
@@ -2981,9 +2986,10 @@ function closeReglageModal() { document.getElementById('reglage-modal').classLis
 function rebuildPresetDropdown(mode) {
   const sel = document.getElementById('preset-select');
   sel.innerHTML = `<option value="">${t('msg.kettenwerk.waehlen')}</option>`;
-  Object.entries(KETTENWERK_PRESETS)
-    .filter(([, p]) => p.sysMode === mode)
-    .forEach(([key, p]) => {
+  const _kw = Object.entries(KETTENWERK_PRESETS).filter(([, p]) => p.sysMode === mode);
+  // ohne Kettenwerke im Datenpaket: Platzhalter sagt, woher sie kommen
+  if (!_kw.length) sel.options[0].textContent = t('kw.aus.paket');
+  _kw.forEach(([key, p]) => {
       const opt = document.createElement('option');
       opt.value = key; opt.textContent = p.label;
       sel.appendChild(opt);
@@ -4567,6 +4573,7 @@ function _setProjectStateIntern(s) {
     activePresetRef = null; activePresetP = null;
     const matKey = flds['el-material-select'] ?? 'cu95';
     const elSel = document.getElementById('el-material-select');
+    elLeiterListe(matKey);   // nicht im Datenpaket: vorübergehend mit Hinweis
     if (elSel) elSel.value = matKey;
     document.getElementById('material-ts').value = matKey;
     const mat = MATERIALS[matKey];
@@ -6254,8 +6261,9 @@ function annahmenListe() {
   if (Object.keys(_reglageAngepasst || {}).length) add(t('ann.rgl.angepasst'), 'abw');
   if (!isEl) add(wearPct > 0 ? t('ann.fd.abg').replace('{p}', wearPct) : t('ann.fd.neu'), wearPct > 0 ? 'abw' : '');
   if (_nachweis.some(n => n.best)) add(minClearance > 0 ? t('ann.mindest').replace('{v}', fN(minClearance, 2)) : t('hind.mindest.fehlt'), minClearance > 0 ? '' : 'krit');
-  if (_nachweis.some(n => n.best)) add(lastfaelleAktiv
-    ? t('ann.lf.alle').replace('{n}', lastfaelle(lastfallEinst, sysMode).length) : t('ann.lf.aktuell'), lastfaelleAktiv ? '' : 'abw');
+  if (_nachweis.some(n => n.best)) add((lastfaelleAktiv
+    ? t('ann.lf.alle').replace('{n}', lastfaelle(lastfallEinst, sysMode).length) : t('ann.lf.aktuell'))
+    + (t3Nachweis() !== null ? ' ' + t('lf.plus.t3').replace('{t}', _tGrad(t3Nachweis())) : ''), lastfaelleAktiv ? '' : 'abw');
   add(`${t('pdf.quelle')}: ${betreiberdatenText()}`, betreiberDaten?.beispiel ? 'krit' : '');
   { const v = validierungText(); add(`${t('val.titel')}: ${v.text}`, v.art); }
   return L;
@@ -6340,6 +6348,15 @@ function berechnen() {
     errorBox.innerHTML = `${t('val.feld.L')}: ${t(isNaN(parseFloat(_spanFalsch.value)) ? 'val.fehlt' : 'val.positiv')}`;
     errorBox.classList.remove('hidden');
     _ergebnisVeraltet(true, _spanFalsch.id);
+    return;
+  }
+  // Keine Kettenwerke für N-FL / R-FL (ohne Datenpaket): nicht mit alten Feldwerten weiterrechnen.
+  // Gibt es Kettenwerke und ist keines gewählt, bleibt H wie bisher frei eingebbar.
+  if (sysMode !== 'el' && !document.getElementById('preset-select')?.value
+      && !Object.values(KETTENWERK_PRESETS).some(p => p.sysMode === sysMode)) {
+    errorBox.innerHTML = escHtml(t('kw.fehlt.paket'));
+    errorBox.classList.remove('hidden');
+    _ergebnisVeraltet(true, 'preset-select');
     return;
   }
   // [Schlüssel, Wert, muss > 0 sein]
@@ -7379,6 +7396,7 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
   });
 
   const drawnBoxes = [];
+  const mLabels = [];   // Bezeichnungen M1–M4 unter der Achse (Lage, damit sie sich nicht überdecken)
 
   function drawProbe(probeData) {
     const { xv, which, color, dotColor, px, clusterPrev, clusterIdx } = probeData;
@@ -7403,25 +7421,29 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     ctx.beginPath(); ctx.arc(px, cy(y2), 5, 0, Math.PI * 2);
     ctx.strokeStyle = 'white'; ctx.lineWidth = 1.5; ctx.stroke();
 
-    // Callout-Box: Richtung alternieren bei geclusterten Proben
+    // Schild am Punkt, zweizeilig: Durchhang (Δh bzw. f nach Bezug) und Höhe des Leiters.
+    // Die Bezeichnung M1–M4 steht unter der Achse (wie in der Zeichnung).
     const label = { probe1:'M1', probe2:'M2', probe3:'M3', probe4:'M4' }[which] ?? which;
-    ctx.font = `bold 14px ${DIAGRAMM_SCHRIFT}`;
-    const labelW = ctx.measureText(label).width;
-    // Höhe des Leiters am Messpunkt im Schild (statt Kacheln in der Übersicht)
+    const dhTxt = `${mpBezugKurz()} = ${distH1.toFixed(2)} m`;
+    ctx.font = `bold 12px ${DIAGRAMM_SCHRIFT}`;
+    const labelW = ctx.measureText(dhTxt).width;
     const _mitSok = getSokMumLeft() !== null || getSokMumRight() !== null;
     const hoeheTxt = `${y2.toFixed(2)} ${_mitSok ? t('dyn.ueber.mum') : 'm ' + t('dyn.ueber.sok')}`;
     ctx.font = `600 10px ${DIAGRAMM_SCHRIFT}`;
     const hoeheW = ctx.measureText(hoeheTxt).width;
     const boxW = Math.max(labelW, hoeheW) + 18;
-    const boxH = 38, gap = 8;
+    const boxH = 36, gap = 8;
 
+    // Nahe Messpunkte: Schild des linken Punkts nach links, des rechten nach rechts —
+    // sonst kreuzen sich die Schilder (jedes läge auf der Linie des anderen)
+    const passtRechts = (px + boxW + 16 + gap) <= (padL + plotW), passtLinks = px - boxW - gap >= padL;
+    const naechster = allProbes[allProbes.indexOf(probeData) + 1];
+    const nahRechts = !!naechster && Math.abs(naechster.px - px) < CLUSTER_PX;
     let onRight;
-    if (clusterIdx > 0) {
-      // Alternieren: letzter naher Probe entgegengesetzt
-      onRight = !clusterPrev[clusterPrev.length - 1].onRight;
-    } else {
-      onRight = (px + boxW + 16 + gap) <= (padL + plotW);
-    }
+    if (clusterIdx > 0 && !nahRechts) onRight = passtRechts || !passtLinks;
+    else if (nahRechts && clusterIdx === 0) onRight = !passtLinks;
+    else if (clusterIdx > 0) onRight = !clusterPrev[clusterPrev.length - 1].onRight;   // Mitte einer Gruppe
+    else onRight = passtRechts;
     probeData.onRight = onRight; // merken für nachfolgende Proben
 
     const bx = onRight ? px + gap : px - boxW - gap;
@@ -7447,18 +7469,31 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     ctx.fillStyle = DF.box; ctx.closePath(); ctx.fill();
 
     ctx.textAlign = 'left';
-    ctx.font = `bold 14px ${DIAGRAMM_SCHRIFT}`; ctx.fillStyle = dotColor;
-    ctx.fillText(label, bx + 8, by + 17);
+    ctx.font = `bold 12px ${DIAGRAMM_SCHRIFT}`; ctx.fillStyle = dotColor;
+    ctx.fillText(dhTxt, bx + 8, by + 16);
     ctx.font = `600 10px ${DIAGRAMM_SCHRIFT}`; ctx.fillStyle = DF.achse;
-    ctx.fillText(hoeheTxt, bx + 8, by + 31);
+    ctx.fillText(hoeheTxt, bx + 8, by + 29);
 
-    // Δh-Annotation: Seite gegenüber Callout, vertikal versetzt bei Cluster
+    // Bezeichnung M1–M4 unter der Achse «Horizontalabstand», in der Flucht der Messpunkt-Linie
+    {
+      ctx.font = `bold 11px ${DIAGRAMM_SCHRIFT}`;
+      const lw = ctx.measureText(label).width + 12, lh = 16, ly = padT + plotH + 23;
+      let lx = Math.min(Math.max(px - lw / 2, padL), padL + plotW - lw);
+      // nahe Messpunkte: Bezeichnung knapp neben die vorherige statt darüber
+      const vor = mLabels[mLabels.length - 1];
+      if (vor && lx < vor.x + vor.w + 2) lx = vor.x + vor.w + 2;
+      mLabels.push({ x: lx, w: lw });
+      ctx.fillStyle = dotColor;
+      ctx.beginPath(); ctx.roundRect(lx, ly, lw, lh, 8); ctx.fill();
+      ctx.fillStyle = DF.box; ctx.textAlign = 'center';
+      ctx.fillText(label, lx + lw / 2, ly + 12);
+      ctx.textAlign = 'left';
+    }
+
+    // Masslinie Bezug ↔ Leiter mit Pfeilen
     const refY  = cy(refD);
     const wireY = cy(y2);
     if (Math.abs(refY - wireY) > 4) {
-      const labelSide = onRight ? 'left' : 'right';
-      // Vertikaler Versatz für geclusterte Labels (je 14px)
-      const vmid = (refY + wireY) / 2 + clusterIdx * 14;
       ctx.setLineDash([3, 3]); ctx.strokeStyle = dotColor; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(px, refY); ctx.lineTo(px, wireY); ctx.stroke();
       ctx.setLineDash([]);
@@ -7467,23 +7502,7 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
       ctx.lineTo(px - 3.5, wireY + 6); ctx.lineTo(px + 3.5, wireY + 6); ctx.closePath(); ctx.fill();
       ctx.beginPath(); ctx.moveTo(px, refY + 1);
       ctx.lineTo(px - 3.5, refY - 6); ctx.lineTo(px + 3.5, refY - 6); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = dotColor; ctx.font = `bold 10px ${DIAGRAMM_SCHRIFT}`;
-      ctx.textAlign = labelSide === 'left' ? 'right' : 'left';
-      const dhTxt = `${mpBezugKurz()} = ${distH1.toFixed(2)} m`, dhW = ctx.measureText(dhTxt).width;
-      const dhX = px + (labelSide === 'left' ? -6 - dhW : 6);
-      // Überdeckt der Text eine Hindernis-Beschriftung, einen Δh-Text oder ein Messpunkt-Schild: Seite
-      // wechseln, sonst nach unten versetzen (innerhalb der Masslinie, max. 6 Schritte)
-      const trifft = (x, y) => [...textBoxen, ...drawnBoxes].some(b => x < b.x + b.w && x + dhW > b.x && y - 10 < b.y + b.h && y + 3 > b.y);
-      let tyDh = vmid + 4, txDh = dhX;
-      if (trifft(txDh, tyDh)) {
-        const xAnders = px + (labelSide === 'left' ? 6 : -6 - dhW);
-        if (!trifft(xAnders, tyDh)) txDh = xAnders;
-        else for (let k = 1; k <= 6 && trifft(txDh, tyDh); k++) tyDh = vmid + 4 + k * 13;
-      }
-      ctx.textAlign = 'left';
-      ctx.lineWidth = 3; ctx.strokeStyle = DF.hg1; ctx.lineJoin = 'round';
-      ctx.strokeText(dhTxt, txDh, tyDh); ctx.fillText(dhTxt, txDh, tyDh);
-      textBoxen.push({ x: txDh - 2, y: tyDh - 11, w: dhW + 4, h: 15 });
+      // Wert steht im Schild am Punkt (zweizeilig), nicht mehr an der Masslinie
     }
 
     drawnBoxes.push({ x: bx, y: by, w: boxW, h: boxH });
@@ -8017,8 +8036,15 @@ function updateAllMesspunkte() {
 // ist der kleinste Abstand zur Unterkante im Bereich von–bis.
 let lastfallEinst = (() => { try { return JSON.parse(localStorage.getItem('dh_lastfaelle')) || null; } catch { return null; } })();
 
+// T₃ für den Abstandsnachweis: nur wenn die Vergleichskurve eingeblendet ist
+const _tGrad = v => `${v < 0 ? '−' : v > 0 ? '+' : ''}${Math.abs(v)} °C`;
+function t3Nachweis() {
+  if (!showT3) return null;
+  const v = parseFloat(document.getElementById('temp3')?.value);
+  return isNaN(v) ? 80 : v;
+}
 function _lastfallText(f) {
-  const teile = [`${f.aktuell ? t('lf.aktuell') + ' ' : ''}${f.T < 0 ? '−' : f.T > 0 ? '+' : ''}${Math.abs(f.T)} °C`];
+  const teile = [`${f.t3 ? t('lf.t3') + ' ' : f.aktuell ? t('lf.aktuell') + ' ' : ''}${f.T < 0 ? '−' : f.T > 0 ? '+' : ''}${Math.abs(f.T)} °C`];
   if (f.zl > 0) teile.push(t('lf.eis.kurz').replace('{zl}', fN(f.zl, 0)));
   if (sysMode !== 'el') teile.push(f.abgenutzt ? t('lf.abgenutzt') : t('lf.neu'));
   return teile.join(', ');
@@ -8067,6 +8093,15 @@ function abstandsNachweis(liste, ov = {}, sokFn = null) {
     const x = L * i / 80, y = kurven.map(k => kettenY(k.c, x) + sokFn(x));
     return { x, min: Math.min(...y), max: Math.max(...y) };
   }) : null;
+  // Vergleichskurve T₃ (eingeblendet): zählt im Nachweis mit — nicht im Bereich der Lastfälle,
+  // sie ist im Diagramm als eigene Kurve gezeichnet
+  const T3 = t3Nachweis();
+  if (T3 !== null) {
+    try {
+      const r = rechneFall({ ...ov, T2: T3 });
+      if (r.oben) kurven.push({ f: { T: T3, zl: 0, abgenutzt: (ov.wearPct ?? wearPct) > 0, t3: true }, c: r.oben });
+    } catch (e) { _spur('Abstandsprüfung T3', e, 'debug'); }
+  }
   return liste.map(h => {
     // Einzelleiter: Hindernis unter dem Leiter (Leiter führt darüber hinweg) automatisch erkannt
     const unten = sysMode === 'el' && !!aktuell
@@ -8336,7 +8371,7 @@ function startDrag(e) {
     const i = +which.slice(2);
     if (probeSperre[i - 1]) { meldung(t('probe.gesperrt'), 'info', 2500); return; }
     drag = { which, startCY: y, startCX: x, startH: probeHWerte[i - 1], startX: _probeXs()[i - 1] };
-    canvas.style.cursor = 'move';
+    canvas.style.cursor = 'ns-resize';
     return;
   }
   if (which === 'h1' || which === 'h2') {
@@ -8375,7 +8410,7 @@ function moveDrag(e) {
 
   if (!drag) {
     const hit = hitTarget(x, y);
-    if (/^hp[1-4]$/.test(hit || ''))    canvas.style.cursor = 'move';
+    if (/^hp[1-4]$/.test(hit || ''))    canvas.style.cursor = 'ns-resize';
     else if (hit === 'h1' || hit === 'h2')   canvas.style.cursor = 'ns-resize';
     else if (['probe1','probe2','probe3','probe4'].includes(hit)) canvas.style.cursor = 'ew-resize';
     else if (inPlotArea(x, y))          canvas.style.cursor = 'crosshair';
@@ -8385,17 +8420,12 @@ function moveDrag(e) {
 
   const snap = v => Math.round(v / 0.1) * 0.1;
   if (/^hp[1-4]$/.test(drag.which)) {
-    // H-Punkt: Kote und Lage x im Raster 0.10 m; x bleibt zwischen den Nachbar-Messpunkten
-    const i = +drag.which.slice(2), xs = _probeXs();
+    // H-Punkt: nur senkrecht in der Flucht seines Messpunkts (x bleibt), Kote im Raster 0.10 m.
+    // Die Lage x ändert man am Messpunkt selbst (Linie ziehen oder x eingeben).
+    const i = +drag.which.slice(2);
     const hNeu = +snap(drag.startH - (y - drag.startCY) / view.scaleY).toFixed(2);
-    let xNeu = snap(Math.max(0, Math.min(calcState?.L ?? Infinity, drag.startX + (x - drag.startCX) / view.scaleX)));
-    const links = xs.slice(0, i - 1).filter(v => v !== null && v !== undefined);
-    const rechts = xs.slice(i).filter(v => v !== null && v !== undefined);
-    const lo = links.length ? Math.max(...links) + 0.1 : -Infinity, hi = rechts.length ? Math.min(...rechts) - 0.1 : Infinity;
-    if (lo <= hi) xNeu = Math.min(hi, Math.max(lo, xNeu));
-    xNeu = +xNeu.toFixed(2);
+    const xNeu = drag.startX;
     probeHWerte[i - 1] = hNeu;
-    xs[i - 1] = xNeu; _probeXsSetzen(xs);
     const hx = document.getElementById(`probe-h${i}`); if (hx) hx.value = hNeu.toFixed(2);
     berechnenEntprellt();
     tooltip.style.display = 'block';
@@ -8421,7 +8451,8 @@ function moveDrag(e) {
     else if (drag.which === 'probe3') probeX3 = rx;
     else probeX4 = rx;
     document.getElementById(elMap[drag.which]).value = rx.toFixed(2);
-    quickDraw();
+    // mit H-Punkt: Hindernis und Abstandsnachweis sofort mitführen
+    if (probeHWerte[+drag.which.slice(5) - 1] !== null) berechnenEntprellt(); else quickDraw();
     updateAllMesspunkte();
     tooltip.style.display = 'block';
     tooltip.style.left = (clientX - tooltip.offsetWidth / 2) + 'px';
@@ -8455,8 +8486,9 @@ function endDrag() {
   canvas.style.cursor = 'default';
   if (wasProbe) {
     _mpSortieren();
-    quickDraw();
+    berechnen();            // Hindernis (H-Punkte) und Nachweis an der neuen Stelle
     updateAllMesspunkte();
+    _triggerDrawingRebuild();
   } else {
     berechnen();
   }
@@ -8501,7 +8533,7 @@ function mpKontextmenue(i, clientX, clientY, py) {
     else if (aktion === 'loeschen') {
       const xs = _probeXs(); xs[i - 1] = null; _probeXsSetzen(xs);
       const f = document.getElementById(`probe-x${i}`); if (f) f.value = '';
-      quickDraw(); updateAllMesspunkte();
+      berechnen(); updateAllMesspunkte(); _triggerDrawingRebuild();
     }
   });
   // das öffnende Ereignis (contextmenu) folgt auf pointerdown: Beobachter sofort setzen
@@ -10237,7 +10269,7 @@ function _fotoSidebarSync() {
 
 // Ergebnis-Kurzfassung im Vollbild ausblenden — dort gehört der Platz der
 // Darstellung. Ausserhalb des Vollbilds richtet sich die Sichtbarkeit nach der
-// Ansicht: nur im Diagramm sichtbar (Zeichnung und Foto blenden result-card aus).
+// Ansicht: Diagramm, Zeichnung und Foto zeigen das Ergebnis gleich (es steht seit v7.0 in der Übersicht rechts).
 function _syncHighlightFsVisibility() {
   const hl = document.getElementById('highlight-card');
   if (!hl) return;
@@ -10298,7 +10330,7 @@ function setCanvasView(view) {
     zeigeElement(legend, false);
     zeigeElement(probeRo, false);  // Messpunkte im Foto-Modus ausblenden
     if (dragHint) dragHint.style.visibility = 'hidden';
-    zeigeElement(resultCard, false);
+    zeigeElement(resultCard, true);   // Übersicht rechts bleibt gleich (seit v7.0 steht das Ergebnis dort)
     const sokNote = document.getElementById('scale-sok-note');
     zeigeElement(sokNote, false);
     // Status wird jetzt als Overlay auf dem Canvas angezeigt (nicht im Banner)
@@ -10332,7 +10364,8 @@ function setCanvasView(view) {
   }
 
   if (isScale) {
-    zeigeElement(resultCard, false);
+    // Ergebnis bleibt sichtbar: seit v7.0 steht es in der Übersicht rechts (nicht mehr unter dem Diagramm)
+    zeigeElement(resultCard, true);
     const svg = buildScaleDrawingPage();
     if (!svg) return;
     if (svgCont) svgCont.innerHTML = svg;
@@ -12594,7 +12627,8 @@ function setLang(lang) {
 
   // Dynamisch erzeugte Inhalte neu aufbauen, damit sie die neue Sprache zeigen
   const _presetErste = document.querySelector('#preset-select option[value=""]');
-  if (_presetErste) _presetErste.textContent = t('msg.kettenwerk.waehlen');
+  if (_presetErste) _presetErste.textContent = t(Object.values(KETTENWERK_PRESETS).some(p => p.sysMode === sysMode) ? 'msg.kettenwerk.waehlen' : 'kw.aus.paket');
+  elLeiterListe();
   const _neuOpt = document.querySelector('#proj-group-sel option[value="__new__"]');
   if (_neuOpt) _neuOpt.textContent = t('ui.proj.neu');
   if (document.getElementById('projects-modal')?.classList.contains('open')) Projekte.renderProjectList();
@@ -12776,6 +12810,9 @@ rebuildSpanList();
 zeigeElement(document.getElementById('berechnungsart-row'), sysMode === 'nfl' || sysMode === 'el');
 _berechnungsartUI();
 injectCustomElMaterials();
+elLeiterListe();
+// Ohne Kettenwerke im Datenpaket (z. B. ohne Paket): mit dem Einzelleiter beginnen
+if (!betreiberDaten.kettenwerke.length) setSysMode('el');
 berechnen();
 // T2-Slider initialisieren + Farbe setzen
 { const v = (v => isNaN(v) ? 40 : v)(parseFloat(document.getElementById('temp2').value));
@@ -13148,6 +13185,27 @@ function saveCustomElMaterialsToStorage(list) {
   localStorage.setItem(EL_MAT_KEY, JSON.stringify(list));
 }
 
+// Einzelleiter-Liste: nur die Leiter aus dem Datenpaket (ohne Paket: Cu 95 als Beispiel).
+// Die physikalischen Leiterdaten stehen im Programm; das Paket gibt die Leiter frei. Ein Leiter,
+// der nicht freigegeben ist (z. B. aus einem älteren Projekt), bleibt vorübergehend mit Hinweis.
+var _elLeiterAlle;   // var ohne Startwert: wird schon beim Start (INIT, weiter oben) gefüllt
+function elLeiterListe(behalte) {
+  const sel = document.getElementById('el-material-select'); if (!sel) return;
+  if (!_elLeiterAlle) _elLeiterAlle = [...sel.options].filter(o => !o.dataset.custom).map(o => ({ v: o.value, txt: o.textContent }));
+  const frei = new Set(Object.keys(betreiberDaten?.einzelleiter?.leiter || {}));
+  const wert = behalte ?? sel.value;
+  [...sel.options].filter(o => !o.dataset.custom).forEach(o => o.remove());
+  const vor = sel.querySelector('option[data-custom]');
+  _elLeiterAlle.forEach(({ v, txt }) => {
+    const fremd = !frei.has(v);
+    if (fremd && v !== wert) return;
+    const o = new Option(fremd ? `${txt} – ${t('el.nicht.im.paket')}` : betreiberDaten?.beispiel ? `${txt} · ${t('el.beispiel')}` : txt, v);
+    if (fremd) o.dataset.fremd = '1';
+    sel.insertBefore(o, vor);
+  });
+  sel.value = wert;
+  if (sel.selectedIndex < 0) sel.selectedIndex = 0;
+}
 function injectCustomElMaterials() {
   const sel = document.getElementById('el-material-select');
   if (!sel) return;
@@ -13220,7 +13278,7 @@ async function resetCustomElMaterials() {
   localStorage.removeItem(EL_MAT_KEY);
   injectCustomElMaterials();
   const sel = document.getElementById('el-material-select');
-  if (sel) { sel.value = 'cu95'; elMaterialChanged(); }
+  if (sel) { elLeiterListe('cu95'); sel.value = 'cu95'; if (!sel.value) sel.selectedIndex = 0; elMaterialChanged(); }
   closeElMaterialModal();
 }
 
@@ -13492,7 +13550,8 @@ function eingabeparameterListe() {
   if (!isEl) add(t('ep.fd'), wearPct > 0 ? `${t('ep.abg')} ${wearPct} %` : t('ep.neu'), wearPct > 0 ? 'abw' : '');
   if (_nachweis.some(n => n.best)) {
     add(t('ep.mindest'), minClearance > 0 ? `${fN(minClearance, 2)} m` : t('ep.fehlt'), minClearance > 0 ? '' : 'krit');
-    add(t('ep.lf'), lastfaelleAktiv ? t('ep.lf.alle').replace('{n}', lastfaelle(lastfallEinst, sysMode).length) : t('ep.lf.aktuell'), lastfaelleAktiv ? '' : 'abw');
+    add(t('ep.lf'), (lastfaelleAktiv ? t('ep.lf.alle').replace('{n}', lastfaelle(lastfallEinst, sysMode).length) : t('ep.lf.aktuell'))
+      + (t3Nachweis() !== null ? ' ' + t('lf.plus.t3').replace('{t}', _tGrad(t3Nachweis())) : ''), lastfaelleAktiv ? '' : 'abw');
   }
   add(t('info.daten'), betreiberdatenText(), (!betreiberDaten || betreiberDaten.beispiel) ? 'krit' : '');
   { const v = validierungText(); add(t('val.titel'), v.text, v.art); }
@@ -13780,6 +13839,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.4', '2026-11-30', ['Ohne Datenpaket nur noch der Einzelleiter Cu 95 als Beispiel; alle Kettenwerke und weiteren Leiter kommen aus dem Datenpaket (Einzelleiter-Liste = Leiter des Pakets; ältere Projekte bleiben ladbar). Abstandsnachweis berücksichtigt die eingeblendete Vergleichskurve T₃. H-Punkte nur senkrecht ziehbar; beim Verschieben eines Messpunkts wandern Hindernis und Nachweis sofort mit. Übersicht rechts bleibt beim Wechsel zur Zeichnung vollständig (Ergebnis, Eingabeparameter, Werte). Diagramm: Bezeichnung M1–M4 unter der Achse, am Punkt zweizeilig Δh bzw. f und Höhe; Schilder naher Messpunkte kreuzen sich nicht mehr.', 'Sans paquet de données, seul le conducteur simple Cu 95 reste comme exemple ; toutes les caténaires et les autres conducteurs proviennent du paquet de données (liste des conducteurs simples = conducteurs du paquet ; les anciens projets restent chargeables). La vérification de distance tient compte de la courbe de comparaison T₃ affichée. Points H déplaçables uniquement à la verticale ; en déplaçant un point de mesure, obstacle et vérification suivent immédiatement. L’aperçu à droite reste complet en passant au dessin (résultat, paramètres d’entrée, valeurs). Diagramme : désignation M1–M4 sous l’axe, au point sur deux lignes Δh ou f et hauteur ; les encadrés de points de mesure proches ne se croisent plus.', 'Senza pacchetto dati resta solo il conduttore singolo Cu 95 come esempio; tutte le catenarie e gli altri conduttori provengono dal pacchetto dati (elenco dei conduttori singoli = conduttori del pacchetto; i progetti precedenti restano caricabili). La verifica della distanza considera la curva di confronto T₃ visualizzata. Punti H trascinabili solo in verticale; spostando un punto di misura, ostacolo e verifica seguono subito. La panoramica a destra resta completa passando al disegno (risultato, parametri di input, valori). Diagramma: designazione M1–M4 sotto l’asse, sul punto su due righe Δh o f e altezza; i riquadri di punti di misura vicini non si incrociano più.']],
   ['v7.3', '2026-11-30', ['Erste Schritte und Handbuch Kap. 0: Schema der Oberfläche mit Nummern und Unternummern (1 Kopfzeile … 5 Statuszeile) und Erklärung jedes Bereichs; Vorgehen von links nach rechts; Hinweis auf markierte Startwerte.', 'Premiers pas et manuel chap. 0 : schéma de l’interface avec numéros et sous-numéros (1 en-tête … 5 ligne d’état) et explication de chaque zone ; démarche de gauche à droite ; remarque sur les valeurs initiales marquées.', 'Primi passi e manuale cap. 0: schema dell’interfaccia con numeri e sottonumeri (1 intestazione … 5 riga di stato) e spiegazione di ogni zona; procedura da sinistra a destra; nota sui valori iniziali contrassegnati.']],
   ['v7.2', '2026-11-29', ['Erste Schritte: eine Seite für neue Benutzer im Menü «Mehr», druckbar als PDF; beim ersten Start einmal ein Hinweis. Rechtsklick auf einen Messpunkt im Diagramm: Löschen, Sperren, H-Punkt an der Stelle setzen. Zeichnung: passt die Überhöhung nicht aufs Blatt, nennen Legende und Massstab V die wirksame Überhöhung (Hinweis «wirksam …×»). Auswahl «Bezug» zurückhaltend grau.', 'Premiers pas : une page pour les nouveaux utilisateurs dans le menu « Plus », imprimable en PDF ; au premier démarrage, un avis unique. Clic droit sur un point de mesure dans le diagramme : supprimer, verrouiller, placer le point H à cet endroit. Dessin : si l’exagération ne tient pas sur la feuille, la légende et l’échelle V indiquent l’exagération effective (avis « effectif …× »). Sélection « Référence » discrète en gris.', 'Primi passi: una pagina per i nuovi utenti nel menu «Altro», stampabile in PDF; al primo avvio un avviso unico. Clic destro su un punto di misura nel diagramma: eliminare, bloccare, posizionare il punto H in quel punto. Disegno: se l’esagerazione non sta sul foglio, legenda e scala V indicano l’esagerazione effettiva (avviso «effettiva …×»). Selezione «Riferimento» discreta in grigio.']],
   ['v7.1.2', '2026-11-29', ['Projekte: Auswahl «→ Projekt» gleich hoch wie die Knöpfe daneben; Prüfung, dass jede Eingabe die Anzeige sofort nachführt. H-Punkte: Masslinie wieder bis zum Leiter, Schild im Diagramm verschiebbar (Doppelklick: zurück), Höhenschild am Stützpunkt über der Schraffur.', 'Projets : la sélection « → Projet » a la même hauteur que les boutons voisins ; contrôle que chaque saisie met l’affichage à jour immédiatement. Points H : cote de nouveau jusqu’au conducteur, encadré déplaçable dans le diagramme (double-clic : retour), étiquette de hauteur au support au-dessus des hachures.', 'Progetti: la selezione «→ Progetto» ha la stessa altezza dei pulsanti accanto; verifica che ogni immissione aggiorni subito la visualizzazione. Punti H: quota di nuovo fino al conduttore, riquadro spostabile nel diagramma (doppio clic: ritorno), etichetta di altezza al sostegno sopra il tratteggio.']],

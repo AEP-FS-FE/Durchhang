@@ -1,6 +1,7 @@
 // Tests für betreiberdaten.js und xlsx.js — Dateiformat, Prüfung, Excel ↔ JSON,
 // Übernahme in die Programmtabellen. Nur mit neutralen Beispielwerten.
 'use strict';
+const { TESTDATEN } = require('./testdaten.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const zlib = require('zlib');
@@ -8,12 +9,13 @@ const BD = require('../betreiberdaten.js');
 const { xlsxLesen, xlsxSchreiben } = require('../xlsx.js');
 
 const kopie = o => JSON.parse(JSON.stringify(o));
-const MATS = ['cu95', 'cu107', 'cu150', 'stcu50', 'stcu92', 'aldrey300'];
+// Leiter der App (Auswahl Einzelleiter in index.html) — die Testdaten geben alle frei
+const MATS = ['cu95', 'cu107', 'cu150', 'cu240', 'cu300', 'cusn95', 'stcu50', 'stcu92', 'bziii50', 'aldrey240', 'aldrey300', 'aldrey400', 'aldrey550', 'alum191'];
 const KOMBIS = ['stcu50_cu107', 'stcu92_cu107', 'stcu92_cu150'];
 const PRUEF = { leiter: k => MATS.includes(k), kombination: (ts, fd) => KOMBIS.includes(ts + '_' + fd) };
 
 test('Beispielwerte sind gültig und als Beispiel markiert', () => {
-  const { daten, fehler } = BD.bdPruefen(BD.BEISPIEL_DATEN, PRUEF);
+  const { daten, fehler } = BD.bdPruefen(TESTDATEN, PRUEF);
   assert.deepEqual(fehler, []);
   assert.equal(daten.beispiel, true);
   assert.ok(daten.kettenwerke.some(k => k.system === 'nfl' && k.starr));
@@ -22,7 +24,7 @@ test('Beispielwerte sind gültig und als Beispiel markiert', () => {
 });
 
 test('Prüfung meldet verständliche Fehler', () => {
-  const roh = kopie(BD.BEISPIEL_DATEN);
+  const roh = kopie(TESTDATEN);
   roh.format = 'etwas';
   roh.stand = '31.10.2024';
   roh.einzelleiter.leiter.unbekannt = { varianten: [{ werte: null }] };
@@ -39,7 +41,7 @@ test('Prüfung meldet verständliche Fehler', () => {
 });
 
 test('Excel-Mappe: Schreiben und Lesen ergibt dieselben Daten', async () => {
-  const a = BD.bdPruefen(BD.BEISPIEL_DATEN, PRUEF).daten;
+  const a = BD.bdPruefen(TESTDATEN, PRUEF).daten;
   const bytes = xlsxSchreiben(BD.bdZuBlaettern(a));
   assert.equal(bytes[0], 0x50); assert.equal(bytes[1], 0x4B);      // ZIP
   const blaetter = await xlsxLesen(bytes);
@@ -86,7 +88,7 @@ test('Excel-Mappe eines Tabellenprogramms: komprimiert, geteilte Texte, Datum, F
 });
 
 test('Excel-Datum und Schweizer Datum werden als JJJJ-MM-TT übernommen', () => {
-  const blaetter = BD.bdZuBlaettern(BD.bdPruefen(BD.BEISPIEL_DATEN, PRUEF).daten);
+  const blaetter = BD.bdZuBlaettern(BD.bdPruefen(TESTDATEN, PRUEF).daten);
   const info = blaetter.Info;
   const zeile = info.findIndex(z => z[0] === 'Stand (JJJJ-MM-TT)');
   info[zeile][1] = 45596;                                              // Excel-Zahl für 31.10.2024
@@ -96,12 +98,13 @@ test('Excel-Datum und Schweizer Datum werden als JJJJ-MM-TT übernommen', () => 
 });
 
 test('Übernahme in die Programmtabellen: Reglage, Varianten, Kettenwerke', () => {
-  const daten = BD.bdPruefen(BD.BEISPIEL_DATEN, PRUEF).daten;
+  const daten = BD.bdPruefen(TESTDATEN, PRUEF).daten;
   const MATERIALS = Object.fromEntries(MATS.map(k => [k, { name: k, q: 1, H_reglage: 999, reglage_note: 'alt' }]));
   const PRESETS = { alt: { label: 'alt' } };
   BD.bdAnwenden(daten, MATERIALS, PRESETS);
   // alte Werte entfernt, Leiter ohne Tabelle ohne Reglagefelder
-  assert.equal(MATERIALS.cu107.H_reglage, undefined);
+  assert.equal(MATERIALS.cu107.H_reglage ?? null, null);   // im Paket ohne Werte: kein Reglagewert (Basiskraft)
+  assert.equal(MATERIALS.cu107.H_reglage_table, undefined);
   assert.equal(PRESETS.alt, undefined);
   // Einzelleiter mit zwei Varianten: erste Variante oben, H_reglage = Wert bei +10 °C
   const cu95 = MATERIALS.cu95, v0 = daten.einzelleiter.leiter.cu95.varianten[0];
@@ -131,9 +134,9 @@ test('Bezeichnung mit Stand', () => {
 });
 
 test('Validierung: freiwilliger Verweis auf das V&V-Dossier, Excel hin und zurück, Versionsvergleich', () => {
-  const ohne = BD.bdPruefen(BD.BEISPIEL_DATEN);
+  const ohne = BD.bdPruefen(TESTDATEN);
   assert.equal(ohne.daten.validierung, null, 'ohne Abschnitt: keine Validierung');
-  const roh = { ...BD.BEISPIEL_DATEN, validierung: { dokument: 'V&V-Dossier Muster', stand: '2026-11-29', app_version: '7.0.9',
+  const roh = { ...TESTDATEN, validierung: { dokument: 'V&V-Dossier Muster', stand: '2026-11-29', app_version: '7.0.9',
     ergebnis: 'alle Prüfungen bestanden', ablage: 'Ablage X', pruefungen: [{ datum: '2025-05-26', text: 'Vergleich mit Vorversion' }] } };
   const r = BD.bdPruefen(roh);
   assert.deepEqual(r.fehler, []);
@@ -143,6 +146,16 @@ test('Validierung: freiwilliger Verweis auf das V&V-Dossier, Excel hin und zurü
   assert.equal(BD.bdValidierungVeraltet(r.daten, 'v7.0.9'), false);
   assert.equal(BD.bdValidierungVeraltet(r.daten, 'v7.1.0'), true);
   assert.equal(BD.bdValidierungVeraltet(r.daten, 'v7.0.8'), false);
-  const falsch = BD.bdPruefen({ ...BD.BEISPIEL_DATEN, validierung: { stand: '29.11.2026', app_version: 'neu' } });
+  const falsch = BD.bdPruefen({ ...TESTDATEN, validierung: { stand: '29.11.2026', app_version: 'neu' } });
   assert.ok(falsch.fehler.some(f => /Dokument/.test(f)) && falsch.fehler.some(f => /Stand/.test(f)) && falsch.fehler.some(f => /App-Version/.test(f)));
+});
+
+test('Ohne Datenpaket (v7.4): Beispielwerte nur Einzelleiter Cu 95, keine Kettenwerke — alles Weitere kommt aus dem Paket', () => {
+  const { daten, fehler } = BD.bdPruefen(BD.BEISPIEL_DATEN, PRUEF);
+  assert.deepEqual(fehler, []);
+  assert.equal(daten.beispiel, true);
+  assert.deepEqual(Object.keys(daten.einzelleiter.leiter), ['cu95']);
+  assert.equal(daten.kettenwerke.length, 0);
+  // die Testdaten (bis v7.3 eingebaut) bleiben vollständig für die Tests
+  assert.equal(TESTDATEN.kettenwerke.length, 4);
 });
