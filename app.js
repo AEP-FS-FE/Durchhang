@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.4.1';
+const APP_VERSION = 'v7.4.2';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -8211,10 +8211,22 @@ function sokEintragen() {
   setTimeout(() => el.focus({ preventScroll: true }), 300);
 }
 
+// H-Punkt, der im Kontextmenü ohne SOK gewählt wurde: { i, hRel } (Höhe über SOK) — wird gesetzt,
+// sobald die SOK in m ü. M. eingetragen ist (Kote = SOK an der Stelle x + Höhe über SOK)
+var _hPendent = null;
 // Ergebnis der H-Punkte (ohne die Eingabefelder neu aufzubauen)
 function _hindernisErgebnisse() {
   _hZeileStatus();
   const hasSok = getSokMumLeft() !== null || getSokMumRight() !== null;
+  if (_hPendent && hasSok) {
+    const { i, hRel } = _hPendent; _hPendent = null;
+    const x = _probeXs()[i - 1], L = getActiveSpan(), l = getSokMumLeft() ?? getSokMumRight(), r = getSokMumRight() ?? getSokMumLeft();
+    if (x !== null && x !== undefined && !probeSperre[i - 1]) {
+      const kote = +(Math.round((l + (r - l) * x / L + hRel) / 0.1) * 0.1).toFixed(2);
+      setProbeH(i, kote); _mpAnzeigen();
+      meldung(t('mp.km.h.gesetzt').replace('{n}', i).replace('{h}', kote.toFixed(2)), 'erfolg', 5000);
+    }
+  }
   const liste = _hindernisseAngezeigt();
   const sokHw = document.getElementById('hind-sok-fehlt');
   if (sokHw) zeigeElement(sokHw, !hasSok && liste.length > 0);
@@ -8513,11 +8525,13 @@ function mpKontextmenue(i, clientX, clientY, py) {
   mpKontextZu();
   const gesperrt = !!probeSperre[i - 1];
   const hNeu = +(Math.round((view.yHi - (py - view.padT) / view.scaleY) / 0.1) * 0.1).toFixed(2);
+  const mitSok = getSokMumLeft() !== null || getSokMumRight() !== null;   // ohne SOK: Höhe über SOK, keine Kote
   const m = document.createElement('div'); m.id = 'mp-kontext'; m.className = 'kopf-menu'; m.setAttribute('role', 'menu');
   const eintrag = (aktion, text, svg, aus = false) => `<button class="share-item" type="button" role="menuitem" data-aktion="${aktion}"${aus ? ' disabled' : ''}>${svg}<span>${text}</span></button>`;
   const ico = d => `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   m.innerHTML = `<div class="mp-kontext-kopf">M${i}</div>`
-    + eintrag('h', `${t('mp.km.h')} <span class="mp-kontext-wert">H${i} ${hNeu.toFixed(2)}</span>`, ico('<path d="M3 4h10M8 7v6M5.5 10.5L8 13l2.5-2.5"/>'), gesperrt)
+    + eintrag('h', `${t('mp.km.h')} <span class="mp-kontext-wert">${mitSok ? `H${i} ${hNeu.toFixed(2)}` : `${hNeu.toFixed(2)} m ${t('dyn.ueber.sok')}`}</span>`, ico('<path d="M3 4h10M8 7v6M5.5 10.5L8 13l2.5-2.5"/>'), gesperrt)
+    + (mitSok || gesperrt ? '' : `<div class="mp-kontext-hinweis">${escHtml(t('mp.km.sok.fehlt'))}</div>`)
     + eintrag('sperren', t(gesperrt ? 'mp.km.entsperren' : 'mp.km.sperren'), ico('<rect x="3" y="7" width="10" height="7.5" rx="1.5"/>' + (gesperrt ? '<path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0"/>' : '<path d="M5.2 7V5a2.8 2.8 0 0 1 5.4-1"/>')))
     + '<div class="kopf-menu-trenner" role="separator"></div>'
     + eintrag('loeschen', t('mp.km.loeschen'), ico('<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 9h5.8l.6-9"/>'), gesperrt);
@@ -8529,6 +8543,12 @@ function mpKontextmenue(i, clientX, clientY, py) {
     const b = ev.target.closest('button[data-aktion]'); if (!b || b.disabled) return;
     const aktion = b.dataset.aktion; mpKontextZu();
     if (aktion === 'sperren') messpunktSperren(i);
+    else if (aktion === 'h' && !mitSok) {
+      // H-Punkte brauchen Koten (m ü. M.): zur SOK springen, H-Punkt nach der Eingabe an dieser Stelle setzen
+      _hPendent = { i, hRel: hNeu };
+      meldung(t('mp.km.sok.hinweis').replace('{n}', i), 'info', 7000);
+      sokEintragen();
+    }
     else if (aktion === 'h') { setProbeH(i, hNeu); _mpAnzeigen(); }
     else if (aktion === 'loeschen') {
       const xs = _probeXs(); xs[i - 1] = null; _probeXsSetzen(xs);
@@ -13839,6 +13859,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.4.2', '2026-11-30', ['Rechtsklick «H-Punkt hier setzen» ohne SOK m ü. M.: Höhe über SOK, Hinweis und Sprung zur SOK-Eingabe; nach der Eingabe setzt die App den H-Punkt an der gewählten Stelle. Fenster «Betreiberdaten»: Einleitung nennt die Regel ohne Datenpaket. Lizenz mit Ziffer «Herausgabe und Verantwortung». Die Validierung gilt für alle 7.4.x (Hinweis erst bei neuer Nebenversion).', 'Clic droit « Placer le point H ici » sans DRS en m s.n.m. : hauteur au-dessus du DRS, remarque et saut vers la saisie du DRS ; après la saisie, l’application place le point H à l’endroit choisi. Fenêtre « Données de l’exploitant » : l’introduction indique la règle sans paquet de données. Licence avec chiffre « Édition et responsabilité ». La validation s’applique à toutes les 7.4.x (remarque seulement à partir d’une nouvelle version secondaire).', 'Clic destro «Posizionare qui il punto H» senza PRF in m s.l.m.: altezza sopra il PRF, avviso e salto all’immissione del PRF; dopo l’immissione l’app posiziona il punto H nel punto scelto. Finestra «Dati del gestore»: l’introduzione indica la regola senza pacchetto dati. Licenza con cifra «Pubblicazione e responsabilità». La validazione vale per tutte le 7.4.x (avviso solo da una nuova versione secondaria).']],
   ['v7.4.1', '2026-11-30', ['Lizenzhinweis: © 2026 SBB AG, alle Rechte vorbehalten — Quellcode öffentlich einsehbar, keine Open-Source-Lizenz (Datei LICENSE, Fusszeile, Versionsprotokoll, Handbuch, PDF). Fenster «Betreiberdaten»: Angaben zur Validierung brechen um statt abgeschnitten zu werden.', 'Mention de licence : © 2026 CFF SA, tous droits réservés — code source consultable publiquement, pas de licence open source (fichier LICENSE, pied de page, journal des versions, manuel, PDF). Fenêtre « Données de l’exploitant » : les indications de validation passent à la ligne au lieu d’être coupées.', 'Nota di licenza: © 2026 FFS SA, tutti i diritti riservati — codice sorgente consultabile pubblicamente, nessuna licenza open source (file LICENSE, piè di pagina, registro delle versioni, manuale, PDF). Finestra «Dati del gestore»: le indicazioni sulla validazione vanno a capo invece di essere tagliate.']],
   ['v7.4', '2026-11-30', ['Ohne Datenpaket nur noch der Einzelleiter Cu 95 als Beispiel; alle Kettenwerke und weiteren Leiter kommen aus dem Datenpaket (Einzelleiter-Liste = Leiter des Pakets; ältere Projekte bleiben ladbar). Abstandsnachweis berücksichtigt die eingeblendete Vergleichskurve T₃. H-Punkte nur senkrecht ziehbar; beim Verschieben eines Messpunkts wandern Hindernis und Nachweis sofort mit. Übersicht rechts bleibt beim Wechsel zur Zeichnung vollständig (Ergebnis, Eingabeparameter, Werte). Diagramm: Bezeichnung M1–M4 unter der Achse, am Punkt zweizeilig Δh bzw. f und Höhe; Schilder naher Messpunkte kreuzen sich nicht mehr.', 'Sans paquet de données, seul le conducteur simple Cu 95 reste comme exemple ; toutes les caténaires et les autres conducteurs proviennent du paquet de données (liste des conducteurs simples = conducteurs du paquet ; les anciens projets restent chargeables). La vérification de distance tient compte de la courbe de comparaison T₃ affichée. Points H déplaçables uniquement à la verticale ; en déplaçant un point de mesure, obstacle et vérification suivent immédiatement. L’aperçu à droite reste complet en passant au dessin (résultat, paramètres d’entrée, valeurs). Diagramme : désignation M1–M4 sous l’axe, au point sur deux lignes Δh ou f et hauteur ; les encadrés de points de mesure proches ne se croisent plus.', 'Senza pacchetto dati resta solo il conduttore singolo Cu 95 come esempio; tutte le catenarie e gli altri conduttori provengono dal pacchetto dati (elenco dei conduttori singoli = conduttori del pacchetto; i progetti precedenti restano caricabili). La verifica della distanza considera la curva di confronto T₃ visualizzata. Punti H trascinabili solo in verticale; spostando un punto di misura, ostacolo e verifica seguono subito. La panoramica a destra resta completa passando al disegno (risultato, parametri di input, valori). Diagramma: designazione M1–M4 sotto l’asse, sul punto su due righe Δh o f e altezza; i riquadri di punti di misura vicini non si incrociano più.']],
   ['v7.3', '2026-11-30', ['Erste Schritte und Handbuch Kap. 0: Schema der Oberfläche mit Nummern und Unternummern (1 Kopfzeile … 5 Statuszeile) und Erklärung jedes Bereichs; Vorgehen von links nach rechts; Hinweis auf markierte Startwerte.', 'Premiers pas et manuel chap. 0 : schéma de l’interface avec numéros et sous-numéros (1 en-tête … 5 ligne d’état) et explication de chaque zone ; démarche de gauche à droite ; remarque sur les valeurs initiales marquées.', 'Primi passi e manuale cap. 0: schema dell’interfaccia con numeri e sottonumeri (1 intestazione … 5 riga di stato) e spiegazione di ogni zona; procedura da sinistra a destra; nota sui valori iniziali contrassegnati.']],
