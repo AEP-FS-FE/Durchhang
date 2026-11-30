@@ -80,7 +80,7 @@ https://ivanperic84.github.io/Durchhang/ (wird aus `main` veröffentlicht).
 
 ## Prüfen vor jedem Commit
 ```bash
-npm test                                   # Node-Tests (Stand: 71, alle grün)
+npm test                                   # Node-Tests (Stand: 72, alle grün)
 npm run test:browser                       # Browser (Stand: 109)
 npm run test:sbb                           # nur lokal: SBB-Fälle (Node 42, Browser 12 inkl. 288 Rechenfälle)
 ```

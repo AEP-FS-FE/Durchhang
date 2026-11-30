@@ -904,7 +904,7 @@ test('Fusszeile: ohne «Statikteam», Version aus APP_VERSION', async () => {
     version: APP_VERSION,
     irgendwo: document.documentElement.innerHTML.includes('Statikteam'),
   }));
-  assert.equal(r.fuss, `Fachentwicklung FS · © 2026 · ${r.version}`);
+  assert.equal(r.fuss, `© 2026 SBB AG · Fachentwicklung FS · Alle Rechte vorbehalten · ${r.version}`);   // v7.4.1: Lizenzhinweis
   assert.equal(r.irgendwo, false);
   assert.deepEqual(fehler, []);
   await kontext.close();

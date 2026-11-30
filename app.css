@@ -2909,3 +2909,9 @@ details.gleitet { overflow: hidden; }
 .us-nr { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem; height: 1rem; padding: 0 .25rem;
   border: 1.2px solid var(--primary); border-radius: 999px; color: var(--primary); font-size: .62rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .us-nr.us-haupt { min-width: 1.15rem; height: 1.15rem; padding: 0; margin-right: .35rem; background: var(--primary); color: var(--on-acc); border-color: var(--primary); font-size: .7rem; vertical-align: -.15rem; }
+
+/* Validierung im Fenster «Betreiberdaten»: lange Angaben umbrechen statt abschneiden */
+.bd-val-tab { table-layout: fixed; }
+.bd-val-tab td, .info-tab.bd-val-tab td:last-child { white-space: normal; overflow-wrap: anywhere; vertical-align: top; text-align: left; }
+.info-tab.bd-val-tab td:last-child { padding-left: .5rem; }
+.bd-val-tab td:first-child { width: 8.5rem; color: var(--muted); }

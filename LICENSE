@@ -1,0 +1,23 @@
+Durchhang N-FL / R-FL / Einzelleiter (Web-App)
+© 2026 SBB AG, Fachentwicklung FS. Alle Rechte vorbehalten.
+
+Der Quellcode dieser Web-App ist öffentlich einsehbar. Dies ist keine
+Open-Source-Lizenz. Die Nutzung ist nur für Projekte der SBB AG bzw. in ihrem
+Auftrag gestattet. Weitergabe, Veränderung, Vervielfältigung oder Nutzung für
+Dritte sind nur mit schriftlicher Bewilligung der SBB AG zulässig.
+
+Die App enthält keine Betreiberdaten. Reglagetabellen und weitere Vorgaben
+werden als separates Datenpaket bezogen und unterliegen den internen
+Regelungen der SBB AG.
+
+Bestandteile Dritter:
+- Schrift «Inter» (Ordner fonts/), © The Inter Project Authors,
+  SIL Open Font License 1.1.
+
+---
+
+© 2026 SBB AG (CFF / FFS), Fachentwicklung FS. Tous droits réservés / Tutti i
+diritti riservati. Code source consultable publiquement, sans licence open
+source ; utilisation réservée aux projets des CFF ou pour leur compte. /
+Codice sorgente consultabile pubblicamente, senza licenza open source; uso
+riservato ai progetti delle FFS o per loro conto.
