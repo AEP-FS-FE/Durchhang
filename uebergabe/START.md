@@ -12,8 +12,8 @@ Stand: 27. November 2026 · App-Version **v6.0.3** · alles auf `main`
 
 | Was | Wo |
 |---|---|
-| Programm (Quelle) | GitHub: https://github.com/ivanperic84/Durchhang – Zweig **main** = aktueller Stand |
-| Laufende App | https://ivanperic84.github.io/Durchhang/ (wird automatisch aus `main` veröffentlicht) |
+| Programm (Quelle) | GitHub: https://github.com/AEP-FS-FE/Durchhang – Zweig **main** = aktueller Stand |
+| Laufende App | https://aep-fs-fe.github.io/Durchhang/ (wird automatisch aus `main` veröffentlicht) |
 | Arbeitsregeln für Claude | `CLAUDE.md` – Claude liest sie bei jedem Start automatisch |
 | Ausführliche Übergabe | `docs/UEBERGABE.md` (Fachlogik, Entscheidungen, Verlauf, Offenes) |
 | Lokaler Ordner | `~/projekte/Durchhang` (WSL Ubuntu) – im Windows-Explorer `\\wsl.localhost\Ubuntu\home\ivan_peric\projekte\claude-code-test` |
@@ -61,7 +61,7 @@ Account wechseln: in Claude `/logout`, danach `/login`.
 **Erste Nachricht (einfach einfügen):**
 
 > Hallo! Wir arbeiten weiter an der App «Durchhang» (dieses Repository, GitHub
-> ivanperic84/Durchhang, App auf GitHub Pages). Lies zuerst `CLAUDE.md`,
+> AEP-FS-FE/Durchhang, App auf GitHub Pages). Lies zuerst `CLAUDE.md`,
 > `docs/UEBERGABE.md` und `uebergabe/START.md` vollständig – dort stehen Regeln,
 > Fachlogik, Entscheidungen und offene Punkte. Aktueller Stand: v6.0.3 auf `main`, alle
 > Tests grün (Node 89, Browser 72). Bitte: immer auf Deutsch, einfach erklären (ich

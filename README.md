@@ -3,7 +3,7 @@
 Web-App zur Berechnung von Durchhang und Zugkraft von Fahrleitungen und Einzelleitern
 mit Temperatureinfluss und Zusatzlast.
 
-**App öffnen:** https://fachentwicklung-fs.github.io/Durchhang/
+**App öffnen:** https://aep-fs-fe.github.io/Durchhang/
 (Microsoft Edge oder Google Chrome; über das Symbol in der Adresszeile installierbar, danach auch ohne Netz nutzbar)
 
 Herausgeber: **Fachentwicklung FS**

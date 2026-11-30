@@ -19,7 +19,7 @@ ohne Rückfragen zur Vorgeschichte weiterarbeiten. Die Kurzregeln stehen in `CLA
 > `~/projekte/Durchhang` in WSL Ubuntu). Der Ordner `uebergabe/` gehört nicht zur App
 > und darf auf Wunsch des Nutzers wieder gelöscht werden.
 
-1. Repo `ivanperic84/Durchhang` ist eingebunden? Sonst muss der Nutzer im neuen Account
+1. Repo `AEP-FS-FE/Durchhang` (Organisation der Einheit AEP-FS-FE, bis 30.11.2026 `ivanperic84/Durchhang`) ist eingebunden? Sonst muss der Nutzer im neuen Account
    GitHub verbinden (claude.ai → Einstellungen → Connectors/GitHub) und der Claude-GitHub-App
    Zugriff auf das Repo geben.
 2. `main` ist der aktuelle Stand (siehe Versionsverlauf unten). Arbeitszweig von `main` aus anlegen bzw.

@@ -1,7 +1,14 @@
-# Umzug des Repositorys zu «fachentwicklung-fs»
+# Umzug des Repositorys zur Organisation «AEP-FS-FE»
 
-Ziel: Code, Verlauf und App liegen unter **fachentwicklung-fs** statt unter dem persönlichen Konto.
-Der Link der App wird danach **https://fachentwicklung-fs.github.io/Durchhang/**.
+Erledigt am 30.11.2026. Code, Verlauf und App liegen unter der Organisation **AEP-FS-FE**
+(Kürzel der Einheit) statt unter dem persönlichen Konto.
+
+| | Vorher | Neu |
+|---|---|---|
+| Repository | github.com/ivanperic84/Durchhang | **https://github.com/AEP-FS-FE/Durchhang** |
+| App | ivanperic84.github.io/Durchhang | **https://aep-fs-fe.github.io/Durchhang/** |
+
+GitHub leitet das alte Repository automatisch weiter, den alten App-Link aber **nicht**.
 
 ---
 
@@ -9,77 +16,42 @@ Der Link der App wird danach **https://fachentwicklung-fs.github.io/Durchhang/**
 
 | Begriff | Bedeutung |
 |---|---|
-| **Konto (Account)** | Ein Benutzer mit eigenem Login. GitHub erlaubt pro Person grundsätzlich ein kostenloses persönliches Konto. |
-| **Organisation** | Ein «Firmenkonto» ohne eigenes Login. Es wird von einem oder mehreren persönlichen Konten verwaltet (Besitzer). Ideal für eine Fachstelle: mehrere Verantwortliche, kein Personenname im Link. |
-| **Repository (Repo)** | Der Ordner mit dem Code und seinem ganzen Verlauf. |
-| **Übertragen (Transfer)** | Verschiebt ein Repo samt Verlauf, Pull Requests und Einstellungen zu einem anderen Konto. |
-| **GitHub Pages** | Veröffentlicht die App aus dem Zweig `main` unter `<konto>.github.io/<repo>/`. |
-| **README** | Die Startseite des Repos: was die App ist, wo sie läuft, welche Lizenz gilt. |
-| **LICENSE** | Die Lizenzdatei. GitHub erkennt sie und zeigt sie oben rechts im Repo an («Other» = eigene Lizenz). |
+| **Organisation** | «Firmenkonto» ohne eigenes Login. Verwaltet wird sie von persönlichen Konten mit der Rolle **Owner**. Kein Personenname im Link. |
+| **Owner** | Hat volle Kontrolle: Mitglieder, Rechte, Einstellungen. Mindestens zwei Owner sichern den Fortbestand. |
+| **Plan «Free»** | Kostenlos. Für ein öffentliches Repository reicht er vollständig (Pages, Tests, Schutz von `main`). |
+| **«My personal account»** | Gewählt beim Anlegen: normale Nutzungsbedingungen von GitHub. Die Firmen-Bedingungen im Namen der SBB AG lassen sich später in den Einstellungen annehmen (braucht eine Vollmacht). |
+| **Übertragen (Transfer)** | Verschiebt ein Repo samt Verlauf, Pull Requests und Einstellungen. |
+| **GitHub Pages** | Veröffentlicht die App aus dem Zweig `main`. |
+| **LICENSE** | Lizenzdatei; GitHub zeigt sie im Repo an («Other» = eigene Lizenz, alle Rechte vorbehalten). |
 
----
+Der Name «fachentwicklung-fs» war durch das gleichnamige Funktionskonto belegt (Namen gibt es bei GitHub
+nur einmal). Das Konto wird für das Repository nicht mehr gebraucht.
 
-## Schritt 1 – «fachentwicklung-fs» in eine Organisation umwandeln (empfohlen)
+## Was eingestellt ist
 
-Sie haben ein zweites persönliches Konto angelegt. Besser ist eine Organisation: GitHub sieht ein
-kostenloses Konto pro Person vor, und eine Organisation kann mehrere Besitzer haben (Fortbestand).
-Die Umwandlung ist einmalig und behält den Namen.
+Im Repo **AEP-FS-FE/Durchhang** › **Settings**:
 
-1. Mit **fachentwicklung-fs** anmelden.
-2. Oben rechts Profilbild › **Settings** › links **Organizations** › **Turn fachentwicklung-fs into an organization**.
-3. Als Besitzer **ivanperic84** eintragen, Plan **Free** wählen, bestätigen.
-4. Danach meldet man sich nur noch mit **ivanperic84** an; die Organisation erscheint dort unter «Your organizations».
+1. **Pages:** «Deploy from a branch», Zweig **main**, Ordner **/ (root)** (vom alten Repo übernommen).
+2. **General › Features:** Wikis, Issues, Discussions und Projects **aus** (öffentliche Fehlermeldungen
+   könnten interne Angaben enthalten; Rückmeldungen per E-Mail).
+3. **Rules › Rulesets › «main schützen»:** Änderungen an `main` nur über einen Pull Request, kein
+   Überschreiben des Verlaufs (force push), `main` kann nicht gelöscht werden.
+4. **About:** Beschreibung «Durchhang N-FL / R-FL / Einzelleiter – Web-App (Fachentwicklung FS)»,
+   Website https://aep-fs-fe.github.io/Durchhang/.
+5. **Actions:** unverändert; die Tests laufen bei jedem Pull Request.
 
-> Wollen Sie lieber das zweite Konto behalten, geht Schritt 2 trotzdem. Dann muss das Konto die Übertragung
-> annehmen, und Sie sollten ivanperic84 im neuen Repo als Mitarbeiter einladen.
+## Noch selbst zu erledigen
 
-## Schritt 2 – Leeres Repo löschen und das bestehende übertragen
-
-Ein Repo mit gleichem Namen darf am Ziel nicht schon existieren. Die Übertragung behält den ganzen
-Verlauf, alle Pull Requests (#1–#86) und die Einstellungen.
-
-1. Das leere Repo **fachentwicklung-fs/durchhang** löschen: Repo › **Settings** › ganz unten
-   **Delete this repository** (Namen zur Bestätigung eintippen).
-2. Mit **ivanperic84** das Repo **ivanperic84/Durchhang** öffnen › **Settings** › **General** › ganz unten
-   **Transfer ownership** › neuer Besitzer **fachentwicklung-fs** › bestätigen.
-3. Der Name bleibt **Durchhang** (grosses D) — passt zur Kennung der App (`manifest.json`).
-
-> Der alte Link `ivanperic84.github.io/Durchhang` funktioniert danach nicht mehr (GitHub leitet
-> Pages-Links nicht weiter). Projekte und Datenpaket sind im Browser pro Adresse gespeichert:
-> eigene Projekte vorher mit «Datei › Export» sichern und danach unter der neuen Adresse importieren.
-
-## Schritt 3 – Einstellungen im neuen Repo
-
-Im Repo **fachentwicklung-fs/Durchhang** › **Settings**:
-
-1. **Pages:** Source «Deploy from a branch», Branch **main**, Ordner **/ (root)** › Save.
-   Nach wenigen Minuten läuft die App unter https://fachentwicklung-fs.github.io/Durchhang/
-2. **General › Features:** **Wikis**, **Issues**, **Discussions** und **Projects** ausschalten
-   (öffentliche Fehlermeldungen könnten interne Angaben enthalten; Rückmeldungen per E-Mail).
-3. **Branches › Add branch ruleset** (oder «branch protection rule») für **main**:
-   «Require a pull request before merging», «Block force pushes».
-4. **Actions › General:** «Allow all actions» belassen (die Tests laufen bei jedem Pull Request).
-5. **Startseite des Repos › Zahnrad bei «About»:**
-   - Description: «Durchhang N-FL / R-FL / Einzelleiter – Web-App (Fachentwicklung FS)»
-   - Website: https://fachentwicklung-fs.github.io/Durchhang/
-   - Die Lizenz zeigt GitHub automatisch an (Datei `LICENSE`).
-6. **Organisation › People:** eine zweite verantwortliche Person als **Owner** einladen (Fortbestand).
-7. **Profil der Organisation:** Anzeigename «Fachentwicklung FS», kein Personenname.
-
-## Schritt 4 – Was Claude danach erledigt
-
-Sagen Sie Claude: «Umzug erledigt». Dann:
-
-- lokalen Arbeitsordner mit dem neuen Repo verbinden (`git remote`);
-- neuen Link in `CLAUDE.md`, `docs/UEBERGABE.md`, `uebergabe/START.md`, README, Anleitung «Erste Schritte»
-  und Infoschreiben eintragen; Kommentar in `manifest.json` anpassen;
-- prüfen, dass die App unter dem neuen Link läuft und die Tests auf GitHub grün sind.
+- **Organisation › People:** 1–2 Kollegen als **Owner** einladen (eigene GitHub-Konten, z. B. mit
+  SBB-Adresse).
+- **Organisation › Settings › Authentication security:** «Require two-factor authentication» einschalten,
+  sobald alle Mitglieder die Zwei-Faktor-Anmeldung eingerichtet haben.
+- **Profil der Organisation:** Anzeigename «Fachentwicklung FS», Kontakt `fs-statik@sbb.ch`.
+- Eigene Projekte, die unter dem alten Link im Browser gespeichert sind, mit «Datei › Export» sichern und
+  unter dem neuen Link importieren; dort das Datenpaket einmal neu laden (Speicher gilt pro Adresse).
 
 ## Gut zu wissen
 
 - **Ihr Name im Verlauf:** Die bisherigen Commits tragen weiterhin Ihren Namen als Autor; im Link, in der
-  README und auf der Startseite steht er nicht. Ein Verlauf ganz ohne Namen ginge nur mit einem neuen,
-  leeren Verlauf (Kopie ohne Geschichte) — dann gingen Pull Requests und Nachvollziehbarkeit verloren.
-  Empfehlung: Verlauf behalten.
+  README und auf der Startseite steht er nicht.
 - **Später ins SBB-Repository:** derselbe Ablauf (Übertragung oder Kopie); der Link ändert sich dann erneut.
-  Deshalb das Infoschreiben erst nach dem endgültigen Umzug verschicken oder den Link dort kurz halten.
