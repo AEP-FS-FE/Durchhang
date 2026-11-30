@@ -2867,9 +2867,8 @@ details.gleitet { overflow: hidden; }
 .proj-det-knoepfe .proj-move-sel:hover { border-color: var(--primary); color: var(--primary); }
 
 /* ══ Erste Schritte ══ */
-#es-modal .es-karte { max-width: 620px; }
+#es-modal .es-karte { max-width: 820px; }
 .es-intro { margin: 0 0 var(--sp-3, .75rem); color: var(--text2); font-size: var(--fs-s); }
-.es-bild { display: block; width: 100%; max-width: 420px; height: auto; margin: 0 auto var(--sp-4, 1rem); color: var(--muted); }
 .es-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3, .75rem); }
 .es-liste li { display: flex; gap: .7rem; align-items: flex-start; }
 .es-liste strong { font-size: var(--fs-s); color: var(--text); font-weight: 600; }
@@ -2891,3 +2890,22 @@ details.gleitet { overflow: hidden; }
 .canvas-card #mp-bezug:hover, .canvas-card #mp-bezug:focus-visible { color: var(--primary) !important; }
 /* Überhöhung: Hinweis, wenn die gewählte Überhöhung nicht aufs Blatt passt */
 #vex-wirksam { white-space: nowrap; color: var(--muted); font-size: var(--fs-xs); }
+
+/* ══ Schema der Oberfläche (Handbuch Kap. 0, Erste Schritte) ══ */
+.es-zwischen { margin: var(--sp-4, 1rem) 0 var(--sp-2, .5rem); font-size: var(--fs-s); font-weight: 600; color: var(--text); }
+.us-hinweise p { margin: 0 0 var(--sp-2, .5rem); font-size: var(--fs-xs); color: var(--text2); line-height: 1.5; }
+.us-hinweise strong { color: var(--text); }
+.us-start { display: flex; gap: .5rem; align-items: flex-start; padding: .45rem .6rem; border: 1px solid var(--hinweis); border-radius: var(--r-2); }
+.us-punkt { flex: none; width: 7px; height: 7px; margin-top: .35rem; border-radius: 50%; background: var(--hinweis); }
+.us-figur { margin: var(--sp-3, .75rem) 0; }
+.us-bild { display: block; width: 100%; height: auto; color: var(--text2); }
+.us-figur figcaption { margin-top: .3rem; font-size: var(--fs-xs); color: var(--muted); }
+.us-legende { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--sp-3, .75rem) var(--sp-4, 1rem); }
+.us-gruppe .us-kopf { margin: 0 0 .3rem; font-size: var(--fs-xs); color: var(--text2); line-height: 1.45; }
+.us-gruppe .us-kopf strong { color: var(--text); margin-right: .2rem; }
+.us-gruppe dl { margin: 0; display: grid; gap: .3rem; }
+.us-gruppe dt { font-size: var(--fs-xs); font-weight: 600; color: var(--text); display: flex; align-items: center; gap: .4rem; }
+.us-gruppe dd { margin: .05rem 0 0 2.15rem; font-size: var(--fs-xs); color: var(--text2); line-height: 1.45; }
+.us-nr { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem; height: 1rem; padding: 0 .25rem;
+  border: 1.2px solid var(--primary); border-radius: 999px; color: var(--primary); font-size: .62rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.us-nr.us-haupt { min-width: 1.15rem; height: 1.15rem; padding: 0; margin-right: .35rem; background: var(--primary); color: var(--on-acc); border-color: var(--primary); font-size: .7rem; vertical-align: -.15rem; }

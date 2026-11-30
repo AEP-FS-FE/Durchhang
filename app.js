@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.2.0';
+const APP_VERSION = 'v7.3.0';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -567,6 +567,7 @@ function _hbAbbKopie(orig) {
   return kopie;
 }
 function _hbAbbildungen() {
+  try { _hbUiSchemaFuellen(); } catch (e) { _spur('Handbuch-Schema', e); }
   const spaeter = [];
   document.querySelectorAll('#hb-text figure.hb-abb[data-abb]').forEach(fig => {
     const art = HB_ABB[fig.dataset.abb];
@@ -13779,6 +13780,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.3', '2026-11-30', ['Erste Schritte und Handbuch Kap. 0: Schema der Oberfläche mit Nummern und Unternummern (1 Kopfzeile … 5 Statuszeile) und Erklärung jedes Bereichs; Vorgehen von links nach rechts; Hinweis auf markierte Startwerte.', 'Premiers pas et manuel chap. 0 : schéma de l’interface avec numéros et sous-numéros (1 en-tête … 5 ligne d’état) et explication de chaque zone ; démarche de gauche à droite ; remarque sur les valeurs initiales marquées.', 'Primi passi e manuale cap. 0: schema dell’interfaccia con numeri e sottonumeri (1 intestazione … 5 riga di stato) e spiegazione di ogni zona; procedura da sinistra a destra; nota sui valori iniziali contrassegnati.']],
   ['v7.2', '2026-11-29', ['Erste Schritte: eine Seite für neue Benutzer im Menü «Mehr», druckbar als PDF; beim ersten Start einmal ein Hinweis. Rechtsklick auf einen Messpunkt im Diagramm: Löschen, Sperren, H-Punkt an der Stelle setzen. Zeichnung: passt die Überhöhung nicht aufs Blatt, nennen Legende und Massstab V die wirksame Überhöhung (Hinweis «wirksam …×»). Auswahl «Bezug» zurückhaltend grau.', 'Premiers pas : une page pour les nouveaux utilisateurs dans le menu « Plus », imprimable en PDF ; au premier démarrage, un avis unique. Clic droit sur un point de mesure dans le diagramme : supprimer, verrouiller, placer le point H à cet endroit. Dessin : si l’exagération ne tient pas sur la feuille, la légende et l’échelle V indiquent l’exagération effective (avis « effectif …× »). Sélection « Référence » discrète en gris.', 'Primi passi: una pagina per i nuovi utenti nel menu «Altro», stampabile in PDF; al primo avvio un avviso unico. Clic destro su un punto di misura nel diagramma: eliminare, bloccare, posizionare il punto H in quel punto. Disegno: se l’esagerazione non sta sul foglio, legenda e scala V indicano l’esagerazione effettiva (avviso «effettiva …×»). Selezione «Riferimento» discreta in grigio.']],
   ['v7.1.2', '2026-11-29', ['Projekte: Auswahl «→ Projekt» gleich hoch wie die Knöpfe daneben; Prüfung, dass jede Eingabe die Anzeige sofort nachführt. H-Punkte: Masslinie wieder bis zum Leiter, Schild im Diagramm verschiebbar (Doppelklick: zurück), Höhenschild am Stützpunkt über der Schraffur.', 'Projets : la sélection « → Projet » a la même hauteur que les boutons voisins ; contrôle que chaque saisie met l’affichage à jour immédiatement. Points H : cote de nouveau jusqu’au conducteur, encadré déplaçable dans le diagramme (double-clic : retour), étiquette de hauteur au support au-dessus des hachures.', 'Progetti: la selezione «→ Progetto» ha la stessa altezza dei pulsanti accanto; verifica che ogni immissione aggiorni subito la visualizzazione. Punti H: quota di nuovo fino al conduttore, riquadro spostabile nel diagramma (doppio clic: ritorno), etichetta di altezza al sostegno sopra il tratteggio.']],
   ['v7.1.1', '2026-11-29', ['Lastfälle (N-FL): H zeigt die Zugkraft im Tragseil wie im Ergebnis (vorher Tragseil + Fahrdraht).', 'Cas de charge (LC N) : H indique la traction du câble porteur comme dans le résultat (avant : câble porteur + fil de contact).', 'Casi di carico (LC N): H mostra il tiro della fune portante come nel risultato (prima: fune portante + filo di contatto).']],
@@ -14441,25 +14443,11 @@ function _lfHTs(k) { return (k?.z?.c2 && k.c === k.z.c2_vem) ? k.z.c2.H : k.c.H;
 
 // ══ Erste Schritte (Menü «Mehr», einmaliger Hinweis beim ersten Start, druckbar) ══
 const ES_SCHRITTE = [1, 2, 3, 4, 5, 6];
-function _esBild() {
-  // schematischer Aufbau der App, einfarbig
-  return `<svg class="es-bild" viewBox="0 0 360 120" role="img" aria-label="${escHtml(t('es.bild'))}">
-    <rect x="1" y="1" width="358" height="118" rx="6" fill="none" stroke="currentColor" stroke-opacity=".35"/>
-    <rect x="1" y="1" width="358" height="16" rx="6" fill="currentColor" fill-opacity=".06"/>
-    <rect x="8" y="24" width="80" height="88" rx="4" fill="currentColor" fill-opacity=".05" stroke="currentColor" stroke-opacity=".35"/>
-    <rect x="96" y="24" width="168" height="88" rx="4" fill="none" stroke="currentColor" stroke-opacity=".35"/>
-    <rect x="272" y="24" width="80" height="88" rx="4" fill="currentColor" fill-opacity=".05" stroke="currentColor" stroke-opacity=".35"/>
-    ${[38, 50, 62, 74].map(y => `<rect x="16" y="${y}" width="${y % 24 ? 52 : 64}" height="5" rx="2" fill="currentColor" fill-opacity=".25"/>`).join('')}
-    <path d="M106 52 Q180 104 254 52" fill="none" stroke="currentColor" stroke-width="1.6"/>
-    ${[38, 50, 62, 74].map(y => `<rect x="280" y="${y}" width="${y % 24 ? 48 : 60}" height="5" rx="2" fill="currentColor" fill-opacity=".25"/>`).join('')}
-    <text x="48" y="104" text-anchor="middle" font-size="9" fill="currentColor">${escHtml(t('es.bild.eingabe'))}</text>
-    <text x="180" y="104" text-anchor="middle" font-size="9" fill="currentColor">${escHtml(t('es.bild.ansicht'))}</text>
-    <text x="312" y="104" text-anchor="middle" font-size="9" fill="currentColor">${escHtml(t('es.bild.uebersicht'))}</text>
-  </svg>`;
-}
 function _esInhalt(druck = false) {
   return `<p class="es-intro">${escHtml(t('es.intro'))}</p>
-    ${_esBild()}
+    <h3 class="es-zwischen">${escHtml(t('us.titel'))}</h3>
+    ${uiSchemaHtml()}
+    <h3 class="es-zwischen">${escHtml(t('es.schritte'))}</h3>
     <ol class="es-liste">${ES_SCHRITTE.map(n => `<li><span class="es-nr" aria-hidden="true">${n}</span><div><strong>${escHtml(t(`es.s${n}.t`))}</strong>
       <p>${escHtml(t(`es.s${n}.x`))}</p>${n === 1 && !druck ? `<button type="button" class="proj-btn es-link" onclick="document.getElementById('es-modal').classList.remove('open');openBetreiberdaten()">${escHtml(t('es.s1.knopf'))}</button>` : ''}</div></li>`).join('')}</ol>
     <p class="es-fuss">${escHtml(t('es.fuss'))}</p>`;
@@ -14484,10 +14472,15 @@ function ersteSchritteOeffnen() {
   m.classList.add('open');
 }
 function ersteSchritteDrucken() {
-  const stil = `<style>.es-intro{margin:0 0 4mm}.es-bild{display:block;width:110mm;margin:0 0 5mm;color:#333}
-    .es-liste{list-style:none;padding:0;margin:0}.es-liste li{display:flex;gap:4mm;margin:0 0 4mm;break-inside:avoid}
+  const stil = `<style>.es-intro{margin:0 0 3mm}.es-zwischen{font-size:11pt;margin:5mm 0 2mm;break-after:avoid}
+    .us-hinweise p{margin:0 0 2mm}.us-start{display:flex;gap:2mm;padding:2mm 3mm;border:1px solid #a07a2c;border-radius:2mm}.us-punkt{flex:none;width:2mm;height:2mm;margin-top:1.2mm;border-radius:50%;background:#a07a2c}
+    .us-figur{margin:3mm 0;break-inside:avoid}.us-bild{display:block;width:100%;color:#333}.us-figur figcaption{font-size:8pt;color:#666}
+    .us-legende{columns:2;column-gap:6mm;font-size:8pt;line-height:1.35}.us-gruppe{break-inside:avoid;margin:0 0 3mm}.us-kopf{margin:0 0 1mm}.us-gruppe dl{margin:0}.us-gruppe dt{font-weight:600;margin-top:1mm}.us-gruppe dd{margin:0 0 0 9mm}
+    .us-nr{display:inline-block;min-width:7mm;text-align:center;border:1px solid #4a5cb8;border-radius:3mm;color:#4a5cb8;font-size:7pt;font-weight:700;margin-right:1.5mm}.us-haupt{background:#4a5cb8;color:#fff;min-width:4.5mm}
+    h1{break-after:avoid}
+    .es-liste{list-style:none;padding:0;margin:0}.es-liste li{display:flex;gap:3mm;margin:0 0 2mm;break-inside:avoid;font-size:9.5pt}
     .es-nr{flex:none;width:7mm;height:7mm;border:1px solid #333;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600}
-    .es-liste p{margin:1mm 0 0}.es-fuss{margin-top:6mm;color:#555;font-size:.9em}</style>`;
+    .es-liste p{margin:.5mm 0 0}.es-fuss{margin-top:3mm;color:#555;font-size:.9em}</style>`;
   // eigenes Druckfenster ohne Vermerk «Beispielwerte» (Anleitung, keine Berechnung)
   const win = window.open('', '_blank');
   if (!win) { meldung(t('msg.popup.blockiert'), 'warnung'); return; }
@@ -14506,3 +14499,82 @@ async function ersteSchritteStartHinweis() {
   if (ja) ersteSchritteOeffnen();
 }
 window.addEventListener('load', () => setTimeout(ersteSchritteStartHinweis, 250));
+
+// ══ Schema der Oberfläche mit Nummern (Handbuch Kap. 0 und «Erste Schritte») ══
+// Einfarbig gezeichnet (currentColor), Nummern in der Akzentfarbe; Beschriftung in der gewählten Sprache.
+const US_GRUPPEN = [['1', ['1.1', '1.2', '1.3', '1.4', '1.5', '1.6']], ['2', ['2.1', '2.2', '2.3', '2.4', '2.5', '2.6']],
+  ['3', ['3.1', '3.2', '3.3', '3.4', '3.5']], ['4', ['4.1', '4.2', '4.3', '4.4']], ['5', []]];
+function _uiSchemaSvg() {
+  const e = s => escHtml(String(s));
+  const AK = 'fill:var(--primary,#4a5cb8)', HG = 'fill:var(--card,#fff)';
+  const txt = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 10}"${o.b ? ' font-weight="600"' : ''}${o.a ? ` text-anchor="${o.a}"` : ''} fill="currentColor"${o.op ? ` fill-opacity="${o.op}"` : ''}>${e(s)}</text>`;
+  const box = (x, y, w, h, o = {}) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.r ?? 3}" fill="currentColor" fill-opacity="${o.f ?? 0}" stroke="currentColor" stroke-opacity="${o.s ?? .3}"/>`;
+  const feld = (x, y, w, punkt) => box(x, y, w, 12, { f: punkt ? .07 : 0 }) + (punkt ? `<circle cx="${x + 6}" cy="${y + 6}" r="2" style="fill:var(--hinweis,#a07a2c)"/>` : '');
+  const strich = (x, y, w, op = .22) => `<rect x="${x}" y="${y}" width="${w}" height="4" rx="2" fill="currentColor" fill-opacity="${op}"/>`;
+  const nr = (x, y, n) => {   // Hauptnummer: gefüllter Kreis; Unternummer: Pille mit Rand
+    if (!n.includes('.')) return `<circle cx="${x}" cy="${y}" r="10" style="${AK}"/><text x="${x}" y="${y + 4}" font-size="11" font-weight="700" text-anchor="middle" style="${HG}">${n}</text>`;
+    return `<rect x="${x - 12}" y="${y - 7}" width="24" height="14" rx="7" style="${HG};stroke:var(--primary,#4a5cb8)" stroke-width="1.2"/><text x="${x}" y="${y + 3.5}" font-size="8.5" font-weight="700" text-anchor="middle" style="${AK}">${n}</text>`;
+  };
+  const pfeil = (x, y) => `<path d="M${x - 4} ${y - 6}l6 6-6 6" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  let s = `<svg class="us-bild" viewBox="0 0 720 432" role="img" aria-label="${e(t('us.bild'))}">`;
+  s += box(.5, .5, 719, 431, { r: 8, s: .35 });
+  // 1 Kopfzeile
+  s += `<line x1="0" y1="40" x2="720" y2="40" stroke="currentColor" stroke-opacity=".25"/>` + nr(16, 20, '1') + txt(34, 24, 'Durchhang', { fs: 12, b: true });
+  [['1.1', 'us.1.1.t', 352], ['1.2', 'us.1.2.t', 414], ['1.3', 'us.1.3.t', 482], ['1.4', 'us.1.4.t', 544], ['1.5', 'us.1.5.t', 610], ['1.6', 'us.1.6.t', 676]]
+    .forEach(([n, k, x]) => { s += txt(x, 15, n === '1.6' ? 'DE FR IT' : t(k), { fs: 9.5, a: 'middle', op: .8 }) + nr(x, 29, n); });
+  // 2 Eingabe
+  s += box(10, 50, 220, 340, { r: 6 }) + nr(24, 64, '2') + txt(40, 68, t('us.2.t'), { b: true });
+  const karte = (n, y, h, titel) => box(18, y, 204, h, { s: .18 }) + nr(34, y + 11, n) + txt(52, y + 15, titel, { fs: 9.5, b: true, op: .85 });
+  s += karte('2.1', 78, 92, t('us.2.1.t')) + [26, 92, 158].map(x => box(x, 98, 60, 12, { f: .05 })).join('') + txt(56, 107, 'EL', { fs: 7.5, a: 'middle', op: .6 })
+    + txt(122, 107, 'R-FL', { fs: 7.5, a: 'middle', op: .6 }) + txt(188, 107, 'N-FL', { fs: 7.5, a: 'middle', op: .6 })
+    + box(26, 116, 188, 13) + strich(32, 120.5, 90) + box(26, 135, 188, 12, { f: .05 }) + box(26, 152, 188, 12, { f: .05 });
+  s += karte('2.2', 176, 44, t('us.2.2.t')) + feld(26, 199, 90, true) + feld(124, 199, 90, true) + txt(40, 208, 'T₁', { fs: 8, op: .7 }) + txt(138, 208, 'T₂', { fs: 8, op: .7 });
+  s += karte('2.3', 226, 54, t('us.2.3.t')) + box(26, 245, 188, 12, { f: .05 }) + feld(26, 262, 188, true) + txt(40, 271, 'L', { fs: 8, op: .7 });
+  s += karte('2.4', 286, 56, t('us.2.4.t')) + feld(26, 305, 90, true) + feld(124, 305, 90, true) + txt(40, 314, 'h₁', { fs: 8, op: .7 }) + txt(138, 314, 'h₂', { fs: 8, op: .7 })
+    + strich(26, 328, 150, .15);
+  s += box(18, 348, 204, 16, { s: .18 }) + nr(34, 356, '2.5') + txt(52, 360, t('us.2.5.t'), { fs: 9.5, b: true, op: .85 });
+  s += box(18, 368, 204, 16, { s: .18 }) + nr(34, 376, '2.6') + txt(52, 380, t('us.2.6.t'), { fs: 9.5, b: true, op: .85 }) + feld(150, 370, 64, false);
+  s += pfeil(237, 220);
+  // 3 Ansicht
+  s += box(244, 50, 232, 340, { r: 6 }) + nr(258, 64, '3') + txt(274, 68, t('us.3.t'), { b: true });
+  s += txt(282, 88, t('canvas.title'), { fs: 8.5, b: true, a: 'middle', op: .85 }) + `<line x1="262" y1="92" x2="302" y2="92" style="stroke:var(--primary,#4a5cb8)" stroke-width="2"/>`
+    + strich(312, 84, 34, .25) + strich(354, 84, 34, .25) + nr(406, 86, '3.1');
+  s += box(424, 56, 34, 12) + box(462, 56, 10, 12) + nr(441, 79, '3.2');
+  s += box(252, 100, 216, 194, { s: .2 });
+  for (let i = 1; i < 4; i++) s += `<line x1="${252 + i * 54}" y1="100" x2="${252 + i * 54}" y2="294" stroke="currentColor" stroke-opacity=".08"/>`;
+  s += `<path d="M264 124 Q360 300 456 124 L456 124 Q360 250 264 124Z" fill="currentColor" fill-opacity=".07"/>`
+    + `<path d="M264 124 Q360 240 456 124" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.2" stroke-dasharray="5 4"/>`
+    + `<path d="M264 124 Q360 262 456 124" fill="none" style="stroke:var(--primary,#4a5cb8)" stroke-width="2"/>`
+    + `<circle cx="264" cy="124" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="456" cy="124" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/>`
+    + nr(440, 278, '3.3');
+  s += [262, 312, 362].map(x => `<circle cx="${x}" cy="306" r="2.5" fill="currentColor" fill-opacity=".45"/>` + strich(x + 6, 304, 32, .2)).join('') + box(420, 299, 40, 12) + nr(440, 322, '3.4');
+  s += [252, 306, 360, 414].map((x, i) => box(x, 336, 50, 13) + txt(x + 5, 345.5, 'M' + (i + 1), { fs: 7.5, b: true, op: .7 })).join('') + nr(358, 365, '3.5')
+    + [252, 306].map((x, i) => txt(x + 5, 380, 'H' + (i + 1), { fs: 7.5, op: .6 })).join('');
+  s += pfeil(483, 220);
+  // 4 Übersicht
+  s += box(490, 50, 220, 340, { r: 6 }) + nr(504, 64, '4') + txt(520, 68, t('us.4.t'), { b: true });
+  s += box(498, 78, 204, 48, { f: .05, s: .25, r: 5 }) + txt(510, 110, '0.77 m', { fs: 15, b: true }) + strich(510, 92, 70, .25) + nr(684, 96, '4.1');
+  s += txt(500, 144, t('us.4.2.t'), { fs: 8.5, b: true, op: .7 }) + [154, 166, 178, 190, 202].map(y => strich(500, y, 70, .15) + strich(606, y, 54, .3)).join('') + nr(684, 140, '4.2');
+  s += [236, 248, 260, 272, 284, 300, 312, 324].map(y => strich(500, y, 80, .15) + strich(614, y, 46, .3)).join('') + nr(684, 240, '4.3');
+  s += [498, 566, 634].map(x => box(x, 352, 62, 16, { r: 4 })).join('') + nr(604, 380, '4.4');
+  // 5 Statuszeile
+  s += `<line x1="0" y1="398" x2="720" y2="398" stroke="currentColor" stroke-opacity=".25"/>` + nr(20, 415, '5')
+    + strich(40, 413, 120, .25) + strich(170, 413, 60, .2) + strich(560, 413, 110, .2) + txt(704, 418, 'v', { fs: 8, a: 'end', op: .6 });
+  return s + '</svg>';
+}
+function _uiSchemaLegende() {
+  const e = s => escHtml(String(s));
+  return `<div class="us-legende">${US_GRUPPEN.map(([g, unter]) => `<div class="us-gruppe">
+    <p class="us-kopf"><span class="us-nr us-haupt">${g}</span><strong>${e(t(`us.${g}.t`))}</strong> <span class="us-x">${e(t(`us.${g}.x`))}</span></p>
+    ${unter.length ? `<dl>${unter.map(n => `<div><dt><span class="us-nr">${n}</span>${e(t(`us.${n}.t`))}</dt><dd>${e(t(`us.${n}.x`))}</dd></div>`).join('')}</dl>` : ''}</div>`).join('')}</div>`;
+}
+function _uiSchemaHinweise() {
+  const e = s => escHtml(String(s));
+  return `<div class="us-hinweise"><p><strong>${e(t('us.vorgehen.t'))}.</strong> ${e(t('us.vorgehen.x'))}</p>
+    <p class="us-start"><span class="us-punkt" aria-hidden="true"></span><span><strong>${e(t('us.start.t'))}.</strong> ${e(t('us.start.x'))}</span></p></div>`;
+}
+function uiSchemaHtml() {
+  return `<div class="us-block">${_uiSchemaHinweise()}<figure class="us-figur">${_uiSchemaSvg()}<figcaption>${escHtml(t('us.bild'))}</figcaption></figure>${_uiSchemaLegende()}</div>`;
+}
+// Handbuch: Platzhalter <div class="hb-ui-schema"> füllen (beim Öffnen und Sprachwechsel)
+function _hbUiSchemaFuellen() { document.querySelectorAll('#hb-text .hb-ui-schema').forEach(d => { d.innerHTML = uiSchemaHtml(); }); }

@@ -202,7 +202,7 @@ test('Erste Schritte: Willkommen einmal je Gerät, Fenster mit 6 Schritten DE/FR
   await seite.click('#rf-ok');
   const r = await seite.evaluate(async () => {
     const m = document.getElementById('es-modal');
-    const de = { offen: m.classList.contains('open'), schritte: m.querySelectorAll('.es-liste li').length, bild: !!m.querySelector('svg.es-bild'),
+    const de = { offen: m.classList.contains('open'), schritte: m.querySelectorAll('.es-liste li').length, bild: !!m.querySelector('svg.us-bild'), nummern: m.querySelectorAll('.us-legende .us-nr').length,
       text: m.innerText, rueckfrage: document.getElementById('rueckfrage').classList.contains('open') };
     m.classList.remove('open');
     const aus = {};
@@ -219,6 +219,8 @@ test('Erste Schritte: Willkommen einmal je Gerät, Fenster mit 6 Schritten DE/FR
   assert.equal(r.de.offen, true, 'Willkommen → Fenster öffnet');
   assert.equal(r.de.schritte, 6);
   assert.ok(r.de.bild, 'Schema der App');
+  assert.equal(r.de.nummern, 26, 'Haupt- und Unternummern 1–5, 1.1–4.4');
+  assert.match(r.de.text, /von links nach rechts/); assert.match(r.de.text, /Markierte Startwerte/);
   assert.match(r.de.text, /Betreiberdaten laden/);
   assert.match(r.aus.fr, /Premiers pas/); assert.match(r.aus.it, /Primi passi/);
   assert.doesNotMatch(r.aus.fr + r.aus.it, /es\.s\d|es\.titel/, 'keine fehlenden Übersetzungen');
