@@ -321,7 +321,7 @@ Issue #20: NIS (später).
 ## V&V und Dokumente (Stand v7.4.2, nur lokal in `VV-Dossier/`)
 - Prüfprotokoll je Version: `npm run pruefprotokoll` (für die Bilder/SBB-Tests mit dem aktuellen Paket: `SBB_DATEN=tests-sbb/sbb-daten.json`).
 - V&V-Bericht (Word, SBB-Vorlage `vergleichsberechnungen/Vorlage SBB Bericht.docx`): `python3 tests-sbb/vv_bericht.py <bilder>`;
-  Anleitung «Erste Schritte»: `python3 tests-sbb/anleitung.py <bilder>`. Bilder/Werte erzeugen die Skripte im Scratchpad der Sitzung
-  (vvbilder.js, esbilder.js, apprechnung.js, handrechnung.py) — bei Bedarf nach `tests-sbb/` übernehmen.
+  Anleitung «Erste Schritte»: `python3 tests-sbb/anleitung.py <bilder>`. Bilder und Werte erzeugen die Skripte in
+  `tests-sbb/vv-werkzeuge/` (Ablauf in `LIESMICH.md` dort).
 - Kontrolle der Word-Dateien: LibreOffice (`soffice --headless --convert-to pdf`), Seiten mit `pdftoppm` ansehen.
 - Validierung gilt je Haupt-/Nebenversion (7.4.x); Datenpaket (Blatt «Validierung») nach Änderung nach `Grundlagen SBB/` kopieren (root, `sudo cp`).
