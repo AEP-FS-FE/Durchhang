@@ -309,5 +309,19 @@ npm run test:sbb                                             # nur lokal: 42 Nod
 | v7.0.0 | – | Neues Design aus der Vorschau (#42–#67) übernommen, Vorschau entfernt |
 | v7.0.1–v7.0.9 | #70–#78 | Feinschliff Oberfläche, Handbuch-Abbildungen mit Nummern, Optionen, Kap. 7 neutral |
 | v7.1.0 | – | Validierung: Blatt «Validierung» im Datenpaket (Verweis aufs V&V-Dossier), Anzeige in App/PDF, Prüfprotokoll `npm run pruefprotokoll` |
+| v7.1.1 | #80 | Lastfälle (N-FL): H zeigt die Zugkraft im Tragseil |
+| v7.1.2 | #81 | H-Punkte: Masslinie bis zum Leiter, Nachweis-Schild verschiebbar; Test «Anzeige folgt jeder Eingabe» |
+| v7.2.0 | #82 | Erste Schritte (Fenster, druckbar), Rechtsklick-Menü am Messpunkt, wirksame Überhöhung in der Zeichnung |
+| v7.3.0 + v7.4.0 | #83 | Schema der Oberfläche mit Nummern; ohne Datenpaket nur Cu 95 (Kettenwerke/Leiter nur aus dem Paket, Tests mit `tests/testdaten.js`); T₃ im Abstandsnachweis; H-Punkte senkrecht; M1–M4 unter der Achse |
+| v7.4.1 | #84 | Lizenz (`LICENSE`, SBB AG, alle Rechte vorbehalten); Validierung im Fenster «Betreiberdaten» bricht um. Validiert: Prüfprotokoll 238/238, V&V-Bericht v7.4.1 |
+| v7.4.2 | #85 | H-Punkt ohne SOK (Sprung zur SOK, Setzen nach der Eingabe); Lizenz «Herausgabe und Verantwortung»; Validierung gilt je Haupt-/Nebenversion (7.4.x) |
 
 Issue #20: NIS (später).
+
+## V&V und Dokumente (Stand v7.4.2, nur lokal in `VV-Dossier/`)
+- Prüfprotokoll je Version: `npm run pruefprotokoll` (für die Bilder/SBB-Tests mit dem aktuellen Paket: `SBB_DATEN=tests-sbb/sbb-daten.json`).
+- V&V-Bericht (Word, SBB-Vorlage `vergleichsberechnungen/Vorlage SBB Bericht.docx`): `python3 tests-sbb/vv_bericht.py <bilder>`;
+  Anleitung «Erste Schritte»: `python3 tests-sbb/anleitung.py <bilder>`. Bilder/Werte erzeugen die Skripte im Scratchpad der Sitzung
+  (vvbilder.js, esbilder.js, apprechnung.js, handrechnung.py) — bei Bedarf nach `tests-sbb/` übernehmen.
+- Kontrolle der Word-Dateien: LibreOffice (`soffice --headless --convert-to pdf`), Seiten mit `pdftoppm` ansehen.
+- Validierung gilt je Haupt-/Nebenversion (7.4.x); Datenpaket (Blatt «Validierung») nach Änderung nach `Grundlagen SBB/` kopieren (root, `sudo cp`).
