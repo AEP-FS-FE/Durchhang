@@ -1,5 +1,5 @@
 {
-  "_kommentar_id": "id wird als einziges Feld gegen die HERKUNFT aufgeloest, nicht gegen die Manifest-Adresse. Ein relatives \"./\" ergaebe hier https://ivanperic84.github.io/ und damit dieselbe Kennung wie jede andere App derselben Herkunft. Deshalb absoluter Pfad.",
+  "_kommentar_id": "id wird als einziges Feld gegen die HERKUNFT aufgeloest, nicht gegen die Manifest-Adresse. Ein relatives \"./\" ergaebe hier https://aep-fs-fe.github.io/ und damit dieselbe Kennung wie jede andere App derselben Herkunft. Deshalb absoluter Pfad.",
   "id": "/Durchhang/",
   "name": "Durchhang — Kettenwerk N-FL / R-FL / Einzelleiter",
   "short_name": "Durchhang",
