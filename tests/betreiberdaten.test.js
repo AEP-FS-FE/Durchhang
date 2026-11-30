@@ -146,6 +146,11 @@ test('Validierung: freiwilliger Verweis auf das V&V-Dossier, Excel hin und zurü
   assert.equal(BD.bdValidierungVeraltet(r.daten, 'v7.0.9'), false);
   assert.equal(BD.bdValidierungVeraltet(r.daten, 'v7.1.0'), true);
   assert.equal(BD.bdValidierungVeraltet(r.daten, 'v7.0.8'), false);
+  // Korrekturversionen derselben Haupt-/Nebenversion bleiben validiert (Regel 7.4.x)
+  const v741 = { validierung: { app_version: 'v7.4.1' } };
+  assert.equal(BD.bdValidierungVeraltet(v741, 'v7.4.2'), false);
+  assert.equal(BD.bdValidierungVeraltet(v741, 'v7.4.9'), false);
+  assert.equal(BD.bdValidierungVeraltet(v741, 'v7.5.0'), true);
   const falsch = BD.bdPruefen({ ...TESTDATEN, validierung: { stand: '29.11.2026', app_version: 'neu' } });
   assert.ok(falsch.fehler.some(f => /Dokument/.test(f)) && falsch.fehler.some(f => /Stand/.test(f)) && falsch.fehler.some(f => /App-Version/.test(f)));
 });

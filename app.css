@@ -2915,3 +2915,5 @@ details.gleitet { overflow: hidden; }
 .bd-val-tab td, .info-tab.bd-val-tab td:last-child { white-space: normal; overflow-wrap: anywhere; vertical-align: top; text-align: left; }
 .info-tab.bd-val-tab td:last-child { padding-left: .5rem; }
 .bd-val-tab td:first-child { width: 8.5rem; color: var(--muted); }
+
+#mp-kontext .mp-kontext-hinweis { padding: 0 .85rem .35rem 2.35rem; margin-top: -.25rem; font-size: var(--fs-xs); color: var(--hinweis-text, var(--muted)); }

@@ -214,7 +214,9 @@ function bdValidierungVeraltet(d, appVersion) {
   const a = String(d?.validierung?.app_version || '').replace(/^v/, '').split('.').map(Number);
   const b = String(appVersion || '').replace(/^v/, '').split('.').map(Number);
   if (a.length !== 3 || b.length !== 3 || [...a, ...b].some(x => !Number.isFinite(x))) return false;
-  for (let i = 0; i < 3; i++) if (b[i] !== a[i]) return b[i] > a[i];
+  // Die Validierung gilt für alle Korrekturversionen derselben Haupt-/Nebenversion (z. B. 7.4.x),
+  // solange sich die Rechnung nicht ändert; das Prüfprotokoll läuft trotzdem je Version (Entscheid 2026-11-30).
+  for (let i = 0; i < 2; i++) if (b[i] !== a[i]) return b[i] > a[i];
   return false;
 }
 

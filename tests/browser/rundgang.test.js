@@ -1702,6 +1702,31 @@ test('Messpunkt im Diagramm: Rechtsklick-Menü — H-Punkt an der Stelle setzen,
   await kontext.close();
 });
 
+test('Rechtsklick «H-Punkt hier setzen» ohne SOK: Höhe über SOK, Hinweis, Sprung zur SOK; nach der Eingabe wird H gesetzt', async () => {
+  const { seite, fehler, kontext } = await appOeffnen(browser, url, { viewport: { width: 1440, height: 900 } });
+  await seite.evaluate(() => { const e = document.getElementById('probe-x1'); e.value = '15'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await seite.waitForTimeout(300);
+  const b = await (await seite.$('#main-canvas')).boundingBox();
+  const px = b.x + await seite.evaluate(() => view.probe1CX), py = b.y + 200;
+  const hRel = await seite.evaluate(y => +(Math.round((view.yHi - (y - view.padT) / view.scaleY) / 0.1) * 0.1).toFixed(2), 200);
+  await seite.mouse.click(px, py, { button: 'right' });
+  const menue = await seite.evaluate(() => document.getElementById('mp-kontext').innerText);
+  assert.match(menue, new RegExp(`${hRel.toFixed(2)} m ü\\.SOK`));
+  assert.match(menue, /brauchen die SOK in m ü\. M\./);
+  await seite.click('#mp-kontext [data-aktion="h"]'); await seite.waitForTimeout(700);
+  const vorher = await seite.evaluate(() => ({ h: probeHWerte[0], fokus: document.activeElement?.id, meldung: document.getElementById('meldungen').innerText }));
+  assert.equal(vorher.h, null, 'ohne SOK noch nicht gesetzt');
+  assert.equal(vorher.fokus, 'sok-mum-left', 'springt ins Feld SOK m ü. M.');
+  assert.match(vorher.meldung, /H1 wird danach/);
+  await seite.evaluate(() => { const e = document.getElementById('sok-mum-left'); e.value = '500'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await seite.waitForTimeout(500);
+  const nachher = await seite.evaluate(() => ({ h: probeHWerte[0], meldung: document.getElementById('meldungen').innerText }));
+  assert.equal(nachher.h, +(500 + hRel).toFixed(2), 'Kote = SOK + Höhe über SOK');
+  assert.match(nachher.meldung, /H1 = .* m ü\. M\. gesetzt/);
+  assert.deepEqual(fehler, []);
+  await kontext.close();
+});
+
 test('H-Punkt nur senkrecht ziehbar; Messpunkt verschieben führt Hindernis und Nachweis sofort mit', async () => {
   const { seite, fehler, kontext } = await appOeffnen(browser, url, { viewport: { width: 1440, height: 900 } });
   const setz = (id, v) => seite.evaluate(([id, v]) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, [id, v]);

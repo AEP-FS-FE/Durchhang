@@ -81,12 +81,15 @@ https://ivanperic84.github.io/Durchhang/ (wird aus `main` veröffentlicht).
 ## Prüfen vor jedem Commit
 ```bash
 npm test                                   # Node-Tests (Stand: 72, alle grün)
-npm run test:browser                       # Browser (Stand: 109)
+npm run test:browser                       # Browser (Stand: 110)
 npm run test:sbb                           # nur lokal: SBB-Fälle (Node 42, Browser 12 inkl. 288 Rechenfälle)
 ```
 - Browser-Tests mit `timeout` starten (z. B. `timeout 900 …`); in Prüfskripten Playwright-
   Kontexte mit `serviceWorkers: 'block'`, sonst wird eine alte Fassung aus dem Cache geladen.
 - Barrierefreiheit: axe-core (0 Verstösse ist der Stand) — Vorgehen in docs/UEBERGABE.md.
+- **Validierung gilt je Haupt-/Nebenversion** (Entscheid des Nutzers): z. B. für alle 7.4.x, solange sich die Rechnung
+  nicht ändert (`bdValidierungVeraltet` vergleicht nur X.Y). Ändert sich die Rechnung → neue Nebenversion (7.5) und neue
+  Validierung (Prüfprotokoll, Blatt «Validierung» im Datenpaket, V&V-Bericht `tests-sbb/vv_bericht.py`).
 - **Validierung (V&V):** vor jeder Freigabe `npm run pruefprotokoll` (nur lokal, alle Tests inkl. SBB) → Protokoll in
   `VV-Dossier/` (ausgeschlossen, SBB-intern). Dort auch Dossier-Entwurf und Datenpaket mit Blatt «Validierung»;
   `Grundlagen SBB/` ist schreibgeschützt (Besitzer root) — neue Dateien für den SharePoint in `VV-Dossier/` ablegen.
