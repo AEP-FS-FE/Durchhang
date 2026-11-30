@@ -11,6 +11,9 @@ test('Lizenz: LICENSE «alle Rechte vorbehalten», package.json UNLICENSED, Hinw
   assert.match(lic, /© 2026 SBB AG/);
   assert.match(lic, /Alle Rechte vorbehalten/);
   assert.match(lic, /keine\s+Open-Source-Lizenz/);
+  assert.match(lic, /unveränderten Form/, 'andere Bahnunternehmen: nur unverändert');
+  assert.match(lic, /veränderte Fassungen/, 'Veröffentlichen veränderter Fassungen nicht erlaubt');
+  assert.match(lic, /Schweizer Recht/);
   assert.match(lic, /SIL Open Font License/, 'Schrift Inter (Dritte) genannt');
   assert.equal(JSON.parse(fs.readFileSync(path.join(W, 'package.json'), 'utf8')).license, 'UNLICENSED');
   assert.match(fs.readFileSync(path.join(W, 'index.html'), 'utf8'), /© 2026 SBB AG[^<]*<span data-i18n="lizenz\.kurz">/);
