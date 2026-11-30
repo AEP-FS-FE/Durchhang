@@ -42,11 +42,11 @@ Im Repo **AEP-FS-FE/Durchhang** › **Settings**:
 
 ## Noch selbst zu erledigen
 
-- **Organisation › People:** 1–2 Kollegen als **Owner** einladen (eigene GitHub-Konten, z. B. mit
-  SBB-Adresse).
+- **Organisation › People:** Owner sind `ivanperic84` und das Funktionskonto `fachentwicklung-fs`;
+  ein weiterer Owner ist eingeladen (30.11.2026, Annahme offen).
 - **Organisation › Settings › Authentication security:** «Require two-factor authentication» einschalten,
   sobald alle Mitglieder die Zwei-Faktor-Anmeldung eingerichtet haben.
-- **Profil der Organisation:** Anzeigename «Fachentwicklung FS», Kontakt `fs-statik@sbb.ch`.
+- **Profil der Organisation:** Anzeigename **AEP-FS-FE** (erledigt; sprachunabhängig), Kontakt `fs-statik@sbb.ch`.
 - Eigene Projekte, die unter dem alten Link im Browser gespeichert sind, mit «Datei › Export» sichern und
   unter dem neuen Link importieren; dort das Datenpaket einmal neu laden (Speicher gilt pro Adresse).
 
