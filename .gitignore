@@ -38,3 +38,6 @@ node_modules/
 
 # V&V-Dossier und Prüfprotokolle (SBB-intern, nur lokal / SharePoint)
 VV-Dossier/
+
+# Vergleichsberechnungen und Berichtsvorlage (SBB-intern, nur lokal)
+vergleichsberechnungen/

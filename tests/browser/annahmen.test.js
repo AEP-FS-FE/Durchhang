@@ -1,6 +1,7 @@
 // Zugänglichkeit für Gelegenheitsnutzer (v6.5):
 // A «Gerechnet mit» (Bildschirm + PDF), B Vorgabewerte «ungeprüft», C Beispielwerte vor dem PDF.
 'use strict';
+const { TESTDATEN } = require('../testdaten.js');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { serverStarten, browserStarten, appOeffnen } = require('./hilfe.js');
@@ -10,7 +11,7 @@ let server, url, browser;
 before(async () => { ({ server, url } = await serverStarten()); browser = await browserStarten(); });
 after(async () => { await browser?.close(); server?.close(); });
 
-const testdaten = () => { const d = JSON.parse(JSON.stringify(BD.BEISPIEL_DATEN)); return Object.assign(d, { titel: 'Testdaten', stand: '2025-01-15', beispiel: false }); };
+const testdaten = () => { const d = JSON.parse(JSON.stringify(TESTDATEN)); return Object.assign(d, { titel: 'Testdaten', stand: '2025-01-15', beispiel: false }); };
 async function fensterAbfangen(seite) {
   await seite.evaluate(() => {
     window.__fenster = [];
@@ -136,13 +137,14 @@ test('Mindestabstand Pflicht: ohne a kein ✓ (⚠ «kein Nachweis»), mit a erf
   await seite.click('#rf-alt');
   assert.equal(await seite.evaluate(() => document.activeElement?.id), 'hind-min');
   // mit Mindestabstand: erfüllt bzw. nicht erfüllt
-  await seite.evaluate(() => setMindestabstand('0.5')); await seite.waitForTimeout(150);
+  // auf die (verzögerte) Neuberechnung warten statt fester Zeit — unter Last dauert sie länger
+  await seite.evaluate(() => setMindestabstand('0.5')); await seite.waitForFunction(() => _nachweis.some(n => n.ok === true));
   r = await stand();
   assert.match(r.zeile, /^✓ massgebend/);
   assert.equal(r.pflicht, false);
   assert.match(r.ann, /Mindestabstand a = 0\.50 m/);
   assert.match(r.pdf, /Nachweis erfüllt/);
-  await seite.evaluate(() => setMindestabstand('5')); await seite.waitForTimeout(150);
+  await seite.evaluate(() => setMindestabstand('5')); await seite.waitForFunction(() => _nachweis.some(n => n.ok === false));
   r = await stand();
   assert.match(r.zeile, /^✗ massgebend/);
   assert.match(r.pdf, /Nachweis nicht erfüllt/);

@@ -1588,7 +1588,7 @@ test('Anzeige folgt jeder Eingabe (kein Nachziehen erst durch Systemwechsel)', a
     const setze = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
     // 1) hf-Linien im Diagramm nach «Starr» (früher: Werte des vorherigen Schritts)
     setSysMode('nfl'); setCanvasView('diagramm'); setDiagrammHf(true);
-    setze('preset-select', 'nfl_stcu50_cu107_190_8'); await w(50);
+    setze('preset-select', 'bsp_nfl_stcu50_cu107'); await w(50);
     setSpanMode('ruling'); await w(50); setBerechnungsart('starr'); await w(150);
     const vorher = bild(); setProjectState(getProjectState()); await w(150);
     const hfGleich = vorher === bild();
@@ -1698,6 +1698,36 @@ test('Messpunkt im Diagramm: Rechtsklick-Menü — H-Punkt an der Stelle setzen,
   assert.equal(await seite.evaluate(() => !!document.getElementById('mp-kontext')), false, 'Klick daneben schliesst');
   await rechts(); await seite.click('#mp-kontext [data-aktion="loeschen"]');
   assert.deepEqual(await seite.evaluate(() => [_probeXs()[0], document.getElementById('probe-x1').value]), [null, '']);
+  assert.deepEqual(fehler, []);
+  await kontext.close();
+});
+
+test('H-Punkt nur senkrecht ziehbar; Messpunkt verschieben führt Hindernis und Nachweis sofort mit', async () => {
+  const { seite, fehler, kontext } = await appOeffnen(browser, url, { viewport: { width: 1440, height: 900 } });
+  const setz = (id, v) => seite.evaluate(([id, v]) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, [id, v]);
+  await setz('sok-mum-left', '540.00'); await setz('sok-mum-right', '540.00'); await setz('probe-x1', '15');
+  await seite.evaluate(() => { setProbeH(1, '549'); setMindestabstand('0.5'); berechnen(); });
+  await seite.waitForTimeout(400);
+  const b = await (await seite.$('#main-canvas')).boundingBox();
+  const lage = () => seite.evaluate(() => ({ x: _probeXs()[0], h: probeHWerte[0], g: view.hGriffe[0], px: view.probe1CX,
+    nx: _nachweis.find(n => n.best)?.h.punkte[0].x, bx: _nachweis.find(n => n.best)?.best.x }));
+  // H-Punkt schräg ziehen: nur die Höhe ändert sich
+  let l = await lage();
+  await seite.mouse.move(b.x + l.g.px, b.y + l.g.py); await seite.mouse.down();
+  await seite.mouse.move(b.x + l.g.px + 120, b.y + l.g.py + 40, { steps: 6 }); await seite.mouse.up();
+  await seite.waitForTimeout(200);
+  const nachH = await lage();
+  assert.equal(nachH.x, 15, 'x bleibt in der Flucht des Messpunkts');
+  assert.ok(nachH.h < 549, `Höhe folgt der Maus (${nachH.h})`);
+  // Messpunkt-Linie ziehen: Hindernis und Nachweis sofort an der neuen Stelle
+  const yLinie = b.y + Math.min(b.height - 40, nachH.g.py + 80);   // auf der Messpunkt-Linie, unter dem H-Punkt
+  await seite.mouse.move(b.x + nachH.px, yLinie); await seite.mouse.down();
+  await seite.mouse.move(b.x + nachH.px + 150, yLinie, { steps: 6 }); await seite.mouse.up();
+  await seite.waitForTimeout(150);
+  const nachM = await lage();
+  assert.ok(nachM.x > 20, `Messpunkt verschoben (${nachM.x})`);
+  assert.equal(nachM.nx, nachM.x, 'Hindernis an der neuen Stelle ohne weitere Eingabe');
+  assert.equal(nachM.h, nachH.h, 'Kote bleibt');
   assert.deepEqual(fehler, []);
   await kontext.close();
 });

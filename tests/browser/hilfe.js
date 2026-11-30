@@ -6,6 +6,7 @@
 //
 // Lokal mit einem vorhandenen Chromium:  CHROMIUM_PFAD=/pfad/zu/chromium npm run test:browser
 'use strict';
+const { TESTDATEN } = require('../testdaten.js');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -41,8 +42,10 @@ async function browserStarten() {
 // Liefert { seite, fehler } — fehler sammelt Skriptfehler und console.error.
 async function appOeffnen(browser, url, optionen = {}) {
   // { dev: true }: Entwicklermodus (unfertige Funktionen wie hf_min / hf_max) vor dem Laden einschalten
-  // { daten: {…} }: Betreiberdaten (Format betreiberdaten.js) vor dem Laden ins Gerät legen
-  const { dev = false, daten = null, bdHinweis = false, esHinweis = false, ...kontextOptionen } = optionen;
+  // { daten: {…} }: Betreiberdaten (Format betreiberdaten.js) vor dem Laden ins Gerät legen.
+  //   Standard: TESTDATEN (tests/testdaten.js, neutrale Beispielwerte mit Kettenwerken — bis v7.3
+  //   in der App eingebaut). { daten: false }: ohne Datenpaket, wie ein neues Gerät (nur Cu 95).
+  const { dev = false, daten = TESTDATEN, bdHinweis = false, esHinweis = false, ...kontextOptionen } = optionen;
   const kontext = await browser.newContext({
     viewport: { width: 1920, height: 1080 }, serviceWorkers: 'block', acceptDownloads: true, ...kontextOptionen,
   });

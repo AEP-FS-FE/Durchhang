@@ -1,6 +1,7 @@
 // Zeichnung (massstäblich): Lesbarkeit, Legende, Lotlinien, T₃ = T₂, Mastangaben,
 // Hänger, Massstab, Messpunkt-Tabelle, Zeichnungs-PDF mit Datenstreifen; Start-Hinweis.
 'use strict';
+const { TESTDATEN } = require('../testdaten.js');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { serverStarten, browserStarten, appOeffnen } = require('./hilfe.js');
@@ -166,7 +167,7 @@ test('Start ohne Betreiberdaten: Hinweis auf das Datenpaket einmal je Gerät, Hi
   await kontext.close();
   // Mit geladenen Daten: kein Hinweis
   const BD = require('../../betreiberdaten.js');
-  const d = JSON.parse(JSON.stringify(BD.BEISPIEL_DATEN)); d.beispiel = false; d.titel = 'Testdaten';
+  const d = JSON.parse(JSON.stringify(TESTDATEN)); d.beispiel = false; d.titel = 'Testdaten';
   const b = await appOeffnen(browser, url, { bdHinweis: true, daten: d });
   await b.seite.waitForTimeout(900);
   assert.equal(await b.seite.evaluate(() => document.getElementById('rueckfrage').classList.contains('open')), false);
@@ -202,7 +203,7 @@ test('Erste Schritte: Willkommen einmal je Gerät, Fenster mit 6 Schritten DE/FR
   await seite.click('#rf-ok');
   const r = await seite.evaluate(async () => {
     const m = document.getElementById('es-modal');
-    const de = { offen: m.classList.contains('open'), schritte: m.querySelectorAll('.es-liste li').length, bild: !!m.querySelector('svg.es-bild'),
+    const de = { offen: m.classList.contains('open'), schritte: m.querySelectorAll('.es-liste li').length, bild: !!m.querySelector('svg.us-bild'), nummern: m.querySelectorAll('.us-legende .us-nr').length,
       text: m.innerText, rueckfrage: document.getElementById('rueckfrage').classList.contains('open') };
     m.classList.remove('open');
     const aus = {};
@@ -219,6 +220,8 @@ test('Erste Schritte: Willkommen einmal je Gerät, Fenster mit 6 Schritten DE/FR
   assert.equal(r.de.offen, true, 'Willkommen → Fenster öffnet');
   assert.equal(r.de.schritte, 6);
   assert.ok(r.de.bild, 'Schema der App');
+  assert.equal(r.de.nummern, 26, 'Haupt- und Unternummern 1–5, 1.1–4.4');
+  assert.match(r.de.text, /von links nach rechts/); assert.match(r.de.text, /Markierte Startwerte/);
   assert.match(r.de.text, /Betreiberdaten laden/);
   assert.match(r.aus.fr, /Premiers pas/); assert.match(r.aus.it, /Primi passi/);
   assert.doesNotMatch(r.aus.fr + r.aus.it, /es\.s\d|es\.titel/, 'keine fehlenden Übersetzungen');
@@ -351,6 +354,19 @@ test('Zeichnung: Zoom-Tasten + / − / ↺ wirken (ohne Skriptfehler); Schrift b
   await knopf(2).click(); await seite.waitForTimeout(300);
   const zurueck = (await stand()).zoom;
   assert.ok(Math.abs(zurueck - start.zoom) <= 6, `↺ passt wieder ein: ${start.zoom} → ${zurueck} (± 6 %: das Nachweis-Schild kann ausweichen)`);
+  assert.deepEqual(fehler, []);
+  await kontext.close();
+});
+
+test('Übersicht rechts bleibt beim Wechsel Diagramm → Zeichnung gleich (Ergebnis, Eingabeparameter, Werte)', async () => {
+  const { seite, fehler, kontext } = await appOeffnen(browser, url);
+  const lies = () => seite.evaluate(() => document.getElementById('info-seite').innerText);
+  const diagramm = await lies();
+  await seite.evaluate(() => setCanvasView('zeichnung')); await seite.waitForTimeout(300);
+  const zeichnung = await lies();
+  await seite.evaluate(() => setCanvasView('diagramm'));
+  assert.match(diagramm, /EINGABEPARAMETER/i);
+  assert.equal(zeichnung, diagramm);
   assert.deepEqual(fehler, []);
   await kontext.close();
 });

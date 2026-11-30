@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.2.0';
+const APP_VERSION = 'v7.4.0';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -567,6 +567,7 @@ function _hbAbbKopie(orig) {
   return kopie;
 }
 function _hbAbbildungen() {
+  try { _hbUiSchemaFuellen(); } catch (e) { _spur('Handbuch-Schema', e); }
   const spaeter = [];
   document.querySelectorAll('#hb-text figure.hb-abb[data-abb]').forEach(fig => {
     const art = HB_ABB[fig.dataset.abb];
@@ -2945,12 +2946,17 @@ async function betreiberdatenEntfernen() {
 
 // Nach Laden/Entfernen: Tabellen neu einsetzen, Auswahl und Anzeige neu aufbauen
 function _betreiberdatenNeuAnwenden() {
+  const vorherOhneKw = !Object.keys(KETTENWERK_PRESETS).length;
   for (const k of Object.keys(_RGL_ORIGINAL)) delete _RGL_ORIGINAL[k];
   _betreiberdatenStart();
+  // stand die App nur mangels Kettenwerken beim Einzelleiter: mit dem neuen Paket zu N-FL
+  if (vorherOhneKw && sysMode === 'el' && betreiberDaten.kettenwerke.some(k => k.system === 'nfl')) { sysMode = 'nfl'; updateSysModeUI('nfl'); }
   _reglageAnpassungenAnwenden();
   if (sysMode === 'el') { elReglageHmaxOvr = null; elReglageLrefOvr = null; elMaterialChanged(); }
   else rebuildPresetDropdown(sysMode);
   bdHinweisAktualisieren();
+  elLeiterListe();
+  if (sysMode === 'el') elMaterialChanged();
   if (document.getElementById('reglage-modal')?.classList.contains('open')) { _rglKettenwerkeZeigen(); renderReglageElTable(); }
   berechnen();
 }
@@ -2980,9 +2986,10 @@ function closeReglageModal() { document.getElementById('reglage-modal').classLis
 function rebuildPresetDropdown(mode) {
   const sel = document.getElementById('preset-select');
   sel.innerHTML = `<option value="">${t('msg.kettenwerk.waehlen')}</option>`;
-  Object.entries(KETTENWERK_PRESETS)
-    .filter(([, p]) => p.sysMode === mode)
-    .forEach(([key, p]) => {
+  const _kw = Object.entries(KETTENWERK_PRESETS).filter(([, p]) => p.sysMode === mode);
+  // ohne Kettenwerke im Datenpaket: Platzhalter sagt, woher sie kommen
+  if (!_kw.length) sel.options[0].textContent = t('kw.aus.paket');
+  _kw.forEach(([key, p]) => {
       const opt = document.createElement('option');
       opt.value = key; opt.textContent = p.label;
       sel.appendChild(opt);
@@ -4566,6 +4573,7 @@ function _setProjectStateIntern(s) {
     activePresetRef = null; activePresetP = null;
     const matKey = flds['el-material-select'] ?? 'cu95';
     const elSel = document.getElementById('el-material-select');
+    elLeiterListe(matKey);   // nicht im Datenpaket: vorübergehend mit Hinweis
     if (elSel) elSel.value = matKey;
     document.getElementById('material-ts').value = matKey;
     const mat = MATERIALS[matKey];
@@ -6253,8 +6261,9 @@ function annahmenListe() {
   if (Object.keys(_reglageAngepasst || {}).length) add(t('ann.rgl.angepasst'), 'abw');
   if (!isEl) add(wearPct > 0 ? t('ann.fd.abg').replace('{p}', wearPct) : t('ann.fd.neu'), wearPct > 0 ? 'abw' : '');
   if (_nachweis.some(n => n.best)) add(minClearance > 0 ? t('ann.mindest').replace('{v}', fN(minClearance, 2)) : t('hind.mindest.fehlt'), minClearance > 0 ? '' : 'krit');
-  if (_nachweis.some(n => n.best)) add(lastfaelleAktiv
-    ? t('ann.lf.alle').replace('{n}', lastfaelle(lastfallEinst, sysMode).length) : t('ann.lf.aktuell'), lastfaelleAktiv ? '' : 'abw');
+  if (_nachweis.some(n => n.best)) add((lastfaelleAktiv
+    ? t('ann.lf.alle').replace('{n}', lastfaelle(lastfallEinst, sysMode).length) : t('ann.lf.aktuell'))
+    + (t3Nachweis() !== null ? ' ' + t('lf.plus.t3').replace('{t}', _tGrad(t3Nachweis())) : ''), lastfaelleAktiv ? '' : 'abw');
   add(`${t('pdf.quelle')}: ${betreiberdatenText()}`, betreiberDaten?.beispiel ? 'krit' : '');
   { const v = validierungText(); add(`${t('val.titel')}: ${v.text}`, v.art); }
   return L;
@@ -6339,6 +6348,15 @@ function berechnen() {
     errorBox.innerHTML = `${t('val.feld.L')}: ${t(isNaN(parseFloat(_spanFalsch.value)) ? 'val.fehlt' : 'val.positiv')}`;
     errorBox.classList.remove('hidden');
     _ergebnisVeraltet(true, _spanFalsch.id);
+    return;
+  }
+  // Keine Kettenwerke für N-FL / R-FL (ohne Datenpaket): nicht mit alten Feldwerten weiterrechnen.
+  // Gibt es Kettenwerke und ist keines gewählt, bleibt H wie bisher frei eingebbar.
+  if (sysMode !== 'el' && !document.getElementById('preset-select')?.value
+      && !Object.values(KETTENWERK_PRESETS).some(p => p.sysMode === sysMode)) {
+    errorBox.innerHTML = escHtml(t('kw.fehlt.paket'));
+    errorBox.classList.remove('hidden');
+    _ergebnisVeraltet(true, 'preset-select');
     return;
   }
   // [Schlüssel, Wert, muss > 0 sein]
@@ -7378,6 +7396,7 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
   });
 
   const drawnBoxes = [];
+  const mLabels = [];   // Bezeichnungen M1–M4 unter der Achse (Lage, damit sie sich nicht überdecken)
 
   function drawProbe(probeData) {
     const { xv, which, color, dotColor, px, clusterPrev, clusterIdx } = probeData;
@@ -7402,25 +7421,29 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     ctx.beginPath(); ctx.arc(px, cy(y2), 5, 0, Math.PI * 2);
     ctx.strokeStyle = 'white'; ctx.lineWidth = 1.5; ctx.stroke();
 
-    // Callout-Box: Richtung alternieren bei geclusterten Proben
+    // Schild am Punkt, zweizeilig: Durchhang (Δh bzw. f nach Bezug) und Höhe des Leiters.
+    // Die Bezeichnung M1–M4 steht unter der Achse (wie in der Zeichnung).
     const label = { probe1:'M1', probe2:'M2', probe3:'M3', probe4:'M4' }[which] ?? which;
-    ctx.font = `bold 14px ${DIAGRAMM_SCHRIFT}`;
-    const labelW = ctx.measureText(label).width;
-    // Höhe des Leiters am Messpunkt im Schild (statt Kacheln in der Übersicht)
+    const dhTxt = `${mpBezugKurz()} = ${distH1.toFixed(2)} m`;
+    ctx.font = `bold 12px ${DIAGRAMM_SCHRIFT}`;
+    const labelW = ctx.measureText(dhTxt).width;
     const _mitSok = getSokMumLeft() !== null || getSokMumRight() !== null;
     const hoeheTxt = `${y2.toFixed(2)} ${_mitSok ? t('dyn.ueber.mum') : 'm ' + t('dyn.ueber.sok')}`;
     ctx.font = `600 10px ${DIAGRAMM_SCHRIFT}`;
     const hoeheW = ctx.measureText(hoeheTxt).width;
     const boxW = Math.max(labelW, hoeheW) + 18;
-    const boxH = 38, gap = 8;
+    const boxH = 36, gap = 8;
 
+    // Nahe Messpunkte: Schild des linken Punkts nach links, des rechten nach rechts —
+    // sonst kreuzen sich die Schilder (jedes läge auf der Linie des anderen)
+    const passtRechts = (px + boxW + 16 + gap) <= (padL + plotW), passtLinks = px - boxW - gap >= padL;
+    const naechster = allProbes[allProbes.indexOf(probeData) + 1];
+    const nahRechts = !!naechster && Math.abs(naechster.px - px) < CLUSTER_PX;
     let onRight;
-    if (clusterIdx > 0) {
-      // Alternieren: letzter naher Probe entgegengesetzt
-      onRight = !clusterPrev[clusterPrev.length - 1].onRight;
-    } else {
-      onRight = (px + boxW + 16 + gap) <= (padL + plotW);
-    }
+    if (clusterIdx > 0 && !nahRechts) onRight = passtRechts || !passtLinks;
+    else if (nahRechts && clusterIdx === 0) onRight = !passtLinks;
+    else if (clusterIdx > 0) onRight = !clusterPrev[clusterPrev.length - 1].onRight;   // Mitte einer Gruppe
+    else onRight = passtRechts;
     probeData.onRight = onRight; // merken für nachfolgende Proben
 
     const bx = onRight ? px + gap : px - boxW - gap;
@@ -7446,18 +7469,31 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     ctx.fillStyle = DF.box; ctx.closePath(); ctx.fill();
 
     ctx.textAlign = 'left';
-    ctx.font = `bold 14px ${DIAGRAMM_SCHRIFT}`; ctx.fillStyle = dotColor;
-    ctx.fillText(label, bx + 8, by + 17);
+    ctx.font = `bold 12px ${DIAGRAMM_SCHRIFT}`; ctx.fillStyle = dotColor;
+    ctx.fillText(dhTxt, bx + 8, by + 16);
     ctx.font = `600 10px ${DIAGRAMM_SCHRIFT}`; ctx.fillStyle = DF.achse;
-    ctx.fillText(hoeheTxt, bx + 8, by + 31);
+    ctx.fillText(hoeheTxt, bx + 8, by + 29);
 
-    // Δh-Annotation: Seite gegenüber Callout, vertikal versetzt bei Cluster
+    // Bezeichnung M1–M4 unter der Achse «Horizontalabstand», in der Flucht der Messpunkt-Linie
+    {
+      ctx.font = `bold 11px ${DIAGRAMM_SCHRIFT}`;
+      const lw = ctx.measureText(label).width + 12, lh = 16, ly = padT + plotH + 23;
+      let lx = Math.min(Math.max(px - lw / 2, padL), padL + plotW - lw);
+      // nahe Messpunkte: Bezeichnung knapp neben die vorherige statt darüber
+      const vor = mLabels[mLabels.length - 1];
+      if (vor && lx < vor.x + vor.w + 2) lx = vor.x + vor.w + 2;
+      mLabels.push({ x: lx, w: lw });
+      ctx.fillStyle = dotColor;
+      ctx.beginPath(); ctx.roundRect(lx, ly, lw, lh, 8); ctx.fill();
+      ctx.fillStyle = DF.box; ctx.textAlign = 'center';
+      ctx.fillText(label, lx + lw / 2, ly + 12);
+      ctx.textAlign = 'left';
+    }
+
+    // Masslinie Bezug ↔ Leiter mit Pfeilen
     const refY  = cy(refD);
     const wireY = cy(y2);
     if (Math.abs(refY - wireY) > 4) {
-      const labelSide = onRight ? 'left' : 'right';
-      // Vertikaler Versatz für geclusterte Labels (je 14px)
-      const vmid = (refY + wireY) / 2 + clusterIdx * 14;
       ctx.setLineDash([3, 3]); ctx.strokeStyle = dotColor; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(px, refY); ctx.lineTo(px, wireY); ctx.stroke();
       ctx.setLineDash([]);
@@ -7466,23 +7502,7 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
       ctx.lineTo(px - 3.5, wireY + 6); ctx.lineTo(px + 3.5, wireY + 6); ctx.closePath(); ctx.fill();
       ctx.beginPath(); ctx.moveTo(px, refY + 1);
       ctx.lineTo(px - 3.5, refY - 6); ctx.lineTo(px + 3.5, refY - 6); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = dotColor; ctx.font = `bold 10px ${DIAGRAMM_SCHRIFT}`;
-      ctx.textAlign = labelSide === 'left' ? 'right' : 'left';
-      const dhTxt = `${mpBezugKurz()} = ${distH1.toFixed(2)} m`, dhW = ctx.measureText(dhTxt).width;
-      const dhX = px + (labelSide === 'left' ? -6 - dhW : 6);
-      // Überdeckt der Text eine Hindernis-Beschriftung, einen Δh-Text oder ein Messpunkt-Schild: Seite
-      // wechseln, sonst nach unten versetzen (innerhalb der Masslinie, max. 6 Schritte)
-      const trifft = (x, y) => [...textBoxen, ...drawnBoxes].some(b => x < b.x + b.w && x + dhW > b.x && y - 10 < b.y + b.h && y + 3 > b.y);
-      let tyDh = vmid + 4, txDh = dhX;
-      if (trifft(txDh, tyDh)) {
-        const xAnders = px + (labelSide === 'left' ? 6 : -6 - dhW);
-        if (!trifft(xAnders, tyDh)) txDh = xAnders;
-        else for (let k = 1; k <= 6 && trifft(txDh, tyDh); k++) tyDh = vmid + 4 + k * 13;
-      }
-      ctx.textAlign = 'left';
-      ctx.lineWidth = 3; ctx.strokeStyle = DF.hg1; ctx.lineJoin = 'round';
-      ctx.strokeText(dhTxt, txDh, tyDh); ctx.fillText(dhTxt, txDh, tyDh);
-      textBoxen.push({ x: txDh - 2, y: tyDh - 11, w: dhW + 4, h: 15 });
+      // Wert steht im Schild am Punkt (zweizeilig), nicht mehr an der Masslinie
     }
 
     drawnBoxes.push({ x: bx, y: by, w: boxW, h: boxH });
@@ -8016,8 +8036,15 @@ function updateAllMesspunkte() {
 // ist der kleinste Abstand zur Unterkante im Bereich von–bis.
 let lastfallEinst = (() => { try { return JSON.parse(localStorage.getItem('dh_lastfaelle')) || null; } catch { return null; } })();
 
+// T₃ für den Abstandsnachweis: nur wenn die Vergleichskurve eingeblendet ist
+const _tGrad = v => `${v < 0 ? '−' : v > 0 ? '+' : ''}${Math.abs(v)} °C`;
+function t3Nachweis() {
+  if (!showT3) return null;
+  const v = parseFloat(document.getElementById('temp3')?.value);
+  return isNaN(v) ? 80 : v;
+}
 function _lastfallText(f) {
-  const teile = [`${f.aktuell ? t('lf.aktuell') + ' ' : ''}${f.T < 0 ? '−' : f.T > 0 ? '+' : ''}${Math.abs(f.T)} °C`];
+  const teile = [`${f.t3 ? t('lf.t3') + ' ' : f.aktuell ? t('lf.aktuell') + ' ' : ''}${f.T < 0 ? '−' : f.T > 0 ? '+' : ''}${Math.abs(f.T)} °C`];
   if (f.zl > 0) teile.push(t('lf.eis.kurz').replace('{zl}', fN(f.zl, 0)));
   if (sysMode !== 'el') teile.push(f.abgenutzt ? t('lf.abgenutzt') : t('lf.neu'));
   return teile.join(', ');
@@ -8066,6 +8093,15 @@ function abstandsNachweis(liste, ov = {}, sokFn = null) {
     const x = L * i / 80, y = kurven.map(k => kettenY(k.c, x) + sokFn(x));
     return { x, min: Math.min(...y), max: Math.max(...y) };
   }) : null;
+  // Vergleichskurve T₃ (eingeblendet): zählt im Nachweis mit — nicht im Bereich der Lastfälle,
+  // sie ist im Diagramm als eigene Kurve gezeichnet
+  const T3 = t3Nachweis();
+  if (T3 !== null) {
+    try {
+      const r = rechneFall({ ...ov, T2: T3 });
+      if (r.oben) kurven.push({ f: { T: T3, zl: 0, abgenutzt: (ov.wearPct ?? wearPct) > 0, t3: true }, c: r.oben });
+    } catch (e) { _spur('Abstandsprüfung T3', e, 'debug'); }
+  }
   return liste.map(h => {
     // Einzelleiter: Hindernis unter dem Leiter (Leiter führt darüber hinweg) automatisch erkannt
     const unten = sysMode === 'el' && !!aktuell
@@ -8335,7 +8371,7 @@ function startDrag(e) {
     const i = +which.slice(2);
     if (probeSperre[i - 1]) { meldung(t('probe.gesperrt'), 'info', 2500); return; }
     drag = { which, startCY: y, startCX: x, startH: probeHWerte[i - 1], startX: _probeXs()[i - 1] };
-    canvas.style.cursor = 'move';
+    canvas.style.cursor = 'ns-resize';
     return;
   }
   if (which === 'h1' || which === 'h2') {
@@ -8374,7 +8410,7 @@ function moveDrag(e) {
 
   if (!drag) {
     const hit = hitTarget(x, y);
-    if (/^hp[1-4]$/.test(hit || ''))    canvas.style.cursor = 'move';
+    if (/^hp[1-4]$/.test(hit || ''))    canvas.style.cursor = 'ns-resize';
     else if (hit === 'h1' || hit === 'h2')   canvas.style.cursor = 'ns-resize';
     else if (['probe1','probe2','probe3','probe4'].includes(hit)) canvas.style.cursor = 'ew-resize';
     else if (inPlotArea(x, y))          canvas.style.cursor = 'crosshair';
@@ -8384,17 +8420,12 @@ function moveDrag(e) {
 
   const snap = v => Math.round(v / 0.1) * 0.1;
   if (/^hp[1-4]$/.test(drag.which)) {
-    // H-Punkt: Kote und Lage x im Raster 0.10 m; x bleibt zwischen den Nachbar-Messpunkten
-    const i = +drag.which.slice(2), xs = _probeXs();
+    // H-Punkt: nur senkrecht in der Flucht seines Messpunkts (x bleibt), Kote im Raster 0.10 m.
+    // Die Lage x ändert man am Messpunkt selbst (Linie ziehen oder x eingeben).
+    const i = +drag.which.slice(2);
     const hNeu = +snap(drag.startH - (y - drag.startCY) / view.scaleY).toFixed(2);
-    let xNeu = snap(Math.max(0, Math.min(calcState?.L ?? Infinity, drag.startX + (x - drag.startCX) / view.scaleX)));
-    const links = xs.slice(0, i - 1).filter(v => v !== null && v !== undefined);
-    const rechts = xs.slice(i).filter(v => v !== null && v !== undefined);
-    const lo = links.length ? Math.max(...links) + 0.1 : -Infinity, hi = rechts.length ? Math.min(...rechts) - 0.1 : Infinity;
-    if (lo <= hi) xNeu = Math.min(hi, Math.max(lo, xNeu));
-    xNeu = +xNeu.toFixed(2);
+    const xNeu = drag.startX;
     probeHWerte[i - 1] = hNeu;
-    xs[i - 1] = xNeu; _probeXsSetzen(xs);
     const hx = document.getElementById(`probe-h${i}`); if (hx) hx.value = hNeu.toFixed(2);
     berechnenEntprellt();
     tooltip.style.display = 'block';
@@ -8420,7 +8451,8 @@ function moveDrag(e) {
     else if (drag.which === 'probe3') probeX3 = rx;
     else probeX4 = rx;
     document.getElementById(elMap[drag.which]).value = rx.toFixed(2);
-    quickDraw();
+    // mit H-Punkt: Hindernis und Abstandsnachweis sofort mitführen
+    if (probeHWerte[+drag.which.slice(5) - 1] !== null) berechnenEntprellt(); else quickDraw();
     updateAllMesspunkte();
     tooltip.style.display = 'block';
     tooltip.style.left = (clientX - tooltip.offsetWidth / 2) + 'px';
@@ -8454,8 +8486,9 @@ function endDrag() {
   canvas.style.cursor = 'default';
   if (wasProbe) {
     _mpSortieren();
-    quickDraw();
+    berechnen();            // Hindernis (H-Punkte) und Nachweis an der neuen Stelle
     updateAllMesspunkte();
+    _triggerDrawingRebuild();
   } else {
     berechnen();
   }
@@ -8500,7 +8533,7 @@ function mpKontextmenue(i, clientX, clientY, py) {
     else if (aktion === 'loeschen') {
       const xs = _probeXs(); xs[i - 1] = null; _probeXsSetzen(xs);
       const f = document.getElementById(`probe-x${i}`); if (f) f.value = '';
-      quickDraw(); updateAllMesspunkte();
+      berechnen(); updateAllMesspunkte(); _triggerDrawingRebuild();
     }
   });
   // das öffnende Ereignis (contextmenu) folgt auf pointerdown: Beobachter sofort setzen
@@ -10236,7 +10269,7 @@ function _fotoSidebarSync() {
 
 // Ergebnis-Kurzfassung im Vollbild ausblenden — dort gehört der Platz der
 // Darstellung. Ausserhalb des Vollbilds richtet sich die Sichtbarkeit nach der
-// Ansicht: nur im Diagramm sichtbar (Zeichnung und Foto blenden result-card aus).
+// Ansicht: Diagramm, Zeichnung und Foto zeigen das Ergebnis gleich (es steht seit v7.0 in der Übersicht rechts).
 function _syncHighlightFsVisibility() {
   const hl = document.getElementById('highlight-card');
   if (!hl) return;
@@ -10297,7 +10330,7 @@ function setCanvasView(view) {
     zeigeElement(legend, false);
     zeigeElement(probeRo, false);  // Messpunkte im Foto-Modus ausblenden
     if (dragHint) dragHint.style.visibility = 'hidden';
-    zeigeElement(resultCard, false);
+    zeigeElement(resultCard, true);   // Übersicht rechts bleibt gleich (seit v7.0 steht das Ergebnis dort)
     const sokNote = document.getElementById('scale-sok-note');
     zeigeElement(sokNote, false);
     // Status wird jetzt als Overlay auf dem Canvas angezeigt (nicht im Banner)
@@ -10331,7 +10364,8 @@ function setCanvasView(view) {
   }
 
   if (isScale) {
-    zeigeElement(resultCard, false);
+    // Ergebnis bleibt sichtbar: seit v7.0 steht es in der Übersicht rechts (nicht mehr unter dem Diagramm)
+    zeigeElement(resultCard, true);
     const svg = buildScaleDrawingPage();
     if (!svg) return;
     if (svgCont) svgCont.innerHTML = svg;
@@ -12593,7 +12627,8 @@ function setLang(lang) {
 
   // Dynamisch erzeugte Inhalte neu aufbauen, damit sie die neue Sprache zeigen
   const _presetErste = document.querySelector('#preset-select option[value=""]');
-  if (_presetErste) _presetErste.textContent = t('msg.kettenwerk.waehlen');
+  if (_presetErste) _presetErste.textContent = t(Object.values(KETTENWERK_PRESETS).some(p => p.sysMode === sysMode) ? 'msg.kettenwerk.waehlen' : 'kw.aus.paket');
+  elLeiterListe();
   const _neuOpt = document.querySelector('#proj-group-sel option[value="__new__"]');
   if (_neuOpt) _neuOpt.textContent = t('ui.proj.neu');
   if (document.getElementById('projects-modal')?.classList.contains('open')) Projekte.renderProjectList();
@@ -12775,6 +12810,9 @@ rebuildSpanList();
 zeigeElement(document.getElementById('berechnungsart-row'), sysMode === 'nfl' || sysMode === 'el');
 _berechnungsartUI();
 injectCustomElMaterials();
+elLeiterListe();
+// Ohne Kettenwerke im Datenpaket (z. B. ohne Paket): mit dem Einzelleiter beginnen
+if (!betreiberDaten.kettenwerke.length) setSysMode('el');
 berechnen();
 // T2-Slider initialisieren + Farbe setzen
 { const v = (v => isNaN(v) ? 40 : v)(parseFloat(document.getElementById('temp2').value));
@@ -13147,6 +13185,27 @@ function saveCustomElMaterialsToStorage(list) {
   localStorage.setItem(EL_MAT_KEY, JSON.stringify(list));
 }
 
+// Einzelleiter-Liste: nur die Leiter aus dem Datenpaket (ohne Paket: Cu 95 als Beispiel).
+// Die physikalischen Leiterdaten stehen im Programm; das Paket gibt die Leiter frei. Ein Leiter,
+// der nicht freigegeben ist (z. B. aus einem älteren Projekt), bleibt vorübergehend mit Hinweis.
+var _elLeiterAlle;   // var ohne Startwert: wird schon beim Start (INIT, weiter oben) gefüllt
+function elLeiterListe(behalte) {
+  const sel = document.getElementById('el-material-select'); if (!sel) return;
+  if (!_elLeiterAlle) _elLeiterAlle = [...sel.options].filter(o => !o.dataset.custom).map(o => ({ v: o.value, txt: o.textContent }));
+  const frei = new Set(Object.keys(betreiberDaten?.einzelleiter?.leiter || {}));
+  const wert = behalte ?? sel.value;
+  [...sel.options].filter(o => !o.dataset.custom).forEach(o => o.remove());
+  const vor = sel.querySelector('option[data-custom]');
+  _elLeiterAlle.forEach(({ v, txt }) => {
+    const fremd = !frei.has(v);
+    if (fremd && v !== wert) return;
+    const o = new Option(fremd ? `${txt} – ${t('el.nicht.im.paket')}` : betreiberDaten?.beispiel ? `${txt} · ${t('el.beispiel')}` : txt, v);
+    if (fremd) o.dataset.fremd = '1';
+    sel.insertBefore(o, vor);
+  });
+  sel.value = wert;
+  if (sel.selectedIndex < 0) sel.selectedIndex = 0;
+}
 function injectCustomElMaterials() {
   const sel = document.getElementById('el-material-select');
   if (!sel) return;
@@ -13219,7 +13278,7 @@ async function resetCustomElMaterials() {
   localStorage.removeItem(EL_MAT_KEY);
   injectCustomElMaterials();
   const sel = document.getElementById('el-material-select');
-  if (sel) { sel.value = 'cu95'; elMaterialChanged(); }
+  if (sel) { elLeiterListe('cu95'); sel.value = 'cu95'; if (!sel.value) sel.selectedIndex = 0; elMaterialChanged(); }
   closeElMaterialModal();
 }
 
@@ -13491,7 +13550,8 @@ function eingabeparameterListe() {
   if (!isEl) add(t('ep.fd'), wearPct > 0 ? `${t('ep.abg')} ${wearPct} %` : t('ep.neu'), wearPct > 0 ? 'abw' : '');
   if (_nachweis.some(n => n.best)) {
     add(t('ep.mindest'), minClearance > 0 ? `${fN(minClearance, 2)} m` : t('ep.fehlt'), minClearance > 0 ? '' : 'krit');
-    add(t('ep.lf'), lastfaelleAktiv ? t('ep.lf.alle').replace('{n}', lastfaelle(lastfallEinst, sysMode).length) : t('ep.lf.aktuell'), lastfaelleAktiv ? '' : 'abw');
+    add(t('ep.lf'), (lastfaelleAktiv ? t('ep.lf.alle').replace('{n}', lastfaelle(lastfallEinst, sysMode).length) : t('ep.lf.aktuell'))
+      + (t3Nachweis() !== null ? ' ' + t('lf.plus.t3').replace('{t}', _tGrad(t3Nachweis())) : ''), lastfaelleAktiv ? '' : 'abw');
   }
   add(t('info.daten'), betreiberdatenText(), (!betreiberDaten || betreiberDaten.beispiel) ? 'krit' : '');
   { const v = validierungText(); add(t('val.titel'), v.text, v.art); }
@@ -13779,6 +13839,8 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.4', '2026-11-30', ['Ohne Datenpaket nur noch der Einzelleiter Cu 95 als Beispiel; alle Kettenwerke und weiteren Leiter kommen aus dem Datenpaket (Einzelleiter-Liste = Leiter des Pakets; ältere Projekte bleiben ladbar). Abstandsnachweis berücksichtigt die eingeblendete Vergleichskurve T₃. H-Punkte nur senkrecht ziehbar; beim Verschieben eines Messpunkts wandern Hindernis und Nachweis sofort mit. Übersicht rechts bleibt beim Wechsel zur Zeichnung vollständig (Ergebnis, Eingabeparameter, Werte). Diagramm: Bezeichnung M1–M4 unter der Achse, am Punkt zweizeilig Δh bzw. f und Höhe; Schilder naher Messpunkte kreuzen sich nicht mehr.', 'Sans paquet de données, seul le conducteur simple Cu 95 reste comme exemple ; toutes les caténaires et les autres conducteurs proviennent du paquet de données (liste des conducteurs simples = conducteurs du paquet ; les anciens projets restent chargeables). La vérification de distance tient compte de la courbe de comparaison T₃ affichée. Points H déplaçables uniquement à la verticale ; en déplaçant un point de mesure, obstacle et vérification suivent immédiatement. L’aperçu à droite reste complet en passant au dessin (résultat, paramètres d’entrée, valeurs). Diagramme : désignation M1–M4 sous l’axe, au point sur deux lignes Δh ou f et hauteur ; les encadrés de points de mesure proches ne se croisent plus.', 'Senza pacchetto dati resta solo il conduttore singolo Cu 95 come esempio; tutte le catenarie e gli altri conduttori provengono dal pacchetto dati (elenco dei conduttori singoli = conduttori del pacchetto; i progetti precedenti restano caricabili). La verifica della distanza considera la curva di confronto T₃ visualizzata. Punti H trascinabili solo in verticale; spostando un punto di misura, ostacolo e verifica seguono subito. La panoramica a destra resta completa passando al disegno (risultato, parametri di input, valori). Diagramma: designazione M1–M4 sotto l’asse, sul punto su due righe Δh o f e altezza; i riquadri di punti di misura vicini non si incrociano più.']],
+  ['v7.3', '2026-11-30', ['Erste Schritte und Handbuch Kap. 0: Schema der Oberfläche mit Nummern und Unternummern (1 Kopfzeile … 5 Statuszeile) und Erklärung jedes Bereichs; Vorgehen von links nach rechts; Hinweis auf markierte Startwerte.', 'Premiers pas et manuel chap. 0 : schéma de l’interface avec numéros et sous-numéros (1 en-tête … 5 ligne d’état) et explication de chaque zone ; démarche de gauche à droite ; remarque sur les valeurs initiales marquées.', 'Primi passi e manuale cap. 0: schema dell’interfaccia con numeri e sottonumeri (1 intestazione … 5 riga di stato) e spiegazione di ogni zona; procedura da sinistra a destra; nota sui valori iniziali contrassegnati.']],
   ['v7.2', '2026-11-29', ['Erste Schritte: eine Seite für neue Benutzer im Menü «Mehr», druckbar als PDF; beim ersten Start einmal ein Hinweis. Rechtsklick auf einen Messpunkt im Diagramm: Löschen, Sperren, H-Punkt an der Stelle setzen. Zeichnung: passt die Überhöhung nicht aufs Blatt, nennen Legende und Massstab V die wirksame Überhöhung (Hinweis «wirksam …×»). Auswahl «Bezug» zurückhaltend grau.', 'Premiers pas : une page pour les nouveaux utilisateurs dans le menu « Plus », imprimable en PDF ; au premier démarrage, un avis unique. Clic droit sur un point de mesure dans le diagramme : supprimer, verrouiller, placer le point H à cet endroit. Dessin : si l’exagération ne tient pas sur la feuille, la légende et l’échelle V indiquent l’exagération effective (avis « effectif …× »). Sélection « Référence » discrète en gris.', 'Primi passi: una pagina per i nuovi utenti nel menu «Altro», stampabile in PDF; al primo avvio un avviso unico. Clic destro su un punto di misura nel diagramma: eliminare, bloccare, posizionare il punto H in quel punto. Disegno: se l’esagerazione non sta sul foglio, legenda e scala V indicano l’esagerazione effettiva (avviso «effettiva …×»). Selezione «Riferimento» discreta in grigio.']],
   ['v7.1.2', '2026-11-29', ['Projekte: Auswahl «→ Projekt» gleich hoch wie die Knöpfe daneben; Prüfung, dass jede Eingabe die Anzeige sofort nachführt. H-Punkte: Masslinie wieder bis zum Leiter, Schild im Diagramm verschiebbar (Doppelklick: zurück), Höhenschild am Stützpunkt über der Schraffur.', 'Projets : la sélection « → Projet » a la même hauteur que les boutons voisins ; contrôle que chaque saisie met l’affichage à jour immédiatement. Points H : cote de nouveau jusqu’au conducteur, encadré déplaçable dans le diagramme (double-clic : retour), étiquette de hauteur au support au-dessus des hachures.', 'Progetti: la selezione «→ Progetto» ha la stessa altezza dei pulsanti accanto; verifica che ogni immissione aggiorni subito la visualizzazione. Punti H: quota di nuovo fino al conduttore, riquadro spostabile nel diagramma (doppio clic: ritorno), etichetta di altezza al sostegno sopra il tratteggio.']],
   ['v7.1.1', '2026-11-29', ['Lastfälle (N-FL): H zeigt die Zugkraft im Tragseil wie im Ergebnis (vorher Tragseil + Fahrdraht).', 'Cas de charge (LC N) : H indique la traction du câble porteur comme dans le résultat (avant : câble porteur + fil de contact).', 'Casi di carico (LC N): H mostra il tiro della fune portante come nel risultato (prima: fune portante + filo di contatto).']],
@@ -14441,25 +14503,11 @@ function _lfHTs(k) { return (k?.z?.c2 && k.c === k.z.c2_vem) ? k.z.c2.H : k.c.H;
 
 // ══ Erste Schritte (Menü «Mehr», einmaliger Hinweis beim ersten Start, druckbar) ══
 const ES_SCHRITTE = [1, 2, 3, 4, 5, 6];
-function _esBild() {
-  // schematischer Aufbau der App, einfarbig
-  return `<svg class="es-bild" viewBox="0 0 360 120" role="img" aria-label="${escHtml(t('es.bild'))}">
-    <rect x="1" y="1" width="358" height="118" rx="6" fill="none" stroke="currentColor" stroke-opacity=".35"/>
-    <rect x="1" y="1" width="358" height="16" rx="6" fill="currentColor" fill-opacity=".06"/>
-    <rect x="8" y="24" width="80" height="88" rx="4" fill="currentColor" fill-opacity=".05" stroke="currentColor" stroke-opacity=".35"/>
-    <rect x="96" y="24" width="168" height="88" rx="4" fill="none" stroke="currentColor" stroke-opacity=".35"/>
-    <rect x="272" y="24" width="80" height="88" rx="4" fill="currentColor" fill-opacity=".05" stroke="currentColor" stroke-opacity=".35"/>
-    ${[38, 50, 62, 74].map(y => `<rect x="16" y="${y}" width="${y % 24 ? 52 : 64}" height="5" rx="2" fill="currentColor" fill-opacity=".25"/>`).join('')}
-    <path d="M106 52 Q180 104 254 52" fill="none" stroke="currentColor" stroke-width="1.6"/>
-    ${[38, 50, 62, 74].map(y => `<rect x="280" y="${y}" width="${y % 24 ? 48 : 60}" height="5" rx="2" fill="currentColor" fill-opacity=".25"/>`).join('')}
-    <text x="48" y="104" text-anchor="middle" font-size="9" fill="currentColor">${escHtml(t('es.bild.eingabe'))}</text>
-    <text x="180" y="104" text-anchor="middle" font-size="9" fill="currentColor">${escHtml(t('es.bild.ansicht'))}</text>
-    <text x="312" y="104" text-anchor="middle" font-size="9" fill="currentColor">${escHtml(t('es.bild.uebersicht'))}</text>
-  </svg>`;
-}
 function _esInhalt(druck = false) {
   return `<p class="es-intro">${escHtml(t('es.intro'))}</p>
-    ${_esBild()}
+    <h3 class="es-zwischen">${escHtml(t('us.titel'))}</h3>
+    ${uiSchemaHtml()}
+    <h3 class="es-zwischen">${escHtml(t('es.schritte'))}</h3>
     <ol class="es-liste">${ES_SCHRITTE.map(n => `<li><span class="es-nr" aria-hidden="true">${n}</span><div><strong>${escHtml(t(`es.s${n}.t`))}</strong>
       <p>${escHtml(t(`es.s${n}.x`))}</p>${n === 1 && !druck ? `<button type="button" class="proj-btn es-link" onclick="document.getElementById('es-modal').classList.remove('open');openBetreiberdaten()">${escHtml(t('es.s1.knopf'))}</button>` : ''}</div></li>`).join('')}</ol>
     <p class="es-fuss">${escHtml(t('es.fuss'))}</p>`;
@@ -14484,10 +14532,15 @@ function ersteSchritteOeffnen() {
   m.classList.add('open');
 }
 function ersteSchritteDrucken() {
-  const stil = `<style>.es-intro{margin:0 0 4mm}.es-bild{display:block;width:110mm;margin:0 0 5mm;color:#333}
-    .es-liste{list-style:none;padding:0;margin:0}.es-liste li{display:flex;gap:4mm;margin:0 0 4mm;break-inside:avoid}
+  const stil = `<style>.es-intro{margin:0 0 3mm}.es-zwischen{font-size:11pt;margin:5mm 0 2mm;break-after:avoid}
+    .us-hinweise p{margin:0 0 2mm}.us-start{display:flex;gap:2mm;padding:2mm 3mm;border:1px solid #a07a2c;border-radius:2mm}.us-punkt{flex:none;width:2mm;height:2mm;margin-top:1.2mm;border-radius:50%;background:#a07a2c}
+    .us-figur{margin:3mm 0;break-inside:avoid}.us-bild{display:block;width:100%;color:#333}.us-figur figcaption{font-size:8pt;color:#666}
+    .us-legende{columns:2;column-gap:6mm;font-size:8pt;line-height:1.35}.us-gruppe{break-inside:avoid;margin:0 0 3mm}.us-kopf{margin:0 0 1mm}.us-gruppe dl{margin:0}.us-gruppe dt{font-weight:600;margin-top:1mm}.us-gruppe dd{margin:0 0 0 9mm}
+    .us-nr{display:inline-block;min-width:7mm;text-align:center;border:1px solid #4a5cb8;border-radius:3mm;color:#4a5cb8;font-size:7pt;font-weight:700;margin-right:1.5mm}.us-haupt{background:#4a5cb8;color:#fff;min-width:4.5mm}
+    h1{break-after:avoid}
+    .es-liste{list-style:none;padding:0;margin:0}.es-liste li{display:flex;gap:3mm;margin:0 0 2mm;break-inside:avoid;font-size:9.5pt}
     .es-nr{flex:none;width:7mm;height:7mm;border:1px solid #333;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600}
-    .es-liste p{margin:1mm 0 0}.es-fuss{margin-top:6mm;color:#555;font-size:.9em}</style>`;
+    .es-liste p{margin:.5mm 0 0}.es-fuss{margin-top:3mm;color:#555;font-size:.9em}</style>`;
   // eigenes Druckfenster ohne Vermerk «Beispielwerte» (Anleitung, keine Berechnung)
   const win = window.open('', '_blank');
   if (!win) { meldung(t('msg.popup.blockiert'), 'warnung'); return; }
@@ -14506,3 +14559,82 @@ async function ersteSchritteStartHinweis() {
   if (ja) ersteSchritteOeffnen();
 }
 window.addEventListener('load', () => setTimeout(ersteSchritteStartHinweis, 250));
+
+// ══ Schema der Oberfläche mit Nummern (Handbuch Kap. 0 und «Erste Schritte») ══
+// Einfarbig gezeichnet (currentColor), Nummern in der Akzentfarbe; Beschriftung in der gewählten Sprache.
+const US_GRUPPEN = [['1', ['1.1', '1.2', '1.3', '1.4', '1.5', '1.6']], ['2', ['2.1', '2.2', '2.3', '2.4', '2.5', '2.6']],
+  ['3', ['3.1', '3.2', '3.3', '3.4', '3.5']], ['4', ['4.1', '4.2', '4.3', '4.4']], ['5', []]];
+function _uiSchemaSvg() {
+  const e = s => escHtml(String(s));
+  const AK = 'fill:var(--primary,#4a5cb8)', HG = 'fill:var(--card,#fff)';
+  const txt = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 10}"${o.b ? ' font-weight="600"' : ''}${o.a ? ` text-anchor="${o.a}"` : ''} fill="currentColor"${o.op ? ` fill-opacity="${o.op}"` : ''}>${e(s)}</text>`;
+  const box = (x, y, w, h, o = {}) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.r ?? 3}" fill="currentColor" fill-opacity="${o.f ?? 0}" stroke="currentColor" stroke-opacity="${o.s ?? .3}"/>`;
+  const feld = (x, y, w, punkt) => box(x, y, w, 12, { f: punkt ? .07 : 0 }) + (punkt ? `<circle cx="${x + 6}" cy="${y + 6}" r="2" style="fill:var(--hinweis,#a07a2c)"/>` : '');
+  const strich = (x, y, w, op = .22) => `<rect x="${x}" y="${y}" width="${w}" height="4" rx="2" fill="currentColor" fill-opacity="${op}"/>`;
+  const nr = (x, y, n) => {   // Hauptnummer: gefüllter Kreis; Unternummer: Pille mit Rand
+    if (!n.includes('.')) return `<circle cx="${x}" cy="${y}" r="10" style="${AK}"/><text x="${x}" y="${y + 4}" font-size="11" font-weight="700" text-anchor="middle" style="${HG}">${n}</text>`;
+    return `<rect x="${x - 12}" y="${y - 7}" width="24" height="14" rx="7" style="${HG};stroke:var(--primary,#4a5cb8)" stroke-width="1.2"/><text x="${x}" y="${y + 3.5}" font-size="8.5" font-weight="700" text-anchor="middle" style="${AK}">${n}</text>`;
+  };
+  const pfeil = (x, y) => `<path d="M${x - 4} ${y - 6}l6 6-6 6" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  let s = `<svg class="us-bild" viewBox="0 0 720 432" role="img" aria-label="${e(t('us.bild'))}">`;
+  s += box(.5, .5, 719, 431, { r: 8, s: .35 });
+  // 1 Kopfzeile
+  s += `<line x1="0" y1="40" x2="720" y2="40" stroke="currentColor" stroke-opacity=".25"/>` + nr(16, 20, '1') + txt(34, 24, 'Durchhang', { fs: 12, b: true });
+  [['1.1', 'us.1.1.t', 352], ['1.2', 'us.1.2.t', 414], ['1.3', 'us.1.3.t', 482], ['1.4', 'us.1.4.t', 544], ['1.5', 'us.1.5.t', 610], ['1.6', 'us.1.6.t', 676]]
+    .forEach(([n, k, x]) => { s += txt(x, 15, n === '1.6' ? 'DE FR IT' : t(k), { fs: 9.5, a: 'middle', op: .8 }) + nr(x, 29, n); });
+  // 2 Eingabe
+  s += box(10, 50, 220, 340, { r: 6 }) + nr(24, 64, '2') + txt(40, 68, t('us.2.t'), { b: true });
+  const karte = (n, y, h, titel) => box(18, y, 204, h, { s: .18 }) + nr(34, y + 11, n) + txt(52, y + 15, titel, { fs: 9.5, b: true, op: .85 });
+  s += karte('2.1', 78, 92, t('us.2.1.t')) + [26, 92, 158].map(x => box(x, 98, 60, 12, { f: .05 })).join('') + txt(56, 107, 'EL', { fs: 7.5, a: 'middle', op: .6 })
+    + txt(122, 107, 'R-FL', { fs: 7.5, a: 'middle', op: .6 }) + txt(188, 107, 'N-FL', { fs: 7.5, a: 'middle', op: .6 })
+    + box(26, 116, 188, 13) + strich(32, 120.5, 90) + box(26, 135, 188, 12, { f: .05 }) + box(26, 152, 188, 12, { f: .05 });
+  s += karte('2.2', 176, 44, t('us.2.2.t')) + feld(26, 199, 90, true) + feld(124, 199, 90, true) + txt(40, 208, 'T₁', { fs: 8, op: .7 }) + txt(138, 208, 'T₂', { fs: 8, op: .7 });
+  s += karte('2.3', 226, 54, t('us.2.3.t')) + box(26, 245, 188, 12, { f: .05 }) + feld(26, 262, 188, true) + txt(40, 271, 'L', { fs: 8, op: .7 });
+  s += karte('2.4', 286, 56, t('us.2.4.t')) + feld(26, 305, 90, true) + feld(124, 305, 90, true) + txt(40, 314, 'h₁', { fs: 8, op: .7 }) + txt(138, 314, 'h₂', { fs: 8, op: .7 })
+    + strich(26, 328, 150, .15);
+  s += box(18, 348, 204, 16, { s: .18 }) + nr(34, 356, '2.5') + txt(52, 360, t('us.2.5.t'), { fs: 9.5, b: true, op: .85 });
+  s += box(18, 368, 204, 16, { s: .18 }) + nr(34, 376, '2.6') + txt(52, 380, t('us.2.6.t'), { fs: 9.5, b: true, op: .85 }) + feld(150, 370, 64, false);
+  s += pfeil(237, 220);
+  // 3 Ansicht
+  s += box(244, 50, 232, 340, { r: 6 }) + nr(258, 64, '3') + txt(274, 68, t('us.3.t'), { b: true });
+  s += txt(282, 88, t('canvas.title'), { fs: 8.5, b: true, a: 'middle', op: .85 }) + `<line x1="262" y1="92" x2="302" y2="92" style="stroke:var(--primary,#4a5cb8)" stroke-width="2"/>`
+    + strich(312, 84, 34, .25) + strich(354, 84, 34, .25) + nr(406, 86, '3.1');
+  s += box(424, 56, 34, 12) + box(462, 56, 10, 12) + nr(441, 79, '3.2');
+  s += box(252, 100, 216, 194, { s: .2 });
+  for (let i = 1; i < 4; i++) s += `<line x1="${252 + i * 54}" y1="100" x2="${252 + i * 54}" y2="294" stroke="currentColor" stroke-opacity=".08"/>`;
+  s += `<path d="M264 124 Q360 300 456 124 L456 124 Q360 250 264 124Z" fill="currentColor" fill-opacity=".07"/>`
+    + `<path d="M264 124 Q360 240 456 124" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.2" stroke-dasharray="5 4"/>`
+    + `<path d="M264 124 Q360 262 456 124" fill="none" style="stroke:var(--primary,#4a5cb8)" stroke-width="2"/>`
+    + `<circle cx="264" cy="124" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="456" cy="124" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/>`
+    + nr(440, 278, '3.3');
+  s += [262, 312, 362].map(x => `<circle cx="${x}" cy="306" r="2.5" fill="currentColor" fill-opacity=".45"/>` + strich(x + 6, 304, 32, .2)).join('') + box(420, 299, 40, 12) + nr(440, 322, '3.4');
+  s += [252, 306, 360, 414].map((x, i) => box(x, 336, 50, 13) + txt(x + 5, 345.5, 'M' + (i + 1), { fs: 7.5, b: true, op: .7 })).join('') + nr(358, 365, '3.5')
+    + [252, 306].map((x, i) => txt(x + 5, 380, 'H' + (i + 1), { fs: 7.5, op: .6 })).join('');
+  s += pfeil(483, 220);
+  // 4 Übersicht
+  s += box(490, 50, 220, 340, { r: 6 }) + nr(504, 64, '4') + txt(520, 68, t('us.4.t'), { b: true });
+  s += box(498, 78, 204, 48, { f: .05, s: .25, r: 5 }) + txt(510, 110, '0.77 m', { fs: 15, b: true }) + strich(510, 92, 70, .25) + nr(684, 96, '4.1');
+  s += txt(500, 144, t('us.4.2.t'), { fs: 8.5, b: true, op: .7 }) + [154, 166, 178, 190, 202].map(y => strich(500, y, 70, .15) + strich(606, y, 54, .3)).join('') + nr(684, 140, '4.2');
+  s += [236, 248, 260, 272, 284, 300, 312, 324].map(y => strich(500, y, 80, .15) + strich(614, y, 46, .3)).join('') + nr(684, 240, '4.3');
+  s += [498, 566, 634].map(x => box(x, 352, 62, 16, { r: 4 })).join('') + nr(604, 380, '4.4');
+  // 5 Statuszeile
+  s += `<line x1="0" y1="398" x2="720" y2="398" stroke="currentColor" stroke-opacity=".25"/>` + nr(20, 415, '5')
+    + strich(40, 413, 120, .25) + strich(170, 413, 60, .2) + strich(560, 413, 110, .2) + txt(704, 418, 'v', { fs: 8, a: 'end', op: .6 });
+  return s + '</svg>';
+}
+function _uiSchemaLegende() {
+  const e = s => escHtml(String(s));
+  return `<div class="us-legende">${US_GRUPPEN.map(([g, unter]) => `<div class="us-gruppe">
+    <p class="us-kopf"><span class="us-nr us-haupt">${g}</span><strong>${e(t(`us.${g}.t`))}</strong> <span class="us-x">${e(t(`us.${g}.x`))}</span></p>
+    ${unter.length ? `<dl>${unter.map(n => `<div><dt><span class="us-nr">${n}</span>${e(t(`us.${n}.t`))}</dt><dd>${e(t(`us.${n}.x`))}</dd></div>`).join('')}</dl>` : ''}</div>`).join('')}</div>`;
+}
+function _uiSchemaHinweise() {
+  const e = s => escHtml(String(s));
+  return `<div class="us-hinweise"><p><strong>${e(t('us.vorgehen.t'))}.</strong> ${e(t('us.vorgehen.x'))}</p>
+    <p class="us-start"><span class="us-punkt" aria-hidden="true"></span><span><strong>${e(t('us.start.t'))}.</strong> ${e(t('us.start.x'))}</span></p></div>`;
+}
+function uiSchemaHtml() {
+  return `<div class="us-block">${_uiSchemaHinweise()}<figure class="us-figur">${_uiSchemaSvg()}<figcaption>${escHtml(t('us.bild'))}</figcaption></figure>${_uiSchemaLegende()}</div>`;
+}
+// Handbuch: Platzhalter <div class="hb-ui-schema"> füllen (beim Öffnen und Sprachwechsel)
+function _hbUiSchemaFuellen() { document.querySelectorAll('#hb-text .hb-ui-schema').forEach(d => { d.innerHTML = uiSchemaHtml(); }); }
