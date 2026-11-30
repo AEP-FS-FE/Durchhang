@@ -14,10 +14,10 @@ fi
 echo "--- Projektordner: $(pwd)"
 echo "--- Verbindung zu GitHub:"; git remote -v | head -1
 
-if [ -n "$(git status --porcelain)" ]; then
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo
   echo "HALT: Es gibt lokale Änderungen, die noch nicht auf GitHub sind:"
-  git status --short
+  git status --short --untracked-files=no
   echo
   echo "Nichts wurde verändert. Bitte zuerst klären (z. B. Claude fragen:"
   echo "«Was sind diese lokalen Änderungen – sichern oder verwerfen?»)."

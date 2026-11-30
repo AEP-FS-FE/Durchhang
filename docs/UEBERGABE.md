@@ -19,9 +19,9 @@ ohne Rückfragen zur Vorgeschichte weiterarbeiten. Die Kurzregeln stehen in `CLA
 > `~/projekte/Durchhang` in WSL Ubuntu). Der Ordner `uebergabe/` gehört nicht zur App
 > und darf auf Wunsch des Nutzers wieder gelöscht werden.
 
-1. Repo `AEP-FS-FE/Durchhang` (Organisation der Einheit AEP-FS-FE, bis 30.11.2026 `ivanperic84/Durchhang`) ist eingebunden? Sonst muss der Nutzer im neuen Account
-   GitHub verbinden (claude.ai → Einstellungen → Connectors/GitHub) und der Claude-GitHub-App
-   Zugriff auf das Repo geben.
+1. Repo `AEP-FS-FE/Durchhang` (Organisation der Einheit AEP-FS-FE, bis 30.11.2026 `ivanperic84/Durchhang`) ist eingebunden? Lokal (WSL) läuft der Zugriff über `gh`
+   (Konto ivanperic84, Owner der Organisation; `gh auth status`) — unabhängig vom Claude-Account. In der Cloud
+   muss der Nutzer GitHub verbinden (claude.ai → Einstellungen → Connectors/GitHub).
 2. `main` ist der aktuelle Stand (siehe Versionsverlauf unten). Arbeitszweig von `main` aus anlegen bzw.
    neu aufsetzen (`git fetch origin main && git checkout -B <zweig> origin/main`).
 3. `npm ci` (lädt Playwright), dann `npm test` und die Browser-Tests laufen lassen
@@ -258,6 +258,11 @@ npm run test:sbb                                             # nur lokal: 42 Nod
    Komplettsicherung («Alles sichern») enthält die Betreiberdaten nicht (sie kommen vom SharePoint).
    Lokale SBB-Tests in `tests-sbb/` haben keine Versionsgeschichte — Vorschlag an den Nutzer:
    privates GitHub-Repository für SBB-Daten und -Tests.
+8. **Excel-Tool und hf (Entscheid 30.11.2026):** Das Excel-Tool wird später offline geschaltet; hf_min / hf_max
+   kommt später als eigenes Webtool (heute nur Entwicklermodus).
+9. **Repository:** seit 30.11.2026 unter der Organisation AEP-FS-FE (`uebergabe/Umzug_GitHub.md`); später Umzug
+   ins SBB-Repository — dann Link in CLAUDE.md, README, Übergabe, Anleitung (`tests-sbb/anleitung.py` LINK) und
+   Infoschreiben nachführen. Aufgaben beim Nutzer: `uebergabe/START.md` Kap. 4.
 6. Releases: Tags `v1.0-stable`, `v4.0`, `vor-verbesserungen-2026-09-26` existieren.
    Tags kann Claude über den Proxy nicht pushen und Zweige nicht löschen — der Nutzer
    macht das auf GitHub (Releases bzw. «Delete branch»).
