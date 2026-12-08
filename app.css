@@ -2917,3 +2917,12 @@ details.gleitet { overflow: hidden; }
 .bd-val-tab td:first-child { width: 8.5rem; color: var(--muted); }
 
 #mp-kontext .mp-kontext-hinweis { padding: 0 .85rem .35rem 2.35rem; margin-top: -.25rem; font-size: var(--fs-xs); color: var(--hinweis-text, var(--muted)); }
+
+/* ── Zugkraft über Temperatur (v7.5.0) ── */
+.zt-kopf { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.zt-kopf h2 { margin: 0; }
+.zt-figur { margin: var(--sp-2) 0 0; }
+.zt-svg { display: block; overflow: visible; }
+.zt-legende { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin-top: .35rem; font-size: var(--fs-xs); color: var(--text2); }
+.zt-legende span { display: inline-flex; align-items: center; gap: .3rem; }
+.lf-haenger { margin-left: .15rem; color: var(--warn-text); font-weight: 700; }

@@ -41,3 +41,7 @@ VV-Dossier/
 
 # Vergleichsberechnungen und Berichtsvorlage (SBB-intern, nur lokal)
 vergleichsberechnungen/
+
+# Lokale Arbeitsunterlagen (nicht hochladen)
+Korrektur/
+TEST KOORD.csv

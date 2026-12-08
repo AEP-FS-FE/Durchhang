@@ -160,14 +160,18 @@ function hfBerechnen(e) {
 }
 
 // N-FL: Zugkräfte Ts wie Excel «NFL-Tab» aus der Montagezugkraft (unbelastet)
-// kern = { nflBezugszustand, nflZugkraftBei } aus rechenkern.js
+// kern = { nflBezugszustand, nflZugkraftKontrolle } aus rechenkern.js
 function hfNflZugkraefte(kern, { flCombo, Lm, H_ub, T_montage, H_Fd, Tmin, zlMin, Tmax, zlMax }) {
   const H_t0 = kern.nflBezugszustand(H_ub, T_montage, flCombo, Lm);
-  const e = { Lm, H_Fd, q_ges: flCombo.MFL, flCombo, wearPct: 0 };
+  const e = { Lm, H_Fd, q_ges: flCombo.MFL, flCombo, wearPct: 0, H_ub, T_montage };
+  // Mit Hänger-Kontrolle (v7.5.0): bei hohen Temperaturen in kurzen Feldern
+  // H = max(H_bel, H_ub(ϑ)) — «Hänger entlastet»
+  const kMin = kern.nflZugkraftKontrolle(H_t0, Tmin, zlMin, e);
+  const kMax = kern.nflZugkraftKontrolle(H_t0, Tmax, zlMax, e);
   return {
     gk: flCombo.MFL, H_Fd, H_t0,
-    H_Tmin: kern.nflZugkraftBei(H_t0, Tmin, zlMin, e),
-    H_Tmax: kern.nflZugkraftBei(H_t0, Tmax, zlMax, e),
+    H_Tmin: kMin.H, H_Tmax: kMax.H,
+    grenzfallTmin: kMin.grenzfall, grenzfallTmax: kMax.grenzfall,
   };
 }
 
