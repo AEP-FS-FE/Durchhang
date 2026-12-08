@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.4.2';
+const APP_VERSION = 'v7.5.0';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -6163,7 +6163,7 @@ function rechneFall(ov = {}) {
   const e = readInputs(ov);
   const z = berechneZustaende({ sysMode, L: e.L, Lm: e.Lm, H_Ts: e.H_Ts, H_Fd: e.H_Fd, h1: e.h1, h2: e.h2,
     T1: e.T1, q_ges: e.q_ges, EA: e.EA, alpha: e.alpha, deltaT: e.deltaT, flCombo: e.flCombo, ZL: e.ZL,
-    wearPct: ov.wearPct ?? wearPct, q_abnutzung: e.q_abnutzung, T3: null });
+    wearPct: ov.wearPct ?? wearPct, q_abnutzung: e.q_abnutzung, H_Ts_ub: e.H_Ts_ub, T3: null });
   return { e, z, oben: (sysMode === 'nfl' && z.c2_vem) ? z.c2_vem : z.c2 };
 }
 
@@ -6387,7 +6387,7 @@ function berechnen() {
   let z;
   try {
     z = berechneZustaende({ sysMode, L, Lm, H_Ts, H_Fd, h1, h2, T1, q_ges, EA,
-                            alpha, deltaT, flCombo, ZL, wearPct, q_abnutzung, T3: _T3 });
+                            alpha, deltaT, flCombo, ZL, wearPct, q_abnutzung, H_Ts_ub, T3: _T3 });
   } catch (e) {
     const titel = e.phase === 'c1' ? 'err.ausgangszustand'
                 : sysMode === 'nfl' ? 'err.zielzustand.ts' : 'err.zielzustand';
@@ -6414,6 +6414,13 @@ function berechnen() {
   if (c1.x_low < 0 || c1.x_low > L) warns.push(t('warn.tiefpunkt.t1'));
   if ((sysMode === 'nfl' || isEl) && c2 && (c2.x_low < 0 || c2.x_low > L))
     warns.push(t('warn.tiefpunkt.t2'));
+  // Hänger-Kontrolle (N-FL, v7.5.0): Grenzfall «Hänger entlastet» bei T₁, T₂, T₃
+  const _hgGemeldet = new Set();
+  [[z.haenger1, T1, 'T<sub>1</sub>'], [z.haenger2, T2, 'T<sub>2</sub>'], [z.haenger3, _T3, 'T<sub>3</sub>']].forEach(([hg, T, lbl]) => {
+    if (!hg?.grenzfall || _hgGemeldet.has(T)) return;
+    _hgGemeldet.add(T);
+    warns.push('⚠ ' + t('warn.haenger').replace('{t}', `${lbl} = ${_tGrad(T)}`).replace('{h}', fN(hg.H, 0)));
+  });
   if (warns.length) { warnBox.innerHTML = warns.join('<br>'); warnBox.classList.remove('hidden'); }
 
   // T3-Spalte wie T2: Durchhang aus dem kombinierten System (N-FL mit Kombination)
@@ -6424,6 +6431,7 @@ function berechnen() {
   calcState = { L, Lm, spanMode, q_Ts, q_Fd, q_ges, H_Ts, H_Ts_ub, H_Fd, sh, h1, h2, T1, T2,
                 alpha, EA, EA_Ts, deltaT, c1, c2, flCombo, ZL,
                 LT1_vem: z.LT1_vem, q_vem_vem: z.q_vem_vem, c2_vem: z.c2_vem, c3: z.c3, c3_vem: z.c3_zeichnung, c_fd_ref: z.c_fd_ref,
+                haenger1: z.haenger1, haenger2: z.haenger2, haenger3: z.haenger3, T3: _T3,
                 matTs: getMaterialNameTs(), matFd: getMaterialNameFd() };
   renderResults(c1, c2, T1, T2, alpha, deltaT, q_Ts, q_Fd, sh, h1, h2, L, flCombo, z.c2_vem, ZL, c3Anzeige, _T3, z.c_fd_ref);
   _nachweisAktualisieren();
@@ -8755,7 +8763,8 @@ ${isNFL_xl ? `
   <p class="sub2">H<sub>0</sub> = H<sub>Ts,10 °C</sub> &nbsp;|&nbsp; gk<sub>x</sub> = q<sub>ges</sub>${ZL > 0 ? ' + Z<sub>L</sub>' : ''} &nbsp;|&nbsp; gk<sub>0</sub> = MFL (${t('pdf.r.fd.neu')}) &nbsp;|&nbsp; ${t('pdf.gerundet.5')}</p>
   <p class="sub">T<sub>1</sub> = ${T1} °C &nbsp;→&nbsp; H<sub>Ts,1</sub> = <strong class="r">${fN(c1.H,0)} N</strong></p>
   <p class="sub">T<sub>2</sub> = ${T2} °C &nbsp;→&nbsp; H<sub>Ts,2</sub> = <strong class="w">${fN(c2.H,0)} N</strong></p>
-</div>` : ''}
+</div>
+${_pdfHaengerKontrolle()}` : ''}
 
 <!-- ── Schritt 2: Kettenlinie ── -->
 <h2>${t('pdf.step2')} &nbsp;—&nbsp; ${isNFL || isEl ? `${t('pdf.ausgangszustand')} (T<sub>1</sub> = ${T1} °C)` : `(T = ${T1} °C)`}</h2>
@@ -8916,6 +8925,8 @@ ${hasAnyProbe ? `
   </table>
   <p class="sub2" style="margin-top:4px">${t('pdf.ausgangszustand')}: ${isNFL || isEl ? `T<sub>2</sub> = ${T2} °C` : `T = ${T1} °C`} &nbsp;|&nbsp; ${isEl ? `H` : `H<sub>Ts</sub>`}${isNFL || isEl ? `<sub>2</sub>` : ``} = ${fN(cIstPdf.H,0)} N</p>
 </div>` : ''}
+
+${_pdfZugkraftTemperatur()}
 
 ${_pdfAbstandsnachweis()}
 
@@ -12135,9 +12146,11 @@ function hfRechnen() {
   let nfl = null;
   const combo = FL_COMBINATIONS[e.kombi];
   if (e.typ === 'nfl' && combo && e.Lm > 0 && e.H_ub > 0 && Number.isFinite(e.T_montage) && e.H_Fd > 0) {
-    nfl = hfNflZugkraefte({ nflBezugszustand, nflZugkraftBei }, { flCombo: combo, Lm: e.Lm, H_ub: e.H_ub,
-      T_montage: e.T_montage, H_Fd: e.H_Fd, Tmin: e.Tmin, zlMin: e.zlMin, Tmax: e.Tmax, zlMax: e.zlMax });
-    if (![nfl.H_t0, nfl.H_Tmin, nfl.H_Tmax].every(Number.isFinite)) nfl = null;
+    try {   // Hänger-Kontrolle mit Notbremse (v7.5.0): ungültige Zugkraft → keine Werte
+      nfl = hfNflZugkraefte({ nflBezugszustand, nflZugkraftKontrolle }, { flCombo: combo, Lm: e.Lm, H_ub: e.H_ub,
+        T_montage: e.T_montage, H_Fd: e.H_Fd, Tmin: e.Tmin, zlMin: e.zlMin, Tmax: e.Tmax, zlMax: e.zlMax });
+    } catch (err) { _spur('hf N-FL-Zugkräfte', err, 'debug'); nfl = null; }
+    if (nfl && ![nfl.H_t0, nfl.H_Tmin, nfl.H_Tmax].every(Number.isFinite)) nfl = null;
   }
   const r = { ...hfBerechnen({ ...e, nfl }), nfl };
   if (e.typ === 'nfl' && !HF_KOMBINATIONEN[e.kombi]) r.fehler = ['hf.err.kombi', ...r.fehler.filter(k => k !== 'hf.err.nfl')];
@@ -13528,7 +13541,7 @@ function infoSeiteAktualisieren() {
   if (epBox) epBox.innerHTML = `<h2>${t('ep.titel')}</h2><table class="info-tab ep-tab">${epZeilen}</table>`
     + (ep.some(p => p.art) ? `<p class="info-legende">${t('ann.legende')}</p>` : '');
   const anm = document.getElementById('anm-box'); anm?.remove();
-  el.innerHTML = _lastfallTabelle()
+  el.innerHTML = _lastfallTabelle() + zugkraftAbschnitt()
     + `<section class="info-abschnitt"><h2>${t('info.kennwerte')}</h2><table class="info-tab">${zeilen.join('')}</table>${deltaLeg}</section>`
     + `<section class="info-abschnitt"><h2>${t('info.hinweise')}</h2><p class="info-text">${hinweise}</p></section>`
     + `<section class="info-abschnitt"><h2>${t('info.handbuch')}</h2><div class="info-links">${links}</div></section>`;
@@ -13811,11 +13824,11 @@ function _lastfallTabelle() {
     const lfText = mitFd ? [`${k.f.aktuell ? t('lf.aktuell') + ' ' : ''}${k.f.T < 0 ? '−' : k.f.T > 0 ? '+' : ''}${Math.abs(k.f.T)} °C`]
       .concat(k.f.zl > 0 ? [t('lf.eis.kurz').replace('{zl}', fN(k.f.zl, 0))] : []).join(', ') : _lastfallText(k.f);
     return `<tr class="lf-reihe${_lfAnsicht === i ? ' aktiv' : ''}${mass ? ' mass' : ''}" tabindex="0" role="button" aria-pressed="${_lfAnsicht === i}" onclick="lastfallZeigen(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();lastfallZeigen(${i})}">
-      <td><span class="lf-punkt" style="background:${lfFarben() ? lfTon(k.f.T) : 'var(--tertiary)'}"></span>${escHtml(lfText)}</td><td>${f3(k.c.sag)}</td><td>${fN(_lfHTs(k), 0)}</td>${mitFd ? `<td>${abn} %</td>` : ''}${nw ? `<td>${a === null ? '—' : fN(a, 2)}</td>` : ''}</tr>`;
+      <td><span class="lf-punkt" style="background:${lfFarben() ? lfTon(k.f.T) : 'var(--tertiary)'}"></span>${escHtml(lfText)}</td><td>${f3(k.c.sag)}</td><td>${fN(_lfHTs(k), 0)}${k.z?.haenger2?.grenzfall ? `<span class="lf-haenger" title="${escHtml(t('haenger.entlastet'))}">*</span>` : ''}</td>${mitFd ? `<td>${abn} %</td>` : ''}${nw ? `<td>${a === null ? '—' : fN(a, 2)}</td>` : ''}</tr>`;
   }).join('');
   return `<section class="info-abschnitt"><h2>${t('lf.tab.titel')}</h2>
     <table class="info-tab lf-tab"><thead><tr><th>${t('exp3d.lastfall')}</th><th>f [m]</th><th>H [N]</th>${mitFd ? `<th title="${escHtml(t('lf.tab.abn.titel'))}">${t('lf.tab.abn')}</th>` : ''}${nw ? '<th>a [m]</th>' : ''}</tr></thead><tbody>${zeilen}</tbody></table>
-    <p class="info-legende">${mitFd ? t('lf.tab.legende.fd') + ' ' : ''}${t('lf.tab.hinweis')}</p></section>`;
+    <p class="info-legende">${mitFd ? t('lf.tab.legende.fd') + ' ' : ''}${t('lf.tab.hinweis')}</p>${kurven.some(k => k.z?.haenger2?.grenzfall) ? `<p class="info-legende lf-haenger-leg">${t('lf.tab.haenger')}</p>` : ''}</section>`;
 }
 function lastfallZeigen(i) {
   _lfAnsicht = _lfAnsicht === i ? null : i;
@@ -13859,6 +13872,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.5.0', '2026-12-07', ['N-FL: Hänger-Kontrolle. Bei hohen Temperaturen in kurzen Feldern tragen die Hänger nicht mehr; massgebend ist dann der Zug des unbelasteten Tragseils (H = max(H belastet, H unbelastet)), der Durchhang folgt weiter aus dem Kettenwerk. Wirkt bei T₁, T₂, T₃, allen Lastfällen und der Abstandsprüfung. Hinweis «Hänger entlastet» in Übersicht, Lastfall-Tabelle und PDF. Neues Diagramm «Zugkraft über Temperatur» (Schalter in der Übersicht) mit Lastfällen, T₁ und T₂; im Berechnungs-PDF mit Tabelle −20 … +80 °C. Ist die Zugkraft zu klein für ein gültiges Ergebnis, erscheint eine Meldung statt unsinniger Werte.', 'LC N : contrôle des pendules. À haute température dans les portées courtes, les pendules ne portent plus ; la traction du câble porteur non chargé est alors déterminante (H = max(H chargé, H non chargé)), la flèche découle toujours de la caténaire. S’applique à T₁, T₂, T₃, à tous les cas de charge et à la vérification des distances. Remarque « Pendules déchargés » dans l’aperçu, le tableau des cas de charge et le PDF. Nouveau diagramme « Traction selon la température » (interrupteur dans l’aperçu) avec cas de charge, T₁ et T₂ ; dans le PDF de calcul avec tableau −20 … +80 °C. Si la traction est trop faible pour un résultat valable, un message remplace les valeurs absurdes.', 'LC N: controllo dei pendini. Ad alte temperature nelle campate corte i pendini non portano più; è quindi determinante il tiro della fune portante non caricata (H = max(H caricata, H non caricata)), la freccia risulta sempre dalla catenaria. Vale per T₁, T₂, T₃, tutti i casi di carico e la verifica della distanza. Avviso «Pendini scarichi» nella panoramica, nella tabella dei casi di carico e nel PDF. Nuovo diagramma «Tiro in funzione della temperatura» (interruttore nella panoramica) con casi di carico, T₁ e T₂; nel PDF di calcolo con tabella −20 … +80 °C. Se il tiro è troppo basso per un risultato valido, appare un messaggio invece di valori assurdi.']],
   ['v7.4.2', '2026-11-30', ['Rechtsklick «H-Punkt hier setzen» ohne SOK m ü. M.: Höhe über SOK, Hinweis und Sprung zur SOK-Eingabe; nach der Eingabe setzt die App den H-Punkt an der gewählten Stelle. Fenster «Betreiberdaten»: Einleitung nennt die Regel ohne Datenpaket. Lizenz mit Ziffer «Herausgabe und Verantwortung». Die Validierung gilt für alle 7.4.x (Hinweis erst bei neuer Nebenversion).', 'Clic droit « Placer le point H ici » sans DRS en m s.n.m. : hauteur au-dessus du DRS, remarque et saut vers la saisie du DRS ; après la saisie, l’application place le point H à l’endroit choisi. Fenêtre « Données de l’exploitant » : l’introduction indique la règle sans paquet de données. Licence avec chiffre « Édition et responsabilité ». La validation s’applique à toutes les 7.4.x (remarque seulement à partir d’une nouvelle version secondaire).', 'Clic destro «Posizionare qui il punto H» senza PRF in m s.l.m.: altezza sopra il PRF, avviso e salto all’immissione del PRF; dopo l’immissione l’app posiziona il punto H nel punto scelto. Finestra «Dati del gestore»: l’introduzione indica la regola senza pacchetto dati. Licenza con cifra «Pubblicazione e responsabilità». La validazione vale per tutte le 7.4.x (avviso solo da una nuova versione secondaria).']],
   ['v7.4.1', '2026-11-30', ['Lizenzhinweis: © 2026 SBB AG, alle Rechte vorbehalten — Quellcode öffentlich einsehbar, keine Open-Source-Lizenz (Datei LICENSE, Fusszeile, Versionsprotokoll, Handbuch, PDF). Fenster «Betreiberdaten»: Angaben zur Validierung brechen um statt abgeschnitten zu werden.', 'Mention de licence : © 2026 CFF SA, tous droits réservés — code source consultable publiquement, pas de licence open source (fichier LICENSE, pied de page, journal des versions, manuel, PDF). Fenêtre « Données de l’exploitant » : les indications de validation passent à la ligne au lieu d’être coupées.', 'Nota di licenza: © 2026 FFS SA, tutti i diritti riservati — codice sorgente consultabile pubblicamente, nessuna licenza open source (file LICENSE, piè di pagina, registro delle versioni, manuale, PDF). Finestra «Dati del gestore»: le indicazioni sulla validazione vanno a capo invece di essere tagliate.']],
   ['v7.4', '2026-11-30', ['Ohne Datenpaket nur noch der Einzelleiter Cu 95 als Beispiel; alle Kettenwerke und weiteren Leiter kommen aus dem Datenpaket (Einzelleiter-Liste = Leiter des Pakets; ältere Projekte bleiben ladbar). Abstandsnachweis berücksichtigt die eingeblendete Vergleichskurve T₃. H-Punkte nur senkrecht ziehbar; beim Verschieben eines Messpunkts wandern Hindernis und Nachweis sofort mit. Übersicht rechts bleibt beim Wechsel zur Zeichnung vollständig (Ergebnis, Eingabeparameter, Werte). Diagramm: Bezeichnung M1–M4 unter der Achse, am Punkt zweizeilig Δh bzw. f und Höhe; Schilder naher Messpunkte kreuzen sich nicht mehr.', 'Sans paquet de données, seul le conducteur simple Cu 95 reste comme exemple ; toutes les caténaires et les autres conducteurs proviennent du paquet de données (liste des conducteurs simples = conducteurs du paquet ; les anciens projets restent chargeables). La vérification de distance tient compte de la courbe de comparaison T₃ affichée. Points H déplaçables uniquement à la verticale ; en déplaçant un point de mesure, obstacle et vérification suivent immédiatement. L’aperçu à droite reste complet en passant au dessin (résultat, paramètres d’entrée, valeurs). Diagramme : désignation M1–M4 sous l’axe, au point sur deux lignes Δh ou f et hauteur ; les encadrés de points de mesure proches ne se croisent plus.', 'Senza pacchetto dati resta solo il conduttore singolo Cu 95 come esempio; tutte le catenarie e gli altri conduttori provengono dal pacchetto dati (elenco dei conduttori singoli = conduttori del pacchetto; i progetti precedenti restano caricabili). La verifica della distanza considera la curva di confronto T₃ visualizzata. Punti H trascinabili solo in verticale; spostando un punto di misura, ostacolo e verifica seguono subito. La panoramica a destra resta completa passando al disegno (risultato, parametri di input, valori). Diagramma: designazione M1–M4 sotto l’asse, sul punto su due righe Δh o f e altezza; i riquadri di punti di misura vicini non si incrociano più.']],
@@ -14660,3 +14674,156 @@ function uiSchemaHtml() {
 }
 // Handbuch: Platzhalter <div class="hb-ui-schema"> füllen (beim Öffnen und Sprachwechsel)
 function _hbUiSchemaFuellen() { document.querySelectorAll('#hb-text .hb-ui-schema').forEach(d => { d.innerHTML = uiSchemaHtml(); }); }
+
+
+// ══ Hänger-Kontrolle und «Zugkraft über Temperatur» (v7.5.0) ══════════════════
+// N-FL mit Kettenwerk: Zug im Tragseil belastet (Zustandsgleichung des Kettenwerks)
+// und unbelastet (Tragseil allein) über der Temperatur; massgebend ist der grössere
+// Wert (rechenkern.js, nflZugkraftKontrolle). Darstellung wie Abb. 6 im V&V-Bericht:
+// belastet durchgezogen, unbelastet gestrichelt, massgebend dick, Bereich «Hänger
+// entlastet» schraffiert, Grenztemperatur als Punkt. Dazu Lastfälle, T₁ und T₂.
+var _ztAn = (() => { try { return localStorage.getItem('dh_zugdiagramm') === '1'; } catch (_) { return false; } })();
+function zugkraftDiagrammUmschalten(an) {
+  _ztAn = !!an;
+  try { localStorage.setItem('dh_zugdiagramm', _ztAn ? '1' : '0'); } catch (_) { /* privat */ }
+  infoSeiteAktualisieren();
+  document.getElementById('zt-schalter')?.focus();
+}
+// Verlauf aus dem aktuellen Rechenstand (null, wenn nicht N-FL mit Kettenwerk)
+function zugkraftVerlauf() {
+  const c = calcState;
+  if (!c || sysMode !== 'nfl' || !c.flCombo || !(c.H_Ts > 0) || !(c.H_Fd > 0)) return null;
+  try {
+    return nflZugkraftVerlauf({ Lm: c.Lm, H_Fd: c.H_Fd, q_ges: c.q_ges, flCombo: c.flCombo, wearPct,
+                                H_Ts: c.H_Ts, H_Ts_ub: c.H_Ts_ub, T1: c.T1 });
+  } catch (e) { _spur('Zugkraftverlauf', e, 'debug'); return null; }
+}
+// Punkte im Diagramm: Lastfälle (falls aktiv), T₁ und T₂ — Zugkraft im Tragseil
+function _zugkraftPunkte() {
+  const c = calcState, P = [];
+  if (!c) return P;
+  for (const k of _lastfallKurven()) {
+    const H = _lfHTs(k);
+    if (Number.isFinite(H)) P.push({ T: k.f.T, H, art: 'lf', text: `${_lastfallText(k.f)} · H = ${fN(H, 0)} N` });
+  }
+  if (c.c1) P.push({ T: c.T1, H: c.c1.H, art: 't', lbl: 'T₁', text: `T₁ = ${_tGrad(c.T1)} · H = ${fN(c.c1.H, 0)} N` });
+  if (c.c2) P.push({ T: c.T2, H: c.c2.H, art: 't', lbl: 'T₂', text: `T₂ = ${_tGrad(c.T2)}${c.ZL > 0 ? ' + ' + fN(c.ZL, 0) + ' N/m' : ''} · H = ${fN(c.c2.H, 0)} N` });
+  return P.filter(p => p.T >= -20 && p.T <= 80);
+}
+// SVG des Diagramms. id: eindeutiger Präfix (Schraffur), b/h: Grösse in px
+function zugkraftDiagrammSvg(v, punkte, { id = 'zt', b = 320, h = 200 } = {}) {
+  const pl = 34, pr = 10, pt = 10, pb = 30;
+  const T0 = -20, T1 = 80;
+  const werte = v.kurve.flatMap(p => [p.H_bel, p.H_ub]).concat(punkte.map(p => p.H));
+  const kN = 1000;
+  const roh = (Math.max(...werte) - Math.min(0, ...werte)) / kN;
+  const schritt = roh > 16 ? 5 : roh > 7 ? 2 : roh > 3 ? 1 : 0.5;
+  const yMin = Math.floor(Math.min(0, ...werte) / kN / schritt) * schritt;
+  const yMax = Math.ceil(Math.max(...werte) / kN / schritt) * schritt || schritt;
+  const X = T => pl + (T - T0) / (T1 - T0) * (b - pl - pr);
+  const Y = H => pt + (yMax - H / kN) / (yMax - yMin) * (h - pt - pb);
+  const pfad = (sel) => v.kurve.map((p, i) => `${i ? 'L' : 'M'}${X(p.T).toFixed(1)},${Y(sel(p)).toFixed(1)}`).join('');
+  const F = { text: 'var(--text,#111218)', text2: 'var(--text2,#3a3c48)', muted: 'var(--muted,#5f616c)',
+              raster: 'var(--s3,#eef0f4)', achse: 'var(--border2,#c2c7d1)', akz: 'var(--primary,#4a5cb8)', grund: 'var(--card,#ffffff)' };
+  const fsz = 10;
+  const o = [];
+  o.push(`<svg class="zt-svg" viewBox="0 0 ${b} ${h}" width="100%" role="img" aria-label="${escHtml(t('zt.titel'))}" xmlns="http://www.w3.org/2000/svg" style="font-family:var(--f-mono,monospace);font-size:${fsz}px">`);
+  o.push(`<defs><pattern id="${id}-schraffur" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" style="stroke:${F.muted}" stroke-width="0.7" stroke-opacity=".55"/></pattern>`
+    + `<clipPath id="${id}-feld"><rect x="${pl}" y="${pt}" width="${b - pl - pr}" height="${h - pt - pb}"/></clipPath></defs>`);
+  // Raster und Achsen
+  for (let y = yMin; y <= yMax + 1e-9; y += schritt) {
+    const yy = Y(y * kN).toFixed(1);
+    o.push(`<line x1="${pl}" x2="${b - pr}" y1="${yy}" y2="${yy}" style="stroke:${Math.abs(y) < 1e-9 ? F.achse : F.raster}" stroke-width="1"/>`);
+    o.push(`<text x="${pl - 4}" y="${yy}" dy="3.5" text-anchor="end" style="fill:${F.muted}">${String(+y.toFixed(1)).replace('-', '−')}</text>`);
+  }
+  for (let T = T0; T <= T1; T += 20) {
+    const xx = X(T).toFixed(1);
+    o.push(`<line x1="${xx}" x2="${xx}" y1="${h - pb}" y2="${h - pb + 3}" style="stroke:${F.achse}"/>`);
+    o.push(`<text x="${xx}" y="${h - pb + 13}" text-anchor="middle" style="fill:${F.muted}">${String(T).replace('-', '−')}</text>`);
+  }
+  o.push(`<text x="${b - pr}" y="${h - 3}" text-anchor="end" style="fill:${F.muted}">ϑ [°C]</text>`);
+  o.push(`<text x="${pl - 4}" y="${h - 3}" text-anchor="end" style="fill:${F.muted}">H [kN]</text>`);
+  // Bereich «Hänger entlastet»
+  if (v.T_grenz !== null) {
+    const xg = X(Math.max(T0, v.T_grenz));
+    o.push(`<rect class="zt-entlastet" x="${xg.toFixed(1)}" y="${pt}" width="${(b - pr - xg).toFixed(1)}" height="${h - pt - pb}" fill="url(#${id}-schraffur)"/>`);
+    o.push(`<line x1="${xg.toFixed(1)}" x2="${xg.toFixed(1)}" y1="${pt}" y2="${h - pb}" style="stroke:${F.muted}" stroke-dasharray="3 3" stroke-width="0.8"/>`);
+    const breitGenug = b - pr - xg > 70;
+    o.push(`<text x="${(breitGenug ? xg + 4 : b - pr - 2).toFixed(1)}" y="${pt + 11}" text-anchor="${breitGenug ? 'start' : 'end'}" style="fill:${F.text2};font-family:var(--f-ui,sans-serif)"><tspan style="fill:${F.text2}" ${breitGenug ? '' : `paint-order="stroke" stroke-width="3" style="stroke:${F.grund}"`}>${escHtml(t('haenger.entlastet'))}</tspan></text>`);
+  }
+  // Kurven: belastet durchgezogen, unbelastet gestrichelt, massgebend dick
+  o.push(`<g clip-path="url(#${id}-feld)" fill="none" stroke-linejoin="round" stroke-linecap="round">`);
+  o.push(`<path class="zt-bel" d="${pfad(p => p.H_bel)}" style="stroke:${F.text2}" stroke-width="1"/>`);
+  o.push(`<path class="zt-ub" d="${pfad(p => p.H_ub)}" style="stroke:${F.text2}" stroke-width="1" stroke-dasharray="4 3"/>`);
+  o.push(`<path class="zt-mass" d="${pfad(p => p.H)}" style="stroke:${F.text}" stroke-width="2.4"/>`);
+  o.push(`</g>`);
+  // Grenztemperatur
+  if (v.T_grenz !== null && v.T_grenz > T0) {
+    const p0 = v.kurve.reduce((a, p) => Math.abs(p.T - v.T_grenz) < Math.abs(a.T - v.T_grenz) ? p : a, v.kurve[0]);
+    const xg = X(v.T_grenz), yg = Y(p0.H_ub);
+    const links = xg > b / 2;
+    o.push(`<circle class="zt-grenz" cx="${xg.toFixed(1)}" cy="${yg.toFixed(1)}" r="3.2" style="fill:${F.akz};stroke:${F.grund}" stroke-width="1.2"/>`);
+    o.push(`<text x="${(xg + (links ? -6 : 6)).toFixed(1)}" y="${(yg + 14).toFixed(1)}" text-anchor="${links ? 'end' : 'start'}" style="fill:${F.akz}">ϑ<tspan dy="2" font-size="8">G</tspan><tspan dy="-2"> ≈ ${Math.round(v.T_grenz)} °C</tspan></text>`);
+  }
+  // Lastfälle (Punkte) und T₁ / T₂ (Ringe mit Bezeichnung)
+  for (const p of punkte.filter(p => p.art === 'lf'))
+    o.push(`<circle class="zt-lf" cx="${X(p.T).toFixed(1)}" cy="${Y(p.H).toFixed(1)}" r="3" style="fill:${F.muted};stroke:${F.grund}" stroke-width="1"><title>${escHtml(p.text)}</title></circle>`);
+  for (const p of punkte.filter(p => p.art === 't')) {
+    const x = X(p.T), y = Y(p.H);
+    o.push(`<circle class="zt-t" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.2" style="fill:none;stroke:${F.akz}" stroke-width="1.5"><title>${escHtml(p.text)}</title></circle>`);
+    o.push(`<text x="${x.toFixed(1)}" y="${(y - 7).toFixed(1)}" text-anchor="middle" style="fill:${F.akz};font-family:var(--f-ui,sans-serif)">${p.lbl}</text>`);
+  }
+  o.push(`</svg>`);
+  return o.join('');
+}
+// Legende als HTML (Linienmuster wie im Diagramm)
+function _zugkraftLegende(v) {
+  const linie = (stil) => `<svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" style="stroke:${stil.f}" stroke-width="${stil.w}" ${stil.d ? `stroke-dasharray="${stil.d}"` : ''}/></svg>`;
+  const punkt = (r, stil) => `<svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="${r}" style="${stil}"/></svg>`;
+  const fd = wearPct > 0 ? t('zt.fd.abg').replace('{p}', wearPct) : t('zt.fd.neu');
+  return `<div class="zt-legende">
+    <span>${linie({ f: 'var(--text2,#3a3c48)', w: 1 })}${t('zt.bel')}</span>
+    <span>${linie({ f: 'var(--text2,#3a3c48)', w: 1, d: '4 3' })}${t('zt.ub')}</span>
+    <span>${linie({ f: 'var(--text,#111218)', w: 2.4 })}${t('zt.wirksam')}</span>
+    <span>${punkt(3, 'fill:var(--muted,#5f616c)')}${t('zt.lf')}</span>
+    <span>${punkt(3.6, 'fill:none;stroke:var(--primary,#4a5cb8);stroke-width:1.5')}T₁ / T₂</span>
+  </div>
+  <p class="info-legende">${t('zt.legende').replace('{fd}', fd)} ${v.T_grenz === null ? t('zt.keine.grenze') : t('zt.grenze').replace('{t}', _tGrad(Math.round(v.T_grenz)))}</p>`;
+}
+// Abschnitt in der Übersicht (rechts): Schalter + Diagramm
+function zugkraftAbschnitt() {
+  if (sysMode !== 'nfl' || !calcState?.flCombo) return '';
+  if (_ztAn === undefined) _ztAn = (() => { try { return localStorage.getItem('dh_zugdiagramm') === '1'; } catch (_) { return false; } })();
+  const v = _ztAn ? zugkraftVerlauf() : null;
+  return `<section class="info-abschnitt zt-abschnitt"><div class="zt-kopf"><h2 id="zt-titel">${t('zt.titel')}</h2>
+    <label class="schalter-zeile" title="${escHtml(t('zt.schalter.titel'))}"><input type="checkbox" role="switch" id="zt-schalter" aria-labelledby="zt-titel" ${_ztAn ? 'checked' : ''}
+      onchange="zugkraftDiagrammUmschalten(this.checked)"><span class="schalter" aria-hidden="true"></span></label></div>
+    ${v ? `<figure class="zt-figur" id="zt-figur">${zugkraftDiagrammSvg(v, _zugkraftPunkte())}</figure>${_zugkraftLegende(v)}` : ''}</section>`;
+}
+// PDF: Hänger-Kontrolle im Rechengang (Schritt nach der Zustandsgleichung)
+function _pdfHaengerKontrolle() {
+  const c = calcState;
+  if (!c || sysMode !== 'nfl' || !c.flCombo) return '';
+  const zeile = (lbl, T, hg) => !hg ? '' : `<p class="sub">${lbl} = ${_tGrad(T)} &nbsp;→&nbsp; H<sub>bel</sub> = ${fN(hg.H_bel, 0)} N · H<sub>ub</sub>(ϑ) = ${fN(hg.H_ub, 0)} N &nbsp;→&nbsp; H = <strong class="r">${fN(hg.H, 0)} N</strong>${hg.grenzfall ? ` &nbsp;<strong class="pdf-haenger" style="color:var(--warn)">${t('haenger.entlastet')}</strong>` : ''}</p>`;
+  const t3 = c.haenger3 && c.T3 !== c.T2 ? zeile('T<sub>3</sub>', c.T3, c.haenger3) : '';
+  return `<div class="step">
+  <p><strong>${t('pdf.haenger.titel')}</strong></p>
+  <p class="sub2">${t('pdf.haenger.text')}</p>
+  ${zeile('T<sub>1</sub>', c.T1, c.haenger1)}${zeile('T<sub>2</sub>', c.T2, c.haenger2)}${t3}
+</div>`;
+}
+// PDF: Diagramm und Tabelle −20 … +80 °C
+function _pdfZugkraftTemperatur() {
+  const v = zugkraftVerlauf();
+  if (!v) return '';
+  const zeilen = v.punkte.map(p => `<tr${p.grenzfall ? ' class="zt-grau"' : ''}><td>${_tGrad(p.T)}</td><td>${fN(p.H_bel, 0)}</td><td>${fN(p.H_ub, 0)}</td><td>${p.grenzfall ? t('zt.entlastet') : t('zt.tragen')}</td><td><strong>${fN(p.H, 0)}</strong></td></tr>`).join('');
+  return `
+<!-- ── Zugkraft über Temperatur (Hänger-Kontrolle) ── -->
+<h2 class="green">${t('zt.titel')}</h2>
+<style>.zt-legende{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:.8em;margin-top:4px}.zt-legende span{display:inline-flex;align-items:center;gap:4px}.zt-grau td{background:#efefef}.zt-tab{margin-top:6px}</style>
+<div class="step zt-pdf">
+  <div style="max-width:150mm">${zugkraftDiagrammSvg(v, _zugkraftPunkte(), { id: 'ztpdf', b: 520, h: 230 })}</div>
+  ${_zugkraftLegende(v)}
+  <table class="cmp zt-tab"><tr><th>${t('zt.tab.T')}</th><th>${t('zt.tab.bel')}</th><th>${t('zt.tab.ub')}</th><th>${t('zt.tab.haenger')}</th><th>${t('zt.tab.H')}</th></tr>${zeilen}</table>
+</div>`;
+}

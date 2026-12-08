@@ -58,13 +58,118 @@ function nflBezugszustand(H_ub, T_montage, flCombo, Lm) {
 
 // Zugkraft Ts belastet bei Temperatur T, ausgehend vom Bezugszustand (10 °C).
 // q_ges = Gewicht mit Abnutzung; die Abnutzung wirkt erst ab 10 °C (Excel-Notiz 6).
-function nflZugkraftBei(H_bezug, T, zl, e, gerundet = true) {
+// untergrenze: kleinster zugelassener Zug in der Iteration (Vorgabe 1 N = Notbremse,
+// siehe nflZugkraftKontrolle). Für das Diagramm «Zugkraft über Temperatur» wird die
+// Kurve ohne Klemme gerechnet (auch negative Werte, Abb. 6 V&V-Bericht).
+function nflZugkraftBei(H_bezug, T, zl, e, gerundet = true, untergrenze = 1) {
   const { Lm, H_Fd, q_ges, flCombo, wearPct } = e;
   const MFL_init = wearPct > 0 ? flCombo.MFL : null;
   const H = solveNFLStateEq(q_ges, H_Fd, H_bezug, Lm, flCombo.AL, flCombo.E, flCombo.AK,
-                            T - NFL_BEZUGSTEMPERATUR, zl, MFL_init);
+                            T - NFL_BEZUGSTEMPERATUR, zl, MFL_init, untergrenze);
   if (!gerundet) return H;
   return zl > 0 ? runde10(H) : runde5(H);
+}
+
+// ── Hänger-Kontrolle «Hänger entlastet» (v7.5.0) ─────────────────────────────
+// Wird es warm, sinkt das Tragseil, der Fahrdraht trägt sein Gewicht zunehmend
+// selbst. Ab einer Grenztemperatur tragen die Hänger nicht mehr; die
+// Zustandsgleichung des Kettenwerks liefert dann einen kleineren Zug als das
+// unbelastete Tragseil allein (im Extremfall einen negativen).
+// Variante A (Fachentscheid, wie das bisherige Excel-Tool): H = max(H_bel, H_ub(ϑ)),
+// der Durchhang folgt weiter nach VEM 7.66 / 7.82 (q_vem, L_T1) — siehe _zielzustand.
+// Variante B (später möglich): im Grenzfall das Tragseil als Einzelleiter mit q_Ts
+// und H_ub(ϑ) rechnen — Umschaltung an einer Stelle in _zielzustand.
+const NFL_GRENZFALL_VARIANTE = 'A';
+// Notbremse: fällt der massgebende Zug trotz Kontrolle auf diesen Wert, gibt es
+// kein Ergebnis, sondern eine Meldung (vorher rechnete die App mit 1 N weiter).
+const NFL_NOTBREMSE_N = 1;
+
+// Notbremse auch für die Geometrie: bei sehr kleinem Zug entstehen sonst Seillängen im
+// Kilometerbereich. Mehr als die doppelte Spannweite ist nie ein gültiges Ergebnis.
+function _nflNotbremse(c, L) {
+  if (!c || !(c.H > NFL_NOTBREMSE_N) || !(c.s <= 2 * L)) throw new Error(_kernText('err.haenger.notbremse'));
+}
+
+// Zug des unbelasteten Tragseils bei Temperatur T, vom Montagewert H_ub bei
+// T_montage aus (Zustandsgleichung mit q_Ts, EA_Ts, α). Mit Zusatzlast ist der
+// Ausgangszustand eisfrei (wie solveStateEq).
+function nflUnbelastetBei(H_ub, T_montage, T, zl, flCombo, Lm) {
+  return solveStateEq(flCombo.MTS + zl, Lm, H_ub, flCombo.E * flCombo.AK, flCombo.AL,
+                      T - T_montage, flCombo.MTS);
+}
+
+// Umkehrung von nflBezugUngerundet: Montagewert H_ub aus dem Bezugszustand
+// (nur Rückfall, wenn der Aufrufer H_ub nicht mitgibt; Genauigkeit ±5 N wegen Rundung).
+function nflUnbelastetAusBezug(H_bezug, T_montage, flCombo, Lm) {
+  const hin = H_ub => nflBezugUngerundet(H_ub, T_montage, flCombo, Lm);
+  let lo = 1, hi = Math.max(H_bezug, 1000);
+  while (hin(hi) < H_bezug && hi < 1e7) hi *= 2;
+  for (let i = 0; i < 100; i++) {
+    const mid = (lo + hi) / 2;
+    if (hin(mid) < H_bezug) lo = mid; else hi = mid;
+    if (hi - lo < 1e-6) break;
+  }
+  return (lo + hi) / 2;
+}
+
+// Montagewert H_ub und Montagetemperatur aus den Eingaben (e.H_ub oder e.H_Ts_ub,
+// e.T_montage oder e.T1 — in der App ist T₁ die Montagetemperatur von H_ub).
+function _nflMontagewert(e, H_bezug) {
+  const T_montage = Number.isFinite(e.T_montage) ? e.T_montage
+    : Number.isFinite(e.T1) ? e.T1 : NFL_BEZUGSTEMPERATUR;
+  let H_ub = e.H_ub ?? e.H_Ts_ub;
+  if (!(H_ub > 0)) H_ub = nflUnbelastetAusBezug(H_bezug, T_montage, e.flCombo, e.Lm);
+  return { H_ub, T_montage };
+}
+
+// Massgebende Zugkraft im Tragseil bei T mit Hänger-Kontrolle (gerundet wie die
+// Excel-Tabelle: 5 N, mit Eis 10 N).
+// Rückgabe: { H, H_bel, H_ub, grenzfall } — grenzfall = «Hänger entlastet».
+function nflZugkraftKontrolle(H_bezug, T, zl, e) {
+  const runde = zl > 0 ? runde10 : runde5;
+  // H_bel ohne 1-N-Klemme (im Grenzfall auch negativ, wie Tab. 16 V&V-Bericht);
+  // die Notbremse prüft unten den massgebenden Wert.
+  const H_bel = runde(nflZugkraftBei(H_bezug, T, zl, e, false, -0.999 * e.H_Fd));
+  const { H_ub: H_mont, T_montage } = _nflMontagewert(e, H_bezug);
+  const H_ub = runde(nflUnbelastetBei(H_mont, T_montage, T, zl, e.flCombo, e.Lm));
+  const grenzfall = H_ub > H_bel;
+  const H = grenzfall ? H_ub : H_bel;
+  if (!(H > NFL_NOTBREMSE_N) || !Number.isFinite(H)) throw new Error(_kernText('err.haenger.notbremse'));
+  return { H, H_bel, H_ub, grenzfall };
+}
+
+// Zugkraft über der Temperatur (Diagramm «Zugkraft über Temperatur», PDF-Tabelle).
+//   punkte: Tabelle von..bis in Schritten (gerundet wie die Lastfälle)
+//   kurve:  feine Kurve (1 K, ungerundet; H_bel ohne 1-N-Klemme, auch negativ)
+//   T_grenz: Grenztemperatur ϑ_G, ab der die Hänger entlastet sind (null = keine)
+function nflZugkraftVerlauf(e, { von = -20, bis = 80, schritt = 10, fein = 1 } = {}) {
+  const H_bezug = e.H_Ts;
+  const { H_ub: H_mont, T_montage } = _nflMontagewert(e, H_bezug);
+  const frei = -0.999 * e.H_Fd;                      // gkx = A/(H_Fd + x) verlangt x > −H_Fd
+  const bel = T => nflZugkraftBei(H_bezug, T, 0, e, false, frei);
+  const ub  = T => nflUnbelastetBei(H_mont, T_montage, T, 0, e.flCombo, e.Lm);
+  const punkte = [];
+  for (let T = von; T <= bis + 1e-9; T += schritt) {
+    const H_bel = runde5(bel(T)), H_ub = runde5(ub(T));
+    punkte.push({ T, H_bel, H_ub, H: Math.max(H_bel, H_ub), grenzfall: H_ub > H_bel });
+  }
+  const kurve = [];
+  for (let T = von; T <= bis + 1e-9; T += fein) {
+    const H_bel = bel(T), H_ub = ub(T);
+    kurve.push({ T, H_bel, H_ub, H: Math.max(H_bel, H_ub) });
+  }
+  // Grenztemperatur: erster Vorzeichenwechsel von H_bel − H_ub, dann Bisektion
+  let T_grenz = null;
+  const d = T => bel(T) - ub(T);
+  for (let i = 1; i < kurve.length && T_grenz === null; i++) {
+    if (d(kurve[i - 1].T) > 0 && d(kurve[i].T) <= 0) {
+      let lo = kurve[i - 1].T, hi = kurve[i].T;
+      for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; if (d(m) > 0) lo = m; else hi = m; }
+      T_grenz = (lo + hi) / 2;
+    }
+  }
+  if (T_grenz === null && kurve.length && d(kurve[0].T) <= 0) T_grenz = von;   // schon bei der tiefsten Temperatur
+  return { punkte, kurve, T_grenz, H_ub_montage: H_mont, T_montage };
 }
 
 // Umkehrung für die 3-Punkte-Messung: aus der gemessenen Zugkraft (belastet, bei
@@ -147,7 +252,7 @@ function solveStateEq(q, Lm, H1, EA, alpha, deltaT, q1 = q) {
 // Formel: ((MFL+ZL+MFL·HF/F0)/(HF+x))² - (MFL/F0)² - G·(α·ΔT + (x-F0)/(E·A)) = 0
 // Parameter: MFL [N/m], HF = H_Fd [N], F0 = H_Ts_ref [N], L = Lm [m],
 //            AL = α, E, AK, deltaT, ZL = Eislast [N/m] (Standard = 0)
-function solveNFLStateEq(MFL, HF, F0, L, AL, E, AK, deltaT, ZL = 0, MFL_init = null) {
+function solveNFLStateEq(MFL, HF, F0, L, AL, E, AK, deltaT, ZL = 0, MFL_init = null, untergrenze = 1) {
   // gk0 = Ausgangskrümmung im Einbauzustand (neuer Draht = MFL_init falls angegeben)
   // VEM S.445: gk0 = gk_neu/Ht0; A = gkx + gk_neu·H_Fd/Ht0
   const q0  = MFL_init !== null ? MFL_init : MFL;
@@ -164,7 +269,7 @@ function solveNFLStateEq(MFL, HF, F0, L, AL, E, AK, deltaT, ZL = 0, MFL_init = n
     if (Math.abs(df) < 1e-30) break;
     const dx = f / df;
     x -= dx;
-    if (x < 1) x = 1;
+    if (x < untergrenze) x = untergrenze;   // Vorgabe 1 N: Notbremse (Hänger-Kontrolle)
     if (Math.abs(dx) < 1e-6) break;
   }
   return x;
@@ -313,7 +418,11 @@ function _zielzustand(e, c1, dT, zl) {
   if (flCombo) {
     // Bekannte FL-Kombination: wie Excel vom Bezugszustand 10 °C aus (H_Ts = Ts
     // belastet bei 10 °C), Ergebnis gerundet wie in der Excel-Tabelle.
-    const H2 = nflZugkraftBei(H_Ts, e.T1 + dT, zl, e);
+    // Hänger-Kontrolle: H2 = max(H_bel, H_ub(ϑ)), Grenzfall «Hänger entlastet»
+    const haenger = nflZugkraftKontrolle(H_Ts, e.T1 + dT, zl, e);
+    const H2 = haenger.H;
+    // Hier später Variante B: if (haenger.grenzfall && NFL_GRENZFALL_VARIANTE === 'B')
+    // → Tragseil als Einzelleiter: computeBase(L, flCombo.MTS + zl, haenger.H_ub, h1, h2)
     const c = computeBase(L, q_ges + zl, H2, h1, h2);
     // VEM Handbuch Formel 7.66 + 7.82: Fahrdraht-Durchhang mit effektiver Spannweite
     // LT1 = c_proj + 2·Δh·(H2+H_Fd) / (c_proj·q_vem)   [VEM 7.82, Δh-Korrektur]
@@ -328,7 +437,8 @@ function _zielzustand(e, c1, dT, zl) {
     c.sag = LT1 * LT1 / 8 * q_vem / (H2 + H_Fd);
     // Kombinierte Kettenlinie (Ts+Fd) mit q_vem und H2+H_Fd — für die Zeichnung
     const vem = computeBase(L, q_vem, H2 + H_Fd, h1, h2);
-    return { c, vem, LT1, q_vem };
+    _nflNotbremse(c, L); _nflNotbremse(vem, L);
+    return { c, vem, LT1, q_vem, haenger };
   }
   if (EA !== null && EA !== undefined) {
     // Ausgangszustand ohne Eis (q_ges), Zielzustand mit Eis (q_ges + zl)
@@ -379,13 +489,16 @@ function rflFahrdrahtVerschiebung(cIst, cRef, x) {
 function berechneZustaende(e) {
   const { sysMode, L, H_Ts, H_Fd, h1, h2, T1, q_ges, deltaT, ZL, T3 } = e;
   const r = { c1: null, c2: null, c2_vem: null, LT1_vem: null, q_vem_vem: null,
-              c3: null, c3_zeichnung: null, t3Fehler: null, c_fd_ref: null };
+              c3: null, c3_zeichnung: null, t3Fehler: null, c_fd_ref: null,
+              haenger1: null, haenger2: null, haenger3: null };
 
   try {
     // N-FL mit Kombination: H_Ts ist der Bezugszustand bei 10 °C — der Zustand
-    // bei T1 folgt daraus (bei T1 = 10 °C ohne Abnutzung identisch).
-    const H1 = (sysMode === 'nfl' && e.flCombo) ? nflZugkraftBei(H_Ts, T1, 0, e) : H_Ts;
+    // bei T1 folgt daraus (bei T1 = 10 °C ohne Abnutzung identisch), mit Hänger-Kontrolle.
+    let H1 = H_Ts;
+    if (sysMode === 'nfl' && e.flCombo) { r.haenger1 = nflZugkraftKontrolle(H_Ts, T1, 0, e); H1 = r.haenger1.H; }
     r.c1 = computeBase(L, sysMode === 'rfl' ? _rflLast(e, 0) : q_ges, H1, h1, h2);
+    if (r.haenger1) _nflNotbremse(r.c1, L);
   }
   catch (err) { err.phase = 'c1'; throw err; }
 
@@ -399,7 +512,7 @@ function berechneZustaende(e) {
       r.c_fd_ref = q_abn > 0 ? computeBase(L, q_ges + q_abn, H_Ts, h1, h2) : r.c1;
     } else {
       const z = _zielzustand(e, r.c1, deltaT, ZL);
-      r.c2 = z.c; r.c2_vem = z.vem; r.LT1_vem = z.LT1; r.q_vem_vem = z.q_vem;
+      r.c2 = z.c; r.c2_vem = z.vem; r.LT1_vem = z.LT1; r.q_vem_vem = z.q_vem; r.haenger2 = z.haenger ?? null;
     }
   } catch (err) { err.phase = 'c2'; throw err; }
 
@@ -411,6 +524,7 @@ function berechneZustaende(e) {
       const z3 = _zielzustand(e, r.c1, T3 - T1, zl3);
       r.c3 = z3.c;
       r.c3_zeichnung = z3.vem ?? z3.c;
+      r.haenger3 = z3.haenger ?? null;
     } catch (err) { r.t3Fehler = err; }
   }
   return r;
@@ -421,6 +535,8 @@ if (typeof module !== 'undefined' && module.exports) {
     Q_HAENGER, EISLAST_TEMPERATUR, eislastWirksamBei,
     NFL_BEZUGSTEMPERATUR, runde5, runde10, mflAbgenutzt, nflBezugUngerundet, _rflLast,
     nflBezugszustand, nflZugkraftBei, nflUnbelastetAusGemessen,
+    NFL_GRENZFALL_VARIANTE, NFL_NOTBREMSE_N, nflUnbelastetBei, nflUnbelastetAusBezug,
+    nflZugkraftKontrolle, nflZugkraftVerlauf,
     solveLoadingEq, solveStateEq, solveNFLStateEq, catSagAt, solve3point,
     solveLoadingInverse, solveM_fromS, buildCatenary, maxSeilkraft,
     kettenY, rflFahrdrahtVerschiebung,

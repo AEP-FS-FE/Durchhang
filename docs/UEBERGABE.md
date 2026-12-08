@@ -137,6 +137,18 @@ einer Datei (Excel oder JSON), die im Fenster «Betreiberdaten» geladen und in 
   dieselben Prüfungen mit Beispielwerten (`tests/referenzfaelle.json`,
   `tests/browser/rechenfaelle_referenz.json`).
 
+**Hänger-Kontrolle (seit v7.5.0, Fachentscheid Variante A wie das bisherige Excel-Tool)**: N-FL mit Kettenwerk,
+H = max(H_bel, H_ub(ϑ)) mit H_ub(ϑ) = Tragseil allein vom Montagewert H_ub bei T₁ (`solveStateEq` mit q_Ts, EA, α;
+mit Eis eisfreier Ausgangszustand). Grenzfall → `grenzfall: true`, Hinweis «Hänger entlastet»; Durchhang weiter
+VEM 7.66 / 7.82. Stelle im Kern: `nflZugkraftKontrolle` (rechenkern.js), wirkt in `_zielzustand` (T₂, T₃, Lastfälle),
+beim Ausgangszustand T₁ und in hf (`hfNflZugkraefte`). Variante B (Tragseil als Einzelleiter) später an der markierten
+Stelle in `_zielzustand` (`NFL_GRENZFALL_VARIANTE`). Notbremse: H ≤ 1 N oder Seil > 2 × Spannweite → Meldung
+`err.haenger.notbremse` statt Ergebnis. Diagramm «Zugkraft über Temperatur» (`nflZugkraftVerlauf`, Schalter in der
+Übersicht, `dh_zugdiagramm`) und Tabelle im Berechnungs-PDF. Die Excel-Blätter hfmin/hfmax rechnen ohne
+Kontrolle — der lokale SBB-hf-Vergleich prüft deshalb mit H_bel und separat, dass nur Grenzfälle abweichen.
+Prüffall (Tests): StCu 92 + Cu 150 starr, H_ub 3'400 N bei 10 °C, H_Fd 10'000 N, c 25 m → 60/70/80 °C:
+1'485/1'365/1'265 N, Δh 410/415/418 mm (`tests/haenger.test.js`).
+
 **Lastfälle (Abstandsprüfung)**, je System einstellbar: Temperaturen Vorgabe −20 °C und
 +80 °C; Eislast Z_L **nur bei −5 °C** (Vorgabe 15 N/m, überschreibbar); Fahrdraht neu/
 abgenutzt (nicht bei EL). Mindestabstand a wird berücksichtigt. Schalter «Alle Lastfälle»
@@ -320,13 +332,17 @@ npm run test:sbb                                             # nur lokal: 42 Nod
 | v7.3.0 + v7.4.0 | #83 | Schema der Oberfläche mit Nummern; ohne Datenpaket nur Cu 95 (Kettenwerke/Leiter nur aus dem Paket, Tests mit `tests/testdaten.js`); T₃ im Abstandsnachweis; H-Punkte senkrecht; M1–M4 unter der Achse |
 | v7.4.1 | #84 | Lizenz (`LICENSE`, SBB AG, alle Rechte vorbehalten); Validierung im Fenster «Betreiberdaten» bricht um. Validiert: Prüfprotokoll 238/238, V&V-Bericht v7.4.1 |
 | v7.4.2 | #85 | H-Punkt ohne SOK (Sprung zur SOK, Setzen nach der Eingabe); Lizenz «Herausgabe und Verantwortung»; Validierung gilt je Haupt-/Nebenversion (7.4.x) |
+| v7.5.0 | – | Hänger-Kontrolle N-FL (Variante A), Hinweis «Hänger entlastet», Diagramm «Zugkraft über Temperatur», PDF-Tabelle −20 … +80 °C, Notbremse mit Meldung. Neue Nebenversion → neue Validierung |
 
 Issue #20: NIS (später).
 
-## V&V und Dokumente (Stand v7.4.2, nur lokal in `VV-Dossier/`)
+## V&V und Dokumente (Stand v7.5.0, nur lokal in `VV-Dossier/`)
 - Prüfprotokoll je Version: `npm run pruefprotokoll` (für die Bilder/SBB-Tests mit dem aktuellen Paket: `SBB_DATEN=tests-sbb/sbb-daten.json`).
 - V&V-Bericht (Word, SBB-Vorlage `vergleichsberechnungen/Vorlage SBB Bericht.docx`): `python3 tests-sbb/vv_bericht.py <bilder>`;
   Anleitung «Erste Schritte»: `python3 tests-sbb/anleitung.py <bilder>`. Bilder und Werte erzeugen die Skripte in
   `tests-sbb/vv-werkzeuge/` (Ablauf in `LIESMICH.md` dort).
+- Ab v7.5.0: V&V-Bericht mit dem Skill «fachbericht-stil» (`~/.claude/skills/fachbericht-stil/`, SBB-Layout, Akzent Indigo,
+  Word + PDF): Quelle in `VV-Dossier/bericht_v7.5.0_quelle/` (`python3 text.py farbig`), Prüfung mit `pruefen.py` des Skills
+  und unabhängiger Durchsicht (Prüfnotiz liegt dabei). Skizzen (Abb. 1–5, 38, 40, 42) mit `python3 abb.py farbig`; Abb. 6, 39, 41 aus dem Berichtsvorschlag, 7–37 Bildschirmfotos.
 - Kontrolle der Word-Dateien: LibreOffice (`soffice --headless --convert-to pdf`), Seiten mit `pdftoppm` ansehen.
 - Validierung gilt je Haupt-/Nebenversion (7.4.x); Datenpaket (Blatt «Validierung») nach Änderung nach `Grundlagen SBB/` kopieren (root, `sudo cp`).

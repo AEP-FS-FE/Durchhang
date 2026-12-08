@@ -80,9 +80,9 @@ https://aep-fs-fe.github.io/Durchhang/ (wird aus `main` veröffentlicht).
 
 ## Prüfen vor jedem Commit
 ```bash
-npm test                                   # Node-Tests (Stand: 72, alle grün)
-npm run test:browser                       # Browser (Stand: 110)
-npm run test:sbb                           # nur lokal: SBB-Fälle (Node 42, Browser 12 inkl. 288 Rechenfälle)
+npm test                                   # Node-Tests (Stand: 84, alle grün)
+npm run test:browser                       # Browser (Stand: 115)
+npm run test:sbb                           # nur lokal: SBB-Fälle (Node 45, Browser 12 inkl. 288 Rechenfälle)
 ```
 - Browser-Tests mit `timeout` starten (z. B. `timeout 900 …`); in Prüfskripten Playwright-
   Kontexte mit `serviceWorkers: 'block'`, sonst wird eine alte Fassung aus dem Cache geladen.
