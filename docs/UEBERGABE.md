@@ -332,7 +332,8 @@ npm run test:sbb                                             # nur lokal: 42 Nod
 | v7.3.0 + v7.4.0 | #83 | Schema der Oberfläche mit Nummern; ohne Datenpaket nur Cu 95 (Kettenwerke/Leiter nur aus dem Paket, Tests mit `tests/testdaten.js`); T₃ im Abstandsnachweis; H-Punkte senkrecht; M1–M4 unter der Achse |
 | v7.4.1 | #84 | Lizenz (`LICENSE`, SBB AG, alle Rechte vorbehalten); Validierung im Fenster «Betreiberdaten» bricht um. Validiert: Prüfprotokoll 238/238, V&V-Bericht v7.4.1 |
 | v7.4.2 | #85 | H-Punkt ohne SOK (Sprung zur SOK, Setzen nach der Eingabe); Lizenz «Herausgabe und Verantwortung»; Validierung gilt je Haupt-/Nebenversion (7.4.x) |
-| v7.5.0 | – | Hänger-Kontrolle N-FL (Variante A), Hinweis «Hänger entlastet», Diagramm «Zugkraft über Temperatur», PDF-Tabelle −20 … +80 °C, Notbremse mit Meldung. Neue Nebenversion → neue Validierung |
+| v7.5.0 | #89 | Hänger-Kontrolle N-FL (Variante A), Hinweis «Hänger entlastet», Diagramm «Zugkraft über Temperatur», PDF-Tabelle −20 … +80 °C, Notbremse mit Meldung. Neue Nebenversion → neue Validierung |
+| v7.5.1 | – | Schalter «Zugkraft über Temperatur»: Oberfläche verschiebt sich beim Umschalten nicht mehr (`.schalter-zeile` mit `position: relative`, Fokus ohne Scrollen). Feine Linie für die andere Abnutzung (`_zugkraftAndere`), Lastfälle mit Eis beschriftet (`_zugkraftMarken`). Rechnung unverändert, Validierung 7.5.x gilt weiter |
 
 Issue #20: NIS (später).
 

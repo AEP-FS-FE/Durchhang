@@ -98,6 +98,98 @@ test('Diagramm «Zugkraft über Temperatur»: Schalter in der Übersicht, nur N-
   await kontext.close();
 });
 
+test('Schalter «Zugkraft über Temperatur»: ein und aus verschiebt weder Seite noch Übersicht (v7.5.1)', async () => {
+  // Das unsichtbare Kästchen des Schalters lag ausserhalb des Fensters; beim Anwählen rutschte die ganze App nach oben.
+  for (const viewport of [{ width: 1920, height: 1080 }, { width: 1920, height: 700 }]) {
+    const { seite, fehler, kontext } = await appOeffnen(browser, url, { viewport });
+    await prueffall(seite, 80);
+    const lage = () => seite.evaluate(() => {
+      const r = document.querySelector('.zt-kopf .schalter').getBoundingClientRect();
+      const k = document.getElementById('zt-schalter').getBoundingClientRect();
+      return { fenster: Math.round(scrollY), uebersicht: Math.round(document.querySelector('.info-scroll').scrollTop), y: Math.round(r.y),
+               kaestchenBeimSchalter: Math.abs(k.y - r.y) < 25, an: document.getElementById('zt-schalter').checked,
+               fokus: document.activeElement?.id, svg: !!document.querySelector('.zt-svg') };
+    });
+    await seite.locator('.zt-kopf .schalter').scrollIntoViewIfNeeded();
+    const vorher = await lage();
+    assert.equal(vorher.fenster, 0);
+    assert.equal(vorher.kaestchenBeimSchalter, true, 'Kästchen liegt beim sichtbaren Schalter');
+    for (const an of [true, false, true, false]) {
+      await seite.click('.zt-kopf .schalter');
+      await seite.waitForTimeout(100);
+      assert.deepEqual(await lage(), { ...vorher, an, svg: an, fokus: 'zt-schalter' }, `${viewport.height} px, ${an ? 'ein' : 'aus'}`);
+    }
+    assert.deepEqual(fehler, []);
+    await kontext.close();
+  }
+});
+
+test('Diagramm «Zugkraft über Temperatur»: T₁ / T₂ am linken Rand (−20 °C) nicht auf den Achsenzahlen', async () => {
+  const { seite, fehler, kontext } = await appOeffnen(browser, url);
+  await prueffall(seite, -20);
+  await seite.click('.zt-kopf .schalter-zeile');
+  const treffer = await seite.evaluate(() => {
+    const tx = [...document.querySelectorAll('.zt-svg text')].map(e => ({ t: e.textContent, r: e.getBoundingClientRect() }));
+    const marken = tx.filter(e => /^T[₁₂]$/.test(e.t)), zahlen = tx.filter(e => /^[−\d.]+$/.test(e.t));
+    return { n: marken.length, ueber: marken.flatMap(m => zahlen.filter(z => m.r.left < z.r.right && z.r.left < m.r.right && m.r.top < z.r.bottom && z.r.top < m.r.bottom).map(z => `${m.t} auf ${z.t}`)) };
+  });
+  assert.deepEqual(treffer, { n: 2, ueber: [] });
+  assert.deepEqual(fehler, []);
+  await kontext.close();
+});
+
+test('Diagramm «Zugkraft über Temperatur»: feine Linie für die andere Abnutzung, Eis beschriftet, ohne Überlappung (v7.5.1)', async () => {
+  const { seite, fehler, kontext } = await appOeffnen(browser, url);
+  await prueffall(seite, 80);
+  await seite.click('.zt-kopf .schalter-zeile');
+  for (const sprache of ['de', 'fr', 'it']) for (const L of [25, 30, 45, 60]) for (const abn of [0, 25]) for (const T2 of [-20, 80]) {
+    const r = await seite.evaluate(([sprache, L, abn, T2]) => {
+      setLang(sprache); setBerechnungsart('ausgleichend'); setWear(abn);
+      document.getElementById('span').value = L; document.getElementById('temp2').value = T2; berechnen();
+      const svg = document.querySelector('.zt-svg'), rand = svg.getBoundingClientRect();
+      const tx = [...svg.querySelectorAll('text')].map(e => ({ t: e.textContent, m: e.classList.contains('zt-marke'), r: e.getBoundingClientRect() }));
+      const marken = tx.filter(e => e.m), ueber = [];
+      for (const m of marken) {
+        if (m.r.left < rand.left || m.r.right > rand.right + 1) ueber.push(`${m.t} abgeschnitten`);
+        // Schriftkasten oben/unten 2 px enger: Zeilenabstand zählt nicht als Überlappung
+        for (const a of tx) if (a !== m && m.r.left < a.r.right && a.r.left < m.r.right && m.r.top + 2 < a.r.bottom - 2 && a.r.top + 2 < m.r.bottom - 2) ueber.push(`${m.t} auf ${a.t}`);
+      }
+      // Lastfall-Punkte dürfen T₁ / T₂ nicht zudecken
+      for (const a of tx.filter(e => /^T[₁₂]$/.test(e.t))) for (const p of svg.querySelectorAll('.zt-lf')) {
+        const q = p.getBoundingClientRect();
+        if (q.left + 1 < a.r.right && a.r.left < q.right - 1 && q.top + 1 < a.r.bottom - 3 && a.r.top + 3 < q.bottom - 1) ueber.push(`Punkt auf ${a.t}`);
+      }
+      // Keine Kurve läuft durch eine Beschriftung (Schriftkasten in SVG-Einheiten, oben/unten enger wegen Zeilenhöhe)
+      for (const m of svg.querySelectorAll('.zt-marke')) {
+        const k = m.getBBox();
+        for (const kurve of ['zt-bel', 'zt-ub', 'zt-mass', 'zt-andere']) {
+          const pf = svg.querySelector('.' + kurve), n = pf.getTotalLength();
+          for (let s = 0; s <= n; s += 1) { const q = pf.getPointAtLength(s);
+            if (q.x > k.x + 2 && q.x < k.x + k.width - 2 && q.y > k.y + 2.5 && q.y < k.y + k.height - 2.5) { ueber.push(`${kurve} durch ${m.textContent}`); break; } }
+        }
+      }
+      // Hinweislinien laufen nicht durch andere Texte
+      for (const l of svg.querySelectorAll('.zt-marke-linie')) { const q = l.getBoundingClientRect();
+        for (const a of tx) if (q.left < a.r.right && a.r.left < q.right + 0.1 && q.top < a.r.bottom - 4 && a.r.top + 4 < q.bottom) ueber.push(`Hinweislinie durch ${a.t}`); }
+      const andere = zugkraftVerlauf().andere[0];
+      const abweichung = _zugkraftPunkte().filter(p => p.art === 'lf' && p.marke && !p.marke.includes('N/m')).map(p => Math.abs(p.H - _zugkraftWert(andere.kurve, p.T)));
+      return { linien: svg.querySelectorAll('.zt-andere').length, abweichung, marken: marken.map(m => m.t), soll: _zugkraftPunkte().filter(p => p.art === 'lf' && p.marke.includes('N/m')).length, ueber };
+    }, [sprache, L, abn, T2]);
+    const fall = `${sprache}, ${L} m, ${abn} %, T₂ ${T2}`;
+    assert.deepEqual(r.ueber, [], fall);
+    assert.equal(r.marken.filter(m => m.includes('N/m')).length, r.soll, `${fall}: alle Eis-Fälle beschriftet`);
+    // Feine Linie: genau einmal bezeichnet, und sie geht durch die Lastfall-Punkte der anderen Abnutzung
+    assert.equal(r.linien, 1, fall);
+    assert.equal(r.marken.filter(m => !m.includes('N/m')).length, 1, `${fall}: ${r.marken}`);
+    assert.ok(r.abweichung.length >= 2 && r.abweichung.every(d => d <= 5), `${fall}: Punkte auf der Linie, Abweichung ${r.abweichung} N`);
+    if (sprache === 'de') assert.ok(r.marken.includes(abn ? 'neu' : '25 % abgenutzt'), `${fall}: ${r.marken}`);
+  }
+  // Lastfälle ausgeschaltet: keine feine Linie
+  assert.equal(await seite.evaluate(() => { setLastfaelleAktiv(false); return document.querySelectorAll('.zt-andere').length; }), 0);
+  assert.deepEqual(fehler, []);
+  await kontext.close();
+});
+
 test('Berechnungs-PDF: Hänger-Kontrolle, Diagramm und Tabelle −20 … +80 °C (DE und FR)', async () => {
   const { seite, fehler, kontext } = await appOeffnen(browser, url);
   await fensterAbfangen(seite);
