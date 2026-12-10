@@ -138,6 +138,38 @@ test('Diagramm «Zugkraft über Temperatur»: T₁ / T₂ am linken Rand (−20 
   await kontext.close();
 });
 
+test('Diagramm «Zugkraft über Temperatur»: Punkte neben der Kurve beschriftet, ohne Überlappung (v7.5.1)', async () => {
+  const { seite, fehler, kontext } = await appOeffnen(browser, url);
+  await prueffall(seite, 80);
+  await seite.click('.zt-kopf .schalter-zeile');
+  for (const sprache of ['de', 'fr', 'it']) for (const L of [25, 30, 45, 60]) for (const abn of [0, 25]) for (const T2 of [-20, 80]) {
+    const r = await seite.evaluate(([sprache, L, abn, T2]) => {
+      setLang(sprache); setBerechnungsart('ausgleichend'); setWear(abn);
+      document.getElementById('span').value = L; document.getElementById('temp2').value = T2; berechnen();
+      const svg = document.querySelector('.zt-svg'), rand = svg.getBoundingClientRect();
+      const tx = [...svg.querySelectorAll('text')].map(e => ({ t: e.textContent, m: e.classList.contains('zt-marke'), r: e.getBoundingClientRect() }));
+      const marken = tx.filter(e => e.m), ueber = [];
+      for (const m of marken) {
+        if (m.r.left < rand.left || m.r.right > rand.right + 1) ueber.push(`${m.t} abgeschnitten`);
+        // Schriftkasten oben/unten 2 px enger: Zeilenabstand zählt nicht als Überlappung
+        for (const a of tx) if (a !== m && m.r.left < a.r.right && a.r.left < m.r.right && m.r.top + 2 < a.r.bottom - 2 && a.r.top + 2 < m.r.bottom - 2) ueber.push(`${m.t} auf ${a.t}`);
+      }
+      // Lastfall-Punkte dürfen T₁ / T₂ nicht zudecken
+      for (const a of tx.filter(e => /^T[₁₂]$/.test(e.t))) for (const p of svg.querySelectorAll('.zt-lf')) {
+        const q = p.getBoundingClientRect();
+        if (q.left + 1 < a.r.right && a.r.left < q.right - 1 && q.top + 1 < a.r.bottom - 3 && a.r.top + 3 < q.bottom - 1) ueber.push(`Punkt auf ${a.t}`);
+      }
+      return { marken: marken.map(m => m.t), soll: _zugkraftPunkte().filter(p => p.art === 'lf' && p.marke.includes('N/m')).length, ueber };
+    }, [sprache, L, abn, T2]);
+    const fall = `${sprache}, ${L} m, ${abn} %, T₂ ${T2}`;
+    assert.deepEqual(r.ueber, [], fall);
+    assert.equal(r.marken.filter(m => m.includes('N/m')).length, r.soll, `${fall}: alle Eis-Fälle beschriftet`);
+    if (sprache === 'de' && L === 45) assert.ok(r.marken.includes(abn ? 'neu' : '25 % abgenutzt'), `${fall}: ${r.marken}`);
+  }
+  assert.deepEqual(fehler, []);
+  await kontext.close();
+});
+
 test('Berechnungs-PDF: Hänger-Kontrolle, Diagramm und Tabelle −20 … +80 °C (DE und FR)', async () => {
   const { seite, fehler, kontext } = await appOeffnen(browser, url);
   await fensterAbfangen(seite);

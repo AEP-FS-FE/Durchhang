@@ -13872,7 +13872,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
-  ['v7.5.1', '2026-12-10', ['Übersicht: Beim Ein- und Ausschalten des Diagramms «Zugkraft über Temperatur» verschiebt sich die Oberfläche nicht mehr. Die Rechnung ist unverändert.', 'Vue d’ensemble : l’interface ne se décale plus lorsqu’on active ou désactive le diagramme « Traction selon la température ». Le calcul est inchangé.', 'Panoramica: l’interfaccia non si sposta più quando si attiva o disattiva il diagramma «Tiro in funzione della temperatura». Il calcolo è invariato.']],
+  ['v7.5.1', '2026-12-10', ['Übersicht: Beim Ein- und Ausschalten des Diagramms «Zugkraft über Temperatur» verschiebt sich die Oberfläche nicht mehr. Punkte neben der Kurve sind beschriftet (Eis, Abnutzung des Fahrdrahts). Die Rechnung ist unverändert.', 'Vue d’ensemble : l’interface ne se décale plus lorsqu’on active ou désactive le diagramme « Traction selon la température ». Les points à côté de la courbe sont annotés (glace, usure du fil de contact). Le calcul est inchangé.', 'Panoramica: l’interfaccia non si sposta più quando si attiva o disattiva il diagramma «Tiro in funzione della temperatura». I punti accanto alla curva sono etichettati (ghiaccio, usura del filo di contatto). Il calcolo è invariato.']],
   ['v7.5.0', '2026-12-07', ['N-FL: Hänger-Kontrolle. Bei hohen Temperaturen in kurzen Feldern tragen die Hänger nicht mehr; massgebend ist dann der Zug des unbelasteten Tragseils (H = max(H belastet, H unbelastet)), der Durchhang folgt weiter aus dem Kettenwerk. Wirkt bei T₁, T₂, T₃, allen Lastfällen und der Abstandsprüfung. Hinweis «Hänger entlastet» in Übersicht, Lastfall-Tabelle und PDF. Neues Diagramm «Zugkraft über Temperatur» (Schalter in der Übersicht) mit Lastfällen, T₁ und T₂; im Berechnungs-PDF mit Tabelle −20 … +80 °C. Ist die Zugkraft zu klein für ein gültiges Ergebnis, erscheint eine Meldung statt unsinniger Werte.', 'LC N : contrôle des pendules. À haute température dans les portées courtes, les pendules ne portent plus ; la traction du câble porteur non chargé est alors déterminante (H = max(H chargé, H non chargé)), la flèche découle toujours de la caténaire. S’applique à T₁, T₂, T₃, à tous les cas de charge et à la vérification des distances. Remarque « Pendules déchargés » dans l’aperçu, le tableau des cas de charge et le PDF. Nouveau diagramme « Traction selon la température » (interrupteur dans l’aperçu) avec cas de charge, T₁ et T₂ ; dans le PDF de calcul avec tableau −20 … +80 °C. Si la traction est trop faible pour un résultat valable, un message remplace les valeurs absurdes.', 'LC N: controllo dei pendini. Ad alte temperature nelle campate corte i pendini non portano più; è quindi determinante il tiro della fune portante non caricata (H = max(H caricata, H non caricata)), la freccia risulta sempre dalla catenaria. Vale per T₁, T₂, T₃, tutti i casi di carico e la verifica della distanza. Avviso «Pendini scarichi» nella panoramica, nella tabella dei casi di carico e nel PDF. Nuovo diagramma «Tiro in funzione della temperatura» (interruttore nella panoramica) con casi di carico, T₁ e T₂; nel PDF di calcolo con tabella −20 … +80 °C. Se il tiro è troppo basso per un risultato valido, appare un messaggio invece di valori assurdi.']],
   ['v7.4.2', '2026-11-30', ['Rechtsklick «H-Punkt hier setzen» ohne SOK m ü. M.: Höhe über SOK, Hinweis und Sprung zur SOK-Eingabe; nach der Eingabe setzt die App den H-Punkt an der gewählten Stelle. Fenster «Betreiberdaten»: Einleitung nennt die Regel ohne Datenpaket. Lizenz mit Ziffer «Herausgabe und Verantwortung». Die Validierung gilt für alle 7.4.x (Hinweis erst bei neuer Nebenversion).', 'Clic droit « Placer le point H ici » sans DRS en m s.n.m. : hauteur au-dessus du DRS, remarque et saut vers la saisie du DRS ; après la saisie, l’application place le point H à l’endroit choisi. Fenêtre « Données de l’exploitant » : l’introduction indique la règle sans paquet de données. Licence avec chiffre « Édition et responsabilité ». La validation s’applique à toutes les 7.4.x (remarque seulement à partir d’une nouvelle version secondaire).', 'Clic destro «Posizionare qui il punto H» senza PRF in m s.l.m.: altezza sopra il PRF, avviso e salto all’immissione del PRF; dopo l’immissione l’app posiziona il punto H nel punto scelto. Finestra «Dati del gestore»: l’introduzione indica la regola senza pacchetto dati. Licenza con cifra «Pubblicazione e responsabilità». La validazione vale per tutte le 7.4.x (avviso solo da una nuova versione secondaria).']],
   ['v7.4.1', '2026-11-30', ['Lizenzhinweis: © 2026 SBB AG, alle Rechte vorbehalten — Quellcode öffentlich einsehbar, keine Open-Source-Lizenz (Datei LICENSE, Fusszeile, Versionsprotokoll, Handbuch, PDF). Fenster «Betreiberdaten»: Angaben zur Validierung brechen um statt abgeschnitten zu werden.', 'Mention de licence : © 2026 CFF SA, tous droits réservés — code source consultable publiquement, pas de licence open source (fichier LICENSE, pied de page, journal des versions, manuel, PDF). Fenêtre « Données de l’exploitant » : les indications de validation passent à la ligne au lieu d’être coupées.', 'Nota di licenza: © 2026 FFS SA, tutti i diritti riservati — codice sorgente consultabile pubblicamente, nessuna licenza open source (file LICENSE, piè di pagina, registro delle versioni, manuale, PDF). Finestra «Dati del gestore»: le indicazioni sulla validazione vanno a capo invece di essere tagliate.']],
@@ -14705,11 +14705,52 @@ function _zugkraftPunkte() {
   if (!c) return P;
   for (const k of _lastfallKurven()) {
     const H = _lfHTs(k);
-    if (Number.isFinite(H)) P.push({ T: k.f.T, H, art: 'lf', text: `${_lastfallText(k.f)} · H = ${fN(H, 0)} N` });
+    // marke: worin sich der Lastfall von der Kurve unterscheidet (Eis, andere Abnutzung des Fahrdrahts)
+    const abn = k.f.abgenutzt ? currentWearMax : 0, marke = [];
+    if (k.f.zl > 0) marke.push(t('lf.eis.kurz').replace('{zl}', fN(k.f.zl, 0)));
+    if (abn !== wearPct) marke.push(abn > 0 ? t('zt.fd.abg').replace('{p}', abn) : t('zt.fd.neu'));
+    if (Number.isFinite(H)) P.push({ T: k.f.T, H, art: 'lf', marke: marke.join(', '), text: `${_lastfallText(k.f)} · H = ${fN(H, 0)} N` });
   }
   if (c.c1) P.push({ T: c.T1, H: c.c1.H, art: 't', lbl: 'T₁', text: `T₁ = ${_tGrad(c.T1)} · H = ${fN(c.c1.H, 0)} N` });
-  if (c.c2) P.push({ T: c.T2, H: c.c2.H, art: 't', lbl: 'T₂', text: `T₂ = ${_tGrad(c.T2)}${c.ZL > 0 ? ' + ' + fN(c.ZL, 0) + ' N/m' : ''} · H = ${fN(c.c2.H, 0)} N` });
+  if (c.c2) P.push({ T: c.T2, H: c.c2.H, art: 't', lbl: 'T₂', marke: c.ZL > 0 ? `+ ${fN(c.ZL, 0)} N/m` : '', text: `T₂ = ${_tGrad(c.T2)}${c.ZL > 0 ? ' + ' + fN(c.ZL, 0) + ' N/m' : ''} · H = ${fN(c.c2.H, 0)} N` });
   return P.filter(p => p.T >= -20 && p.T <= 80);
+}
+// Beschriftung der Punkte neben der Kurve: erste freie Stelle rechts bzw. links vom Punkt,
+// ohne Kurven, andere Punkte und Beschriftungen zu berühren. besetzt: Felder [x0, y0, x1, y1]
+function _zugkraftMarken(v, punkte, X, Y, feld, besetzt) {
+  const wert = (T, sel) => {   // Kurvenwert bei T (linear zwischen den Stützstellen)
+    const k = v.kurve, i = Math.min(k.length - 1, Math.max(1, k.findIndex(p => p.T >= T)));
+    const a = k[i - 1], z = k[i];
+    return sel(a) + (sel(z) - sel(a)) * Math.min(1, Math.max(0, (T - a.T) / (z.T - a.T)));
+  };
+  const belegt = [...besetzt, ...punkte.map(p => [X(p.T) - 4, Y(p.H) - 4, X(p.T) + 4, Y(p.H) + 4])];
+  const proPx = (v.kurve.at(-1).T - v.kurve[0].T) / (X(v.kurve.at(-1).T) - X(v.kurve[0].T));
+  const frei = (r) => r[0] >= feld[0] && r[1] >= feld[1] && r[2] <= feld[2] && r[3] <= feld[3]
+    && !belegt.some(q => r[0] < q[2] && q[0] < r[2] && r[1] < q[3] && q[1] < r[3])
+    && [p => p.H_bel, p => p.H_ub, p => p.H].every(sel => {
+      for (let x = r[0]; x <= r[2]; x += 3) { const y = Y(wert(v.kurve[0].T + (x - X(v.kurve[0].T)) * proPx, sel)); if (y > r[1] - 1.5 && y < r[3] + 1.5) return false; }
+      return true;
+    });
+  const marken = [], gesehen = new Set();
+  for (const p of [...punkte].sort((a, z) => z.H - a.H)) {
+    const x = X(p.T), y = Y(p.H);
+    if (!p.marke || Math.abs(y - Y(wert(p.T, q => q.H))) < 4) continue;   // liegt auf der Kurve
+    const key = `${p.marke}|${Math.round(x)}|${Math.round(y)}`;
+    if (gesehen.has(key)) continue;
+    gesehen.add(key);
+    const w = p.marke.length * 5.4, seiten = x + 8 + w <= feld[2] ? [1, -1] : [-1, 1];
+    const unter = y > Y(wert(p.T, q => q.H));   // Punkt unter der Kurve: Beschriftung auch darunter
+    let ort = null;
+    for (let d = 0; d <= 60 && !ort; d += 2) for (const dy of !d ? [0] : unter ? [d] : [d, -d]) for (const s of seiten) {
+      if (ort) break;
+      const xa = x + s * 7, r = [s > 0 ? xa : xa - w, y + dy - 5, s > 0 ? xa + w : xa, y + dy + 5];
+      if (frei(r)) ort = { x: xa, y: y + dy, s, dy, r };
+    }
+    if (!ort) continue;   // kein Platz: Angaben bleiben im Tooltip
+    belegt.push(ort.r);
+    marken.push({ text: p.marke, px: x, py: y, ...ort });
+  }
+  return marken;
 }
 // SVG des Diagramms. id: eindeutiger Präfix (Schraffur), b/h: Grösse in px
 function zugkraftDiagrammSvg(v, punkte, { id = 'zt', b = 320, h = 200 } = {}) {
@@ -14727,7 +14768,7 @@ function zugkraftDiagrammSvg(v, punkte, { id = 'zt', b = 320, h = 200 } = {}) {
   const F = { text: 'var(--text,#111218)', text2: 'var(--text2,#3a3c48)', muted: 'var(--muted,#5f616c)',
               raster: 'var(--s3,#eef0f4)', achse: 'var(--border2,#c2c7d1)', akz: 'var(--primary,#4a5cb8)', grund: 'var(--card,#ffffff)' };
   const fsz = 10;
-  const o = [];
+  const o = [], besetzt = [];   // besetzt: Felder schon gesetzter Beschriftungen
   o.push(`<svg class="zt-svg" viewBox="0 0 ${b} ${h}" width="100%" role="img" aria-label="${escHtml(t('zt.titel'))}" xmlns="http://www.w3.org/2000/svg" style="font-family:var(--f-mono,monospace);font-size:${fsz}px">`);
   o.push(`<defs><pattern id="${id}-schraffur" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" style="stroke:${F.muted}" stroke-width="0.7" stroke-opacity=".55"/></pattern>`
     + `<clipPath id="${id}-feld"><rect x="${pl}" y="${pt}" width="${b - pl - pr}" height="${h - pt - pb}"/></clipPath></defs>`);
@@ -14749,8 +14790,9 @@ function zugkraftDiagrammSvg(v, punkte, { id = 'zt', b = 320, h = 200 } = {}) {
     const xg = X(Math.max(T0, v.T_grenz));
     o.push(`<rect class="zt-entlastet" x="${xg.toFixed(1)}" y="${pt}" width="${(b - pr - xg).toFixed(1)}" height="${h - pt - pb}" fill="url(#${id}-schraffur)"/>`);
     o.push(`<line x1="${xg.toFixed(1)}" x2="${xg.toFixed(1)}" y1="${pt}" y2="${h - pb}" style="stroke:${F.muted}" stroke-dasharray="3 3" stroke-width="0.8"/>`);
-    const breitGenug = b - pr - xg > 70;
-    o.push(`<text x="${(breitGenug ? xg + 4 : b - pr - 2).toFixed(1)}" y="${pt + 11}" text-anchor="${breitGenug ? 'start' : 'end'}" style="fill:${F.text2};font-family:var(--f-ui,sans-serif)"><tspan style="fill:${F.text2}" ${breitGenug ? '' : `paint-order="stroke" stroke-width="3" style="stroke:${F.grund}"`}>${escHtml(t('haenger.entlastet'))}</tspan></text>`);
+    const bt = t('haenger.entlastet').length * 5.4 + 4, breitGenug = b - pr - xg > bt;
+    besetzt.push(breitGenug ? [xg, pt, xg + bt, pt + 14] : [b - pr - bt, pt, b - pr, pt + 14]);
+    o.push(`<text x="${(breitGenug ? xg + 4 : b - pr - 2).toFixed(1)}" y="${pt + 11}" text-anchor="${breitGenug ? 'start' : 'end'}" style="fill:${F.text2};font-family:var(--f-ui,sans-serif)"><tspan style="fill:${F.text2};paint-order:stroke;stroke:${F.grund};stroke-width:3px">${escHtml(t('haenger.entlastet'))}</tspan></text>`);
   }
   // Kurven: belastet durchgezogen, unbelastet gestrichelt, massgebend dick
   o.push(`<g clip-path="url(#${id}-feld)" fill="none" stroke-linejoin="round" stroke-linecap="round">`);
@@ -14763,6 +14805,7 @@ function zugkraftDiagrammSvg(v, punkte, { id = 'zt', b = 320, h = 200 } = {}) {
     const p0 = v.kurve.reduce((a, p) => Math.abs(p.T - v.T_grenz) < Math.abs(a.T - v.T_grenz) ? p : a, v.kurve[0]);
     const xg = X(v.T_grenz), yg = Y(p0.H_ub);
     const links = xg > b / 2;
+    besetzt.push(links ? [xg - 66, yg + 4, xg, yg + 18] : [xg, yg + 4, xg + 66, yg + 18]);
     o.push(`<circle class="zt-grenz" cx="${xg.toFixed(1)}" cy="${yg.toFixed(1)}" r="3.2" style="fill:${F.akz};stroke:${F.grund}" stroke-width="1.2"/>`);
     o.push(`<text x="${(xg + (links ? -6 : 6)).toFixed(1)}" y="${(yg + 14).toFixed(1)}" text-anchor="${links ? 'end' : 'start'}" style="fill:${F.akz}">ϑ<tspan dy="2" font-size="8">G</tspan><tspan dy="-2"> ≈ ${Math.round(v.T_grenz)} °C</tspan></text>`);
   }
@@ -14772,8 +14815,16 @@ function zugkraftDiagrammSvg(v, punkte, { id = 'zt', b = 320, h = 200 } = {}) {
   for (const p of punkte.filter(p => p.art === 't')) {
     const x = X(p.T), y = Y(p.H);
     o.push(`<circle class="zt-t" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.2" style="fill:none;stroke:${F.akz}" stroke-width="1.5"><title>${escHtml(p.text)}</title></circle>`);
+    // Liegt ein Lastfall-Punkt dort, wo die Bezeichnung steht, kommt sie unter den Ring
+    const unten = punkte.some(q => q.art === 'lf' && Math.abs(X(q.T) - x) < 12 && Y(q.H) < y - 4 && Y(q.H) > y - 20);
+    besetzt.push(unten ? [x - 8, y + 5, x + 18, y + 17] : [x - 8, y - 17, x + 18, y - 5]);
     const rand = x < pl + 8;   // am linken Rand rechts daneben, sonst liegt die Bezeichnung auf den Achsenzahlen
-    o.push(`<text x="${(x + (rand ? 6 : 0)).toFixed(1)}" y="${(y - (rand ? 5 : 7)).toFixed(1)}" text-anchor="${rand ? 'start' : 'middle'}" style="fill:${F.akz};font-family:var(--f-ui,sans-serif)">${p.lbl}</text>`);
+    o.push(`<text x="${(x + (rand ? 6 : 0)).toFixed(1)}" y="${(unten ? y + 14 : y - (rand ? 5 : 7)).toFixed(1)}" text-anchor="${rand ? 'start' : 'middle'}" style="fill:${F.akz};font-family:var(--f-ui,sans-serif)">${p.lbl}</text>`);
+  }
+  // Punkte neben der Kurve beschriften (Eis, andere Abnutzung); weiter weg mit feiner Hinweislinie
+  for (const m of _zugkraftMarken(v, punkte, X, Y, [pl + 2, pt - 4, b, h - pb - 1], besetzt)) {
+    if (Math.abs(m.dy) > 8) o.push(`<line class="zt-marke-linie" x1="${(m.px + m.s * 2).toFixed(1)}" y1="${(m.py + Math.sign(m.dy) * 4).toFixed(1)}" x2="${(m.x - m.s).toFixed(1)}" y2="${(m.y - Math.sign(m.dy) * 4).toFixed(1)}" style="stroke:${F.muted}" stroke-width="0.6"/>`);
+    o.push(`<text class="zt-marke" x="${m.x.toFixed(1)}" y="${(m.y + 3.5).toFixed(1)}" text-anchor="${m.s > 0 ? 'start' : 'end'}" style="fill:${F.text2};font-family:var(--f-ui,sans-serif)">${escHtml(m.text)}</text>`);
   }
   o.push(`</svg>`);
   return o.join('');
@@ -14790,7 +14841,7 @@ function _zugkraftLegende(v) {
     <span>${punkt(3, 'fill:var(--muted,#5f616c)')}${t('zt.lf')}</span>
     <span>${punkt(3.6, 'fill:none;stroke:var(--primary,#4a5cb8);stroke-width:1.5')}T₁ / T₂</span>
   </div>
-  <p class="info-legende">${t('zt.legende').replace('{fd}', fd)} ${v.T_grenz === null ? t('zt.keine.grenze') : t('zt.grenze').replace('{t}', _tGrad(Math.round(v.T_grenz)))}</p>`;
+  <p class="info-legende">${t('zt.legende').replace('{fd}', fd)} ${v.T_grenz === null ? t('zt.keine.grenze') : t('zt.grenze').replace('{t}', _tGrad(Math.round(v.T_grenz)))}${_lastfallKurven().length ? ' ' + t('zt.punkte') : ''}</p>`;
 }
 // Abschnitt in der Übersicht (rechts): Schalter + Diagramm
 function zugkraftAbschnitt() {
