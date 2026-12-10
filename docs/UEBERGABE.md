@@ -333,14 +333,15 @@ npm run test:sbb                                             # nur lokal: 42 Nod
 | v7.4.1 | #84 | Lizenz (`LICENSE`, SBB AG, alle Rechte vorbehalten); Validierung im Fenster «Betreiberdaten» bricht um. Validiert: Prüfprotokoll 238/238, V&V-Bericht v7.4.1 |
 | v7.4.2 | #85 | H-Punkt ohne SOK (Sprung zur SOK, Setzen nach der Eingabe); Lizenz «Herausgabe und Verantwortung»; Validierung gilt je Haupt-/Nebenversion (7.4.x) |
 | v7.5.0 | #89 | Hänger-Kontrolle N-FL (Variante A), Hinweis «Hänger entlastet», Diagramm «Zugkraft über Temperatur», PDF-Tabelle −20 … +80 °C, Notbremse mit Meldung. Neue Nebenversion → neue Validierung |
-| v7.5.1 | – | Schalter «Zugkraft über Temperatur»: Oberfläche verschiebt sich beim Umschalten nicht mehr (`.schalter-zeile` mit `position: relative`, Fokus ohne Scrollen). Feine Linie für die andere Abnutzung (`_zugkraftAndere`), Lastfälle mit Eis beschriftet (`_zugkraftMarken`). Rechnung unverändert, Validierung 7.5.x gilt weiter |
+| v7.5.1 | #90 | Schalter «Zugkraft über Temperatur»: Oberfläche verschiebt sich beim Umschalten nicht mehr (`.schalter-zeile` mit `position: relative`, Fokus ohne Scrollen). Feine Linie für die andere Abnutzung (`_zugkraftAndere`), Lastfälle mit Eis beschriftet (`_zugkraftMarken`). Rechnung unverändert, Validierung 7.5.x gilt weiter |
 
 Issue #20: NIS (später).
 
-## V&V und Dokumente (Stand v7.5.0, nur lokal in `VV-Dossier/`)
+## V&V und Dokumente (Stand v7.5.1, nur lokal in `VV-Dossier/`)
 - Prüfprotokoll je Version: `npm run pruefprotokoll` (für die Bilder/SBB-Tests mit dem aktuellen Paket: `SBB_DATEN=tests-sbb/sbb-daten.json`).
 - V&V-Bericht (Word, SBB-Vorlage `vergleichsberechnungen/Vorlage SBB Bericht.docx`): `python3 tests-sbb/vv_bericht.py <bilder>`;
-  Anleitung «Erste Schritte»: `python3 tests-sbb/anleitung.py <bilder>`. Bilder und Werte erzeugen die Skripte in
+  Anleitung «Erste Schritte»: `python3 tests-sbb/anleitung.py <bilder>` (aktuell Version 1.1 für v7.5.1, Entwurf; Version,
+  Status und Datum des Dokuments stehen im Skript als `DOK_VERSION`, `DOK_STATUS`, `DOK_GUELTIG`). Bilder und Werte erzeugen die Skripte in
   `tests-sbb/vv-werkzeuge/` (Ablauf in `LIESMICH.md` dort).
 - Ab v7.5.0: V&V-Bericht mit dem Skill «fachbericht-stil» (`~/.claude/skills/fachbericht-stil/`, SBB-Layout, Akzent Indigo,
   Word + PDF): Quelle in `VV-Dossier/bericht_v7.5.0_quelle/` (`python3 text.py farbig`), Prüfung mit `pruefen.py` des Skills
