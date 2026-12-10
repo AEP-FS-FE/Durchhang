@@ -98,6 +98,46 @@ test('Diagramm «Zugkraft über Temperatur»: Schalter in der Übersicht, nur N-
   await kontext.close();
 });
 
+test('Schalter «Zugkraft über Temperatur»: ein und aus verschiebt weder Seite noch Übersicht (v7.5.1)', async () => {
+  // Das unsichtbare Kästchen des Schalters lag ausserhalb des Fensters; beim Anwählen rutschte die ganze App nach oben.
+  for (const viewport of [{ width: 1920, height: 1080 }, { width: 1920, height: 700 }]) {
+    const { seite, fehler, kontext } = await appOeffnen(browser, url, { viewport });
+    await prueffall(seite, 80);
+    const lage = () => seite.evaluate(() => {
+      const r = document.querySelector('.zt-kopf .schalter').getBoundingClientRect();
+      const k = document.getElementById('zt-schalter').getBoundingClientRect();
+      return { fenster: Math.round(scrollY), uebersicht: Math.round(document.querySelector('.info-scroll').scrollTop), y: Math.round(r.y),
+               kaestchenBeimSchalter: Math.abs(k.y - r.y) < 25, an: document.getElementById('zt-schalter').checked,
+               fokus: document.activeElement?.id, svg: !!document.querySelector('.zt-svg') };
+    });
+    await seite.locator('.zt-kopf .schalter').scrollIntoViewIfNeeded();
+    const vorher = await lage();
+    assert.equal(vorher.fenster, 0);
+    assert.equal(vorher.kaestchenBeimSchalter, true, 'Kästchen liegt beim sichtbaren Schalter');
+    for (const an of [true, false, true, false]) {
+      await seite.click('.zt-kopf .schalter');
+      await seite.waitForTimeout(100);
+      assert.deepEqual(await lage(), { ...vorher, an, svg: an, fokus: 'zt-schalter' }, `${viewport.height} px, ${an ? 'ein' : 'aus'}`);
+    }
+    assert.deepEqual(fehler, []);
+    await kontext.close();
+  }
+});
+
+test('Diagramm «Zugkraft über Temperatur»: T₁ / T₂ am linken Rand (−20 °C) nicht auf den Achsenzahlen', async () => {
+  const { seite, fehler, kontext } = await appOeffnen(browser, url);
+  await prueffall(seite, -20);
+  await seite.click('.zt-kopf .schalter-zeile');
+  const treffer = await seite.evaluate(() => {
+    const tx = [...document.querySelectorAll('.zt-svg text')].map(e => ({ t: e.textContent, r: e.getBoundingClientRect() }));
+    const marken = tx.filter(e => /^T[₁₂]$/.test(e.t)), zahlen = tx.filter(e => /^[−\d.]+$/.test(e.t));
+    return { n: marken.length, ueber: marken.flatMap(m => zahlen.filter(z => m.r.left < z.r.right && z.r.left < m.r.right && m.r.top < z.r.bottom && z.r.top < m.r.bottom).map(z => `${m.t} auf ${z.t}`)) };
+  });
+  assert.deepEqual(treffer, { n: 2, ueber: [] });
+  assert.deepEqual(fehler, []);
+  await kontext.close();
+});
+
 test('Berechnungs-PDF: Hänger-Kontrolle, Diagramm und Tabelle −20 … +80 °C (DE und FR)', async () => {
   const { seite, fehler, kontext } = await appOeffnen(browser, url);
   await fensterAbfangen(seite);

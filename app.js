@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.5.0';
+const APP_VERSION = 'v7.5.1';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -13872,6 +13872,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.5.1', '2026-12-10', ['Übersicht: Beim Ein- und Ausschalten des Diagramms «Zugkraft über Temperatur» verschiebt sich die Oberfläche nicht mehr. Die Rechnung ist unverändert.', 'Vue d’ensemble : l’interface ne se décale plus lorsqu’on active ou désactive le diagramme « Traction selon la température ». Le calcul est inchangé.', 'Panoramica: l’interfaccia non si sposta più quando si attiva o disattiva il diagramma «Tiro in funzione della temperatura». Il calcolo è invariato.']],
   ['v7.5.0', '2026-12-07', ['N-FL: Hänger-Kontrolle. Bei hohen Temperaturen in kurzen Feldern tragen die Hänger nicht mehr; massgebend ist dann der Zug des unbelasteten Tragseils (H = max(H belastet, H unbelastet)), der Durchhang folgt weiter aus dem Kettenwerk. Wirkt bei T₁, T₂, T₃, allen Lastfällen und der Abstandsprüfung. Hinweis «Hänger entlastet» in Übersicht, Lastfall-Tabelle und PDF. Neues Diagramm «Zugkraft über Temperatur» (Schalter in der Übersicht) mit Lastfällen, T₁ und T₂; im Berechnungs-PDF mit Tabelle −20 … +80 °C. Ist die Zugkraft zu klein für ein gültiges Ergebnis, erscheint eine Meldung statt unsinniger Werte.', 'LC N : contrôle des pendules. À haute température dans les portées courtes, les pendules ne portent plus ; la traction du câble porteur non chargé est alors déterminante (H = max(H chargé, H non chargé)), la flèche découle toujours de la caténaire. S’applique à T₁, T₂, T₃, à tous les cas de charge et à la vérification des distances. Remarque « Pendules déchargés » dans l’aperçu, le tableau des cas de charge et le PDF. Nouveau diagramme « Traction selon la température » (interrupteur dans l’aperçu) avec cas de charge, T₁ et T₂ ; dans le PDF de calcul avec tableau −20 … +80 °C. Si la traction est trop faible pour un résultat valable, un message remplace les valeurs absurdes.', 'LC N: controllo dei pendini. Ad alte temperature nelle campate corte i pendini non portano più; è quindi determinante il tiro della fune portante non caricata (H = max(H caricata, H non caricata)), la freccia risulta sempre dalla catenaria. Vale per T₁, T₂, T₃, tutti i casi di carico e la verifica della distanza. Avviso «Pendini scarichi» nella panoramica, nella tabella dei casi di carico e nel PDF. Nuovo diagramma «Tiro in funzione della temperatura» (interruttore nella panoramica) con casi di carico, T₁ e T₂; nel PDF di calcolo con tabella −20 … +80 °C. Se il tiro è troppo basso per un risultato valido, appare un messaggio invece di valori assurdi.']],
   ['v7.4.2', '2026-11-30', ['Rechtsklick «H-Punkt hier setzen» ohne SOK m ü. M.: Höhe über SOK, Hinweis und Sprung zur SOK-Eingabe; nach der Eingabe setzt die App den H-Punkt an der gewählten Stelle. Fenster «Betreiberdaten»: Einleitung nennt die Regel ohne Datenpaket. Lizenz mit Ziffer «Herausgabe und Verantwortung». Die Validierung gilt für alle 7.4.x (Hinweis erst bei neuer Nebenversion).', 'Clic droit « Placer le point H ici » sans DRS en m s.n.m. : hauteur au-dessus du DRS, remarque et saut vers la saisie du DRS ; après la saisie, l’application place le point H à l’endroit choisi. Fenêtre « Données de l’exploitant » : l’introduction indique la règle sans paquet de données. Licence avec chiffre « Édition et responsabilité ». La validation s’applique à toutes les 7.4.x (remarque seulement à partir d’une nouvelle version secondaire).', 'Clic destro «Posizionare qui il punto H» senza PRF in m s.l.m.: altezza sopra il PRF, avviso e salto all’immissione del PRF; dopo l’immissione l’app posiziona il punto H nel punto scelto. Finestra «Dati del gestore»: l’introduzione indica la regola senza pacchetto dati. Licenza con cifra «Pubblicazione e responsabilità». La validazione vale per tutte le 7.4.x (avviso solo da una nuova versione secondaria).']],
   ['v7.4.1', '2026-11-30', ['Lizenzhinweis: © 2026 SBB AG, alle Rechte vorbehalten — Quellcode öffentlich einsehbar, keine Open-Source-Lizenz (Datei LICENSE, Fusszeile, Versionsprotokoll, Handbuch, PDF). Fenster «Betreiberdaten»: Angaben zur Validierung brechen um statt abgeschnitten zu werden.', 'Mention de licence : © 2026 CFF SA, tous droits réservés — code source consultable publiquement, pas de licence open source (fichier LICENSE, pied de page, journal des versions, manuel, PDF). Fenêtre « Données de l’exploitant » : les indications de validation passent à la ligne au lieu d’être coupées.', 'Nota di licenza: © 2026 FFS SA, tutti i diritti riservati — codice sorgente consultabile pubblicamente, nessuna licenza open source (file LICENSE, piè di pagina, registro delle versioni, manuale, PDF). Finestra «Dati del gestore»: le indicazioni sulla validazione vanno a capo invece di essere tagliate.']],
@@ -14687,7 +14688,7 @@ function zugkraftDiagrammUmschalten(an) {
   _ztAn = !!an;
   try { localStorage.setItem('dh_zugdiagramm', _ztAn ? '1' : '0'); } catch (_) { /* privat */ }
   infoSeiteAktualisieren();
-  document.getElementById('zt-schalter')?.focus();
+  document.getElementById('zt-schalter')?.focus({ preventScroll: true });
 }
 // Verlauf aus dem aktuellen Rechenstand (null, wenn nicht N-FL mit Kettenwerk)
 function zugkraftVerlauf() {
@@ -14771,7 +14772,8 @@ function zugkraftDiagrammSvg(v, punkte, { id = 'zt', b = 320, h = 200 } = {}) {
   for (const p of punkte.filter(p => p.art === 't')) {
     const x = X(p.T), y = Y(p.H);
     o.push(`<circle class="zt-t" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.2" style="fill:none;stroke:${F.akz}" stroke-width="1.5"><title>${escHtml(p.text)}</title></circle>`);
-    o.push(`<text x="${x.toFixed(1)}" y="${(y - 7).toFixed(1)}" text-anchor="middle" style="fill:${F.akz};font-family:var(--f-ui,sans-serif)">${p.lbl}</text>`);
+    const rand = x < pl + 8;   // am linken Rand rechts daneben, sonst liegt die Bezeichnung auf den Achsenzahlen
+    o.push(`<text x="${(x + (rand ? 6 : 0)).toFixed(1)}" y="${(y - (rand ? 5 : 7)).toFixed(1)}" text-anchor="${rand ? 'start' : 'middle'}" style="fill:${F.akz};font-family:var(--f-ui,sans-serif)">${p.lbl}</text>`);
   }
   o.push(`</svg>`);
   return o.join('');

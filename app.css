@@ -1521,7 +1521,8 @@ input[type=checkbox]:not([role=switch]):not(.auswahl):checked { background: var(
 input[type=checkbox]:not([role=switch]):not(.auswahl):checked::after { transform: translateX(13px); }
 input[type=checkbox]:not([role=switch]):not(.auswahl):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 input[type=checkbox]:not([role=switch]):not(.auswahl):disabled { opacity: .45; cursor: default; }
-.schalter-zeile { display: flex; align-items: center; gap: .5rem; font-size: var(--fs-s); color: var(--text2); cursor: pointer; user-select: none; }
+/* position: relative hält das unsichtbare Kästchen beim Schalter (sonst springt die Seite beim Anwählen) */
+.schalter-zeile { position: relative; display: flex; align-items: center; gap: .5rem; font-size: var(--fs-s); color: var(--text2); cursor: pointer; user-select: none; }
 .schalter-zeile input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .schalter { position: relative; width: 30px; height: 17px; border-radius: var(--r-2); background: var(--s4); transition: background .15s; flex-shrink: 0; }
 .schalter::after { content: ''; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%;
