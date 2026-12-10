@@ -138,7 +138,7 @@ test('Diagramm «Zugkraft über Temperatur»: T₁ / T₂ am linken Rand (−20 
   await kontext.close();
 });
 
-test('Diagramm «Zugkraft über Temperatur»: Punkte neben der Kurve beschriftet, ohne Überlappung (v7.5.1)', async () => {
+test('Diagramm «Zugkraft über Temperatur»: feine Linie für die andere Abnutzung, Eis beschriftet, ohne Überlappung (v7.5.1)', async () => {
   const { seite, fehler, kontext } = await appOeffnen(browser, url);
   await prueffall(seite, 80);
   await seite.click('.zt-kopf .schalter-zeile');
@@ -159,13 +159,33 @@ test('Diagramm «Zugkraft über Temperatur»: Punkte neben der Kurve beschriftet
         const q = p.getBoundingClientRect();
         if (q.left + 1 < a.r.right && a.r.left < q.right - 1 && q.top + 1 < a.r.bottom - 3 && a.r.top + 3 < q.bottom - 1) ueber.push(`Punkt auf ${a.t}`);
       }
-      return { marken: marken.map(m => m.t), soll: _zugkraftPunkte().filter(p => p.art === 'lf' && p.marke.includes('N/m')).length, ueber };
+      // Keine Kurve läuft durch eine Beschriftung (Schriftkasten in SVG-Einheiten, oben/unten enger wegen Zeilenhöhe)
+      for (const m of svg.querySelectorAll('.zt-marke')) {
+        const k = m.getBBox();
+        for (const kurve of ['zt-bel', 'zt-ub', 'zt-mass', 'zt-andere']) {
+          const pf = svg.querySelector('.' + kurve), n = pf.getTotalLength();
+          for (let s = 0; s <= n; s += 1) { const q = pf.getPointAtLength(s);
+            if (q.x > k.x + 2 && q.x < k.x + k.width - 2 && q.y > k.y + 2.5 && q.y < k.y + k.height - 2.5) { ueber.push(`${kurve} durch ${m.textContent}`); break; } }
+        }
+      }
+      // Hinweislinien laufen nicht durch andere Texte
+      for (const l of svg.querySelectorAll('.zt-marke-linie')) { const q = l.getBoundingClientRect();
+        for (const a of tx) if (q.left < a.r.right && a.r.left < q.right + 0.1 && q.top < a.r.bottom - 4 && a.r.top + 4 < q.bottom) ueber.push(`Hinweislinie durch ${a.t}`); }
+      const andere = zugkraftVerlauf().andere[0];
+      const abweichung = _zugkraftPunkte().filter(p => p.art === 'lf' && p.marke && !p.marke.includes('N/m')).map(p => Math.abs(p.H - _zugkraftWert(andere.kurve, p.T)));
+      return { linien: svg.querySelectorAll('.zt-andere').length, abweichung, marken: marken.map(m => m.t), soll: _zugkraftPunkte().filter(p => p.art === 'lf' && p.marke.includes('N/m')).length, ueber };
     }, [sprache, L, abn, T2]);
     const fall = `${sprache}, ${L} m, ${abn} %, T₂ ${T2}`;
     assert.deepEqual(r.ueber, [], fall);
     assert.equal(r.marken.filter(m => m.includes('N/m')).length, r.soll, `${fall}: alle Eis-Fälle beschriftet`);
-    if (sprache === 'de' && L === 45) assert.ok(r.marken.includes(abn ? 'neu' : '25 % abgenutzt'), `${fall}: ${r.marken}`);
+    // Feine Linie: genau einmal bezeichnet, und sie geht durch die Lastfall-Punkte der anderen Abnutzung
+    assert.equal(r.linien, 1, fall);
+    assert.equal(r.marken.filter(m => !m.includes('N/m')).length, 1, `${fall}: ${r.marken}`);
+    assert.ok(r.abweichung.length >= 2 && r.abweichung.every(d => d <= 5), `${fall}: Punkte auf der Linie, Abweichung ${r.abweichung} N`);
+    if (sprache === 'de') assert.ok(r.marken.includes(abn ? 'neu' : '25 % abgenutzt'), `${fall}: ${r.marken}`);
   }
+  // Lastfälle ausgeschaltet: keine feine Linie
+  assert.equal(await seite.evaluate(() => { setLastfaelleAktiv(false); return document.querySelectorAll('.zt-andere').length; }), 0);
   assert.deepEqual(fehler, []);
   await kontext.close();
 });
