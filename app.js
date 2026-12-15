@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.6.0';
+const APP_VERSION = 'v7.6.1';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -2899,15 +2899,23 @@ async function betreiberdatenLaden(ev) {
   const datei = ev.target.files && ev.target.files[0];
   ev.target.value = '';
   if (!datei) return;
-  let roh;
+  let roh, teil = null;
   try {
     const bytes = new Uint8Array(await datei.arrayBuffer());
     const istZip = bytes[0] === 0x50 && bytes[1] === 0x4B;   // «PK»: Excel-Mappe
-    roh = istZip ? bdAusBlaettern(await xlsxLesen(bytes)) : JSON.parse(new TextDecoder('utf-8').decode(bytes));
+    if (istZip) {
+      const b = await xlsxLesen(bytes);
+      teil = bdTeilAusBlaettern(b);
+      roh = teil || bdAusBlaettern(b);
+    } else {
+      roh = JSON.parse(new TextDecoder('utf-8').decode(bytes));
+      if (bdIstTeil(roh)) teil = roh;
+    }
   } catch (e) {
     _bdFehlerZeigen([t('bd.fehler.lesen'), e.message]);
     return;
   }
+  if (teil) { await _bdTeilErgaenzen(teil); return; }
   const { daten, fehler } = bdPruefen(roh, _bdPruefer());
   if (!daten) { _bdFehlerZeigen(fehler); return; }
   try { localStorage.setItem(BD_SPEICHER, JSON.stringify(daten)); }
@@ -2920,6 +2928,24 @@ async function betreiberdatenLaden(ev) {
   meldung(t('bd.geladen').replace('{d}', betreiberdatenText()) + ' ' + t('bd.geladen.inhalt')
     .replace('{l}', Object.values(betreiberDaten.einzelleiter.leiter).filter(l => l.varianten.some(v => v.werte)).length)
     .replace('{k}', betreiberDaten.kettenwerke.length), 'erfolg', 8000);
+}
+
+// Teil-Datei (nur Quersaiten) zum aktiven Datenpaket hinzufügen — Rest des Pakets bleibt unverändert
+async function _bdTeilErgaenzen(teil) {
+  let akt = null;
+  try { akt = JSON.parse(localStorage.getItem(BD_SPEICHER) || 'null'); } catch (e) { akt = null; }
+  if (!akt) { _bdFehlerZeigen([t('bd.teil.ohne')]); return; }
+  const ersetzt = !!betreiberDaten?.quersaiten;
+  if (!await frageBestaetigung(t(ersetzt ? 'bd.teil.frage.ersetzen' : 'bd.teil.frage').replace('{d}', betreiberdatenText()),
+    { titel: t('bd.titel'), ok: t(ersetzt ? 'bd.teil.ok.ersetzen' : 'bd.teil.ok') })) return;
+  const { daten, fehler } = bdPruefen({ ...akt, quersaiten: teil.quersaiten }, _bdPruefer());
+  if (!daten || !daten.quersaiten) { _bdFehlerZeigen(fehler && fehler.length ? fehler : [t('bd.fehler.lesen')]); return; }
+  try { localStorage.setItem(BD_SPEICHER, JSON.stringify(daten)); }
+  catch (e) { _bdFehlerZeigen([t('bd.fehler.lesen'), e.message]); return; }
+  _betreiberdatenNeuAnwenden();
+  _bdDialogFuellen();
+  closeBetreiberdaten();
+  meldung(t('bd.teil.geladen').replace('{n}', daten.quersaiten.seiltypen.length), 'erfolg', 8000);
 }
 
 // Aktive Daten als Excel-Mappe oder JSON herunterladen (Beispielwerte = Vorlage)
@@ -13943,6 +13969,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.6.1', '2026-12-15', ['Betreiberdaten: Eine Datei, die nur die Quersaiten enthält (Excel mit den Blättern «Quersaiten» und «Quersaiten-Abstand» oder JSON mit «quersaiten»), wird nach Rückfrage zum aktiven Datenpaket hinzugefügt; der Rest des Pakets bleibt unverändert. Die Rechnung ist unverändert.', 'Données de l’exploitant : un fichier qui ne contient que les transversaux (Excel avec les feuilles « Quersaiten » et « Quersaiten-Abstand » ou JSON avec « quersaiten ») est ajouté au paquet de données actif après confirmation ; le reste du paquet reste inchangé. Le calcul est inchangé.', 'Dati del gestore: un file che contiene solo i trasversali (Excel con i fogli «Quersaiten» e «Quersaiten-Abstand» o JSON con «quersaiten») viene aggiunto al pacchetto dati attivo dopo conferma; il resto del pacchetto rimane invariato. Il calcolo è invariato.']],
   ['v7.6.0', '2026-12-15', ['Einzelleiter: neue Berechnungsart «Quersaite» (in den Optionen einschalten, nur mit Quersaiten-Vorgabe im Datenpaket). Zugkraft ab H bei −20 °C, Bezug = Spannweite; in der Übersicht und im PDF eine Tabelle mit Durchhang und Seilkraft (−20 … +40 °C, 0 °C mit Schnee) und dem Mindest-Leiterabstand; Hinweis, wenn T₁ unter der Regulier-Temperatur liegt. Datenpaket: Blätter «Quersaiten» und «Quersaiten-Abstand». Reglage-Box: bei H von Hand durchgestrichen mit dem Handwert.', 'Conducteur simple : nouveau mode de calcul « Transversal » (à activer dans les options, seulement avec une prescription pour transversaux dans le paquet de données). Effort à partir de H à −20 °C, référence = portée ; dans l’aperçu et le PDF un tableau avec flèche et effort (−20 … +40 °C, 0 °C avec neige) et la distance minimale entre conducteurs ; remarque si T₁ est inférieure à la température de réglage. Paquet de données : feuilles « Quersaiten » et « Quersaiten-Abstand ». Encadré de réglage : barré avec la valeur saisie si H est saisi à la main.', 'Conduttore singolo: nuovo modo di calcolo «Trasversale» (da attivare nelle opzioni, solo con prescrizioni per trasversali nel pacchetto dati). Tiro a partire da H a −20 °C, riferimento = campata; nella panoramica e nel PDF una tabella con freccia e tiro (−20 … +40 °C, 0 °C con neve) e la distanza minima tra conduttori; nota se T₁ è inferiore alla temperatura di regolazione. Pacchetto dati: fogli «Quersaiten» e «Quersaiten-Abstand». Riquadro di regolazione: barrato con il valore inserito se H è inserito a mano.']],
   ['v7.5.2', '2026-12-15', ['Diagramm: Beim Ziehen eines Stützpunkts zeigt der Infotext «h₁ = …» ohne Programmtext; nach dem Absetzen gilt die Höhe als geprüft (Markierung weg). Ein Klick auf das Höhenschild (z. B. «h = 7.00 m») öffnet ein Feld zur direkten Eingabe. Unter M1–M4 steht klein die Stelle «x = … m». Die Montagetemperatur T₁ ist nicht mehr als Startwert markiert (in der Regel +10 °C). Zeichnung: Masslinien an den Messpunkten mit Wert; «SOK ↓» und h₁/h₂ aussen neben dem Stützpunkt bzw. ohne Kreuzung mit dem Leiter. Die Rechnung ist unverändert.', 'Diagramme : en déplaçant un support, l’info « h₁ = … » s’affiche sans code ; une fois posé, la hauteur compte comme vérifiée (marquage supprimé). Un clic sur l’étiquette de hauteur (p. ex. « h = 7.00 m ») ouvre un champ de saisie directe. Sous M1–M4 figure en petit la position « x = … m ». La température de montage T₁ n’est plus marquée comme valeur de départ (en général +10 °C). Dessin : cotes aux points de mesure avec valeur ; « DRS ↓ » et h₁/h₂ à l’extérieur à côté du support ou sans croiser le conducteur. Le calcul est inchangé.', 'Diagramma: trascinando un sostegno, l’info «h₁ = …» appare senza codice; una volta posato, l’altezza conta come verificata (evidenziazione rimossa). Un clic sull’etichetta dell’altezza (p. es. «h = 7.00 m») apre un campo per l’immissione diretta. Sotto M1–M4 compare in piccolo la posizione «x = … m». La temperatura di montaggio T₁ non è più evidenziata come valore iniziale (di regola +10 °C). Disegno: quote ai punti di misura con valore; «PRF ↓» e h₁/h₂ all’esterno accanto al sostegno o senza incrociare il conduttore. Il calcolo è invariato.']],
   ['v7.5.1', '2026-12-10', ['Übersicht: Beim Ein- und Ausschalten des Diagramms «Zugkraft über Temperatur» verschiebt sich die Oberfläche nicht mehr. Das Diagramm zeigt als feine Linie auch den Verlauf mit abgenutztem (bzw. neuem) Fahrdraht; Lastfälle mit Eis sind beschriftet. Die Rechnung ist unverändert.', 'Vue d’ensemble : l’interface ne se décale plus lorsqu’on active ou désactive le diagramme « Traction selon la température ». Le diagramme montre aussi, en trait fin, la courbe avec fil de contact usé (ou neuf) ; les cas de charge avec glace sont annotés. Le calcul est inchangé.', 'Panoramica: l’interfaccia non si sposta più quando si attiva o disattiva il diagramma «Tiro in funzione della temperatura». Il diagramma mostra anche, con una linea sottile, la curva con filo di contatto usurato (o nuovo); i casi di carico con ghiaccio sono etichettati. Il calcolo è invariato.']],

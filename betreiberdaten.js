@@ -401,28 +401,8 @@ function bdAusBlaettern(b) {
     if (f) (roh.hf[g] = roh.hf[g] || {})[f] = z[1]; else roh.hf[g] = z[1];
   }
   // Quersaiten (freiwillige Blätter «Quersaiten» und «Quersaiten-Abstand»)
-  if (b.Quersaiten) {
-    const q = roh.quersaiten = { lastfaelle: [], seiltypen: [] };
-    for (const z of zeilen(b.Quersaiten)) {
-      const n = _bdText(z[0]);
-      if (n === 'Quelle') q.quelle = z[1];
-      else if (n.startsWith('Regulieren ab')) q.regulieren_ab = z[1];
-      else if (n.startsWith('Zuschlag Einfach/Bündel')) q.zuschlag_einfach_buendel = z[1];
-      else if (n.startsWith('Zuschlag Bündel/Bündel')) q.zuschlag_buendel_buendel = z[1];
-      else if (n.startsWith('Lastfall')) q.lastfaelle.push({ T: z[1], schnee: z[2], text: z[3] });
-      else if (n.startsWith('Seiltyp')) q.seiltypen.push({ leiter: _bdText(z[1]), H_m20: z[2] });
-    }
-    const ab = b['Quersaiten-Abstand'];
-    if (ab && ab[0]) {
-      const kopf = ab[0].map(_bdText);
-      q.abstand = { spannweiten: [] };
-      kopf.slice(1).forEach(k => { if (k) q.abstand[k] = []; });
-      for (const z of zeilen(ab)) {
-        q.abstand.spannweiten.push(z[0]);
-        kopf.slice(1).forEach((k, i) => { if (k) q.abstand[k].push(z[i + 1]); });
-      }
-    }
-  }
+  const qs = _bdQuersaitenAusBlaettern(b);
+  if (qs) roh.quersaiten = qs;
   // Validierung (freiwilliges Blatt)
   if (b.Validierung) {
     const v = roh.validierung = { pruefungen: [] };
@@ -434,6 +414,43 @@ function bdAusBlaettern(b) {
     }
   }
   return roh;
+}
+
+// Blätter «Quersaiten» und «Quersaiten-Abstand» lesen (Teil der Mappe oder eigene Datei)
+function _bdQuersaitenAusBlaettern(b) {
+  if (!b.Quersaiten) return null;
+  const zeilen = blatt => blatt.slice(1).filter(z => z && z.some(v => !_bdLeer(v)));
+  const q = { lastfaelle: [], seiltypen: [] };
+  for (const z of zeilen(b.Quersaiten)) {
+    const n = _bdText(z[0]);
+    if (n === 'Quelle') q.quelle = z[1];
+    else if (n.startsWith('Regulieren ab')) q.regulieren_ab = z[1];
+    else if (n.startsWith('Zuschlag Einfach/Bündel')) q.zuschlag_einfach_buendel = z[1];
+    else if (n.startsWith('Zuschlag Bündel/Bündel')) q.zuschlag_buendel_buendel = z[1];
+    else if (n.startsWith('Lastfall')) q.lastfaelle.push({ T: z[1], schnee: z[2], text: z[3] });
+    else if (n.startsWith('Seiltyp')) q.seiltypen.push({ leiter: _bdText(z[1]), H_m20: z[2] });
+  }
+  const ab = b['Quersaiten-Abstand'];
+  if (ab && ab[0]) {
+    const kopf = ab[0].map(_bdText);
+    q.abstand = { spannweiten: [] };
+    kopf.slice(1).forEach(k => { if (k) q.abstand[k] = []; });
+    for (const z of zeilen(ab)) {
+      q.abstand.spannweiten.push(z[0]);
+      kopf.slice(1).forEach((k, i) => { if (k) q.abstand[k].push(z[i + 1]); });
+    }
+  }
+  return q;
+}
+
+// Teil-Datei zum Ergänzen des aktiven Datenpakets (seit v7.6.1): enthält nur «quersaiten».
+// Excel: Blatt «Quersaiten» ohne Blatt «Info»; JSON: Feld «quersaiten» ohne «format».
+function bdTeilAusBlaettern(b) {
+  if (b.Info || !b.Quersaiten) return null;
+  return { quersaiten: _bdQuersaitenAusBlaettern(b) };
+}
+function bdIstTeil(roh) {
+  return !!roh && typeof roh === 'object' && !roh.format && !!roh.quersaiten && typeof roh.quersaiten === 'object';
 }
 
 // Excel speichert Datumswerte als Zahl (Tage seit 1899-12-30)
@@ -457,6 +474,6 @@ function bdBezeichnung(d) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     BD_FORMAT, BD_VERSION, BD_TEMPS, BD_SPEICHER, HF_SCHLUESSEL, BEISPIEL_DATEN,
-    bdNotiz, bdPruefen, bdAnwenden, bdZuBlaettern, bdAusBlaettern, bdBezeichnung, bdValidierungVeraltet,
+    bdNotiz, bdPruefen, bdAnwenden, bdZuBlaettern, bdAusBlaettern, bdTeilAusBlaettern, bdIstTeil, bdBezeichnung, bdValidierungVeraltet,
   };
 }
