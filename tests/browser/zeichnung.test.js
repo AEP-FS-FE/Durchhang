@@ -308,8 +308,9 @@ test('Zeichnung: H-Punkte wie im Diagramm — Bereich Lastfälle, Masslinie zum 
 test('Zeichnung: Δh bzw. f an jedem Messpunkt wie im Diagramm, Werte gleich wie in der Tabelle', async () => {
   const { seite, fehler, kontext } = await appOeffnen(browser, url, { viewport: { width: 1440, height: 900 } });
   const lies = () => seite.evaluate(() => ({
-    // v7: Masslinien ohne eigenen Text — der Wert steht in der Tabelle unter der Zeichnung
+    // seit v7.5.2: Masslinie mit Wert (Entscheid des Nutzers: «Vermassung ohne Zahl»); Wert = Tabelle
     mass: document.querySelectorAll('#scale-svg-container line.mp-mass').length,
+    texte: [...document.querySelectorAll('#scale-svg-container text.mp-mass-text')].map(t => t.textContent),
     tabelle: [...document.querySelectorAll('#scale-data-strip .strip-row')][2].innerText.split(/\s+/).filter(x => /^-?\d+\.\d\d$/.test(x)),
     tiefpunktBeschriftet: [...document.querySelectorAll('#scale-svg-container text')].some(t => /^(Δh|f) =/.test(t.textContent) && !t.classList.contains('mp-mass-text')),
   }));
@@ -327,6 +328,9 @@ test('Zeichnung: Δh bzw. f an jedem Messpunkt wie im Diagramm, Werte gleich wie
     assert.equal(r.mass, 4, `${b}: vier Masslinien`);
     assert.equal(r.tabelle.length, 4, `${b}: vier Werte in der Tabelle`);
     assert.equal(r.tiefpunktBeschriftet, false, 'mit Messpunkten Tiefpunkt ohne Beschriftung (wie Diagramm)');
+    assert.equal(r.texte.length, 4, `${b}: jede Masslinie beschriftet`);
+    const zeichen = b === 'sehne' ? 'f' : 'Δh';
+    r.texte.forEach((tx, i) => assert.equal(tx, `${zeichen} = ${r.tabelle[i]} m`, `${b}: Beschriftung M${i + 1} = Tabelle`));
   }
   assert.deepEqual(fehler, []);
   await kontext.close();

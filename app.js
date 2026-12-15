@@ -9181,7 +9181,7 @@ function _zeichnungBauen(stripInSvg) {
       const y = fn(x);
       d += (i === 0 ? 'M' : 'L') + sx(x).toFixed(2) + ',' + sy(y).toFixed(2) + ' ';
     }
-    return `<path d="${d.trim()}" fill="none" stroke-width="${sw}"${dash ? ` stroke-dasharray="${dash}"` : ''}`;
+    return `<path class="zl-leiter" d="${d.trim()}" fill="none" stroke-width="${sw}"${dash ? ` stroke-dasharray="${dash}"` : ''}`;
   };
   const catPath = (c, dash='', sw='0.55') => makePath(x => absY(x, catY(x, c)), dash, sw);
 
@@ -9222,8 +9222,8 @@ function _zeichnungBauen(stripInSvg) {
   // SOK line
   const sokSvg = nurKw ? `
   ${bruch(sx(0), sy(mastUL))}${bruch(sx(L), sy(mastUR))}
-  <text class="zl-schieb" x="${(sx(0)+1.2).toFixed(2)}" y="${(sy(mastUL)-0.9).toFixed(2)}" font-size="${fs(2.0)}" text-anchor="start" fill="${Z.sokText}">${SOK} ↓</text>
-  <text class="zl-schieb" x="${(sx(L)-1.2).toFixed(2)}" y="${(sy(mastUR)-0.9).toFixed(2)}" font-size="${fs(2.0)}" text-anchor="end" fill="${Z.sokText}">${SOK} ↓</text>` : `
+  <text class="zl-schieb" data-x2="${(sx(0)+1.2).toFixed(2)}" data-a2="start" x="${(sx(0)-1.2).toFixed(2)}" y="${(sy(mastUL)-0.9).toFixed(2)}" font-size="${fs(2.0)}" text-anchor="end" fill="${Z.sokText}">${SOK} ↓</text>
+  <text class="zl-schieb" data-x2="${(sx(L)-1.2).toFixed(2)}" data-a2="end" x="${(sx(L)+1.2).toFixed(2)}" y="${(sy(mastUR)-0.9).toFixed(2)}" font-size="${fs(2.0)}" text-anchor="start" fill="${Z.sokText}">${SOK} ↓</text>` : `
   <line x1="${sx(0).toFixed(2)}" y1="${sy(sokYL).toFixed(2)}" x2="${sx(L).toFixed(2)}" y2="${sy(sokYR).toFixed(2)}"
     stroke="${Z.sok}" stroke-width="${(0.65*symSc).toFixed(3)}"/>
   <text class="zl-schieb" x="${(sx(0)+1.2).toFixed(2)}" y="${(sy(sokYL)-0.9).toFixed(2)}" font-size="${fs(2.1)}" text-anchor="start" fill="${Z.sokText}">${SOK}</text>
@@ -9241,18 +9241,18 @@ function _zeichnungBauen(stripInSvg) {
   if (hasSok) {
     // Absolute kote at anchor point (above curve)
     anchLbl += `
-  <text x="${(sx(0)+2).toFixed(2)}" y="${(sy(h1abs)-2).toFixed(2)}" font-size="${fs(2.3)}" fill="${Z.anker}">${h1abs.toFixed(2)} ${MUM}</text>
-  <text x="${(sx(L)-2).toFixed(2)}" y="${(sy(h2abs)-2).toFixed(2)}" font-size="${fs(2.3)}" text-anchor="end" fill="${Z.anker}">${h2abs.toFixed(2)} ${MUM}</text>`;
+  <text class="zl-schieb" data-nah="1" stroke="${Z.hg}" stroke-width="${(parseFloat(fs(2.3)) * 0.28).toFixed(3)}" stroke-linejoin="round" paint-order="stroke" data-x2="${(sx(0)-2).toFixed(2)}" data-a2="end" x="${(sx(0)+2).toFixed(2)}" y="${(sy(h1abs)-2).toFixed(2)}" font-size="${fs(2.3)}" fill="${Z.anker}">${h1abs.toFixed(2)} ${MUM}</text>
+  <text class="zl-schieb" data-nah="1" stroke="${Z.hg}" stroke-width="${(parseFloat(fs(2.3)) * 0.28).toFixed(3)}" stroke-linejoin="round" paint-order="stroke" data-x2="${(sx(L)+2).toFixed(2)}" data-a2="start" x="${(sx(L)-2).toFixed(2)}" y="${(sy(h2abs)-2).toFixed(2)}" font-size="${fs(2.3)}" text-anchor="end" fill="${Z.anker}">${h2abs.toFixed(2)} ${MUM}</text>`;
     // Relative height h= at midpoint of each mast line
     const mastMidYL = (sy(mastUL) + sy(h1abs)) / 2;
     const mastMidYR = (sy(mastUR) + sy(h2abs)) / 2;
     anchLbl += `
-  <text x="${(sx(0)+1.5).toFixed(2)}" y="${(mastMidYL+0.8).toFixed(2)}" font-size="${fs(2.0)}" fill="${Z.ankerLeise}">h&#x2081; = ${h1.toFixed(2)} m</text>
-  <text x="${(sx(L)-1.5).toFixed(2)}" y="${(mastMidYR+0.8).toFixed(2)}" font-size="${fs(2.0)}" text-anchor="end" fill="${Z.ankerLeise}">h&#x2082; = ${h2.toFixed(2)} m</text>`;
+  <text class="zl-schieb" data-nah="1" stroke="${Z.hg}" stroke-width="${(parseFloat(fs(2.3)) * 0.28).toFixed(3)}" stroke-linejoin="round" paint-order="stroke" data-x2="${(sx(0)-1.5).toFixed(2)}" data-a2="end" x="${(sx(0)+1.5).toFixed(2)}" y="${(mastMidYL+0.8).toFixed(2)}" font-size="${fs(2.0)}" fill="${Z.ankerLeise}">h&#x2081; = ${h1.toFixed(2)} m</text>
+  <text class="zl-schieb" data-nah="1" stroke="${Z.hg}" stroke-width="${(parseFloat(fs(2.3)) * 0.28).toFixed(3)}" stroke-linejoin="round" paint-order="stroke" data-x2="${(sx(L)+1.5).toFixed(2)}" data-a2="start" x="${(sx(L)-1.5).toFixed(2)}" y="${(mastMidYR+0.8).toFixed(2)}" font-size="${fs(2.0)}" text-anchor="end" fill="${Z.ankerLeise}">h&#x2082; = ${h2.toFixed(2)} m</text>`;
   } else {
     anchLbl = `
-  <text x="${(sx(0)+2).toFixed(2)}" y="${(sy(h1abs)-2).toFixed(2)}" font-size="${fs(2.3)}" fill="${Z.anker}">h&#x2081; = ${h1.toFixed(2)} m</text>
-  <text x="${(sx(L)-2).toFixed(2)}" y="${(sy(h2abs)-2).toFixed(2)}" font-size="${fs(2.3)}" text-anchor="end" fill="${Z.anker}">h&#x2082; = ${h2.toFixed(2)} m</text>`;
+  <text class="zl-schieb" data-nah="1" stroke="${Z.hg}" stroke-width="${(parseFloat(fs(2.3)) * 0.28).toFixed(3)}" stroke-linejoin="round" paint-order="stroke" data-x2="${(sx(0)-2).toFixed(2)}" data-a2="end" x="${(sx(0)+2).toFixed(2)}" y="${(sy(h1abs)-2).toFixed(2)}" font-size="${fs(2.3)}" fill="${Z.anker}">h&#x2081; = ${h1.toFixed(2)} m</text>
+  <text class="zl-schieb" data-nah="1" stroke="${Z.hg}" stroke-width="${(parseFloat(fs(2.3)) * 0.28).toFixed(3)}" stroke-linejoin="round" paint-order="stroke" data-x2="${(sx(L)+2).toFixed(2)}" data-a2="start" x="${(sx(L)-2).toFixed(2)}" y="${(sy(h2abs)-2).toFixed(2)}" font-size="${fs(2.3)}" text-anchor="end" fill="${Z.anker}">h&#x2082; = ${h2.toFixed(2)} m</text>`;
   }
 
   // Mastname / KM aus den Mastangaben über der Beschriftung des Aufhängepunkts
@@ -9525,7 +9525,9 @@ function _zeichnungBauen(stripInSvg) {
           const pfeil = (y, d) => `<polygon points="${px.toFixed(2)},${y.toFixed(2)} ${(px - a).toFixed(2)},${(y - d * b).toFixed(2)} ${(px + a).toFixed(2)},${(y - d * b).toFixed(2)}" fill="${t2clr}"/>`;
           probesSvg += `
     <line class="mp-mass" x1="${px.toFixed(2)}" y1="${ry.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="${t2clr}" stroke-width="${(0.35*symSc).toFixed(3)}" stroke-dasharray="${(1.6*symSc).toFixed(2)},${(1.0*symSc).toFixed(2)}"/>
-    ${pfeil(ry, -dir)}${pfeil(py - dir * 1.3 * symSc, dir)}`;
+    ${pfeil(ry, -dir)}${pfeil(py - dir * 1.3 * symSc, dir)}
+    <text class="zl-schieb mp-mass-text" data-x2="${(px + 1.5).toFixed(2)}" data-a2="start" x="${(px - 1.5).toFixed(2)}" y="${((ry + py) / 2 + 0.9).toFixed(2)}" text-anchor="end"
+      font-size="${fs(2.2)}" font-weight="600" fill="${t2clr}" stroke="${Z.hg}" stroke-width="${(0.45*symSc).toFixed(3)}" paint-order="stroke">${mpBezugKurz()} = ${(yRef - y2abs).toFixed(2)} m</text>`;
         }
       }
 
@@ -10000,14 +10002,23 @@ function _zeichnungEntflechten() {
     }
   });
   const schilde = [...svg.querySelectorAll('.nw-schild rect')].map(r => { const b = r.getBBox(), g = r.parentNode; return { x: b.x + (+g.dataset.ax || 0), y: b.y + (+g.dataset.ay || 0), width: b.width, height: b.height }; });
-  const frei = e => { const b = e.getBBox(); return drin(b) && !texte.some(o => o !== e && ueber(b, o.getBBox())) && !schilde.some(r => ueber(b, r)); };
+  // Leiterkurven (T₁, T₂, T₃ …): eine Beschriftung soll nicht vom Leiter durchkreuzt werden
+  const leiterPunkte = [];
+  svg.querySelectorAll('path.zl-leiter').forEach(p => {
+    try { const n = p.getTotalLength(), k = 240; for (let i = 0; i <= k; i++) { const q = p.getPointAtLength(n * i / k); leiterPunkte.push(q.x, q.y); } } catch (_) { /* egal */ }
+  });
+  const kreuztLeiter = b => { for (let i = 0; i < leiterPunkte.length; i += 2) { const x = leiterPunkte[i], y = leiterPunkte[i + 1];
+    if (x > b.x + 0.2 && x < b.x + b.width - 0.2 && y > b.y + 0.2 && y < b.y + b.height - 0.2) return true; } return false; };
+  const frei = e => { const b = e.getBBox(); return drin(b) && !texte.some(o => o !== e && ueber(b, o.getBBox())) && !schilde.some(r => ueber(b, r)) && !kreuztLeiter(b); };
   svg.querySelectorAll('text.zl-schieb').forEach(e => {
     if (frei(e)) return;
     const x0 = e.getAttribute('x'), y0 = +e.getAttribute('y'), a0 = e.getAttribute('text-anchor') || 'start';
     const h = e.getBBox().height || 3;
     const lagen = [[x0, a0]];
     if (e.dataset.x2) lagen.push([e.dataset.x2, e.dataset.a2 || a0]);
-    for (const dy of [0, -1.1 * h, 1.1 * h, -2.2 * h, 2.2 * h]) {
+    // Höhen am Stützpunkt (data-nah): nur in der Nähe suchen, sonst bleiben sie am Punkt (mit Rand lesbar)
+    const stufen = e.dataset.nah ? [0, -1.1 * h, -2.2 * h] : [0, -1.1 * h, 1.1 * h, -2.2 * h, 2.2 * h];
+    for (const dy of stufen) {
       for (const [x, a] of lagen) {
         e.setAttribute('x', x); e.setAttribute('text-anchor', a); e.setAttribute('y', (y0 + dy).toFixed(2));
         e.querySelectorAll('tspan[data-zeile]').forEach(z => z.setAttribute('x', x));
@@ -13886,7 +13897,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
-  ['v7.5.2', '2026-12-15', ['Diagramm: Beim Ziehen eines Stützpunkts zeigt der Infotext «h₁ = …» ohne Programmtext; nach dem Absetzen gilt die Höhe als geprüft (Markierung weg). Ein Klick auf das Höhenschild (z. B. «h = 7.00 m») öffnet ein Feld zur direkten Eingabe. Unter M1–M4 steht klein die Stelle «x = … m». Die Montagetemperatur T₁ ist nicht mehr als Startwert markiert (in der Regel +10 °C). Die Rechnung ist unverändert.', 'Diagramme : en déplaçant un support, l’info « h₁ = … » s’affiche sans code ; une fois posé, la hauteur compte comme vérifiée (marquage supprimé). Un clic sur l’étiquette de hauteur (p. ex. « h = 7.00 m ») ouvre un champ de saisie directe. Sous M1–M4 figure en petit la position « x = … m ». La température de montage T₁ n’est plus marquée comme valeur de départ (en général +10 °C). Le calcul est inchangé.', 'Diagramma: trascinando un sostegno, l’info «h₁ = …» appare senza codice; una volta posato, l’altezza conta come verificata (evidenziazione rimossa). Un clic sull’etichetta dell’altezza (p. es. «h = 7.00 m») apre un campo per l’immissione diretta. Sotto M1–M4 compare in piccolo la posizione «x = … m». La temperatura di montaggio T₁ non è più evidenziata come valore iniziale (di regola +10 °C). Il calcolo è invariato.']],
+  ['v7.5.2', '2026-12-15', ['Diagramm: Beim Ziehen eines Stützpunkts zeigt der Infotext «h₁ = …» ohne Programmtext; nach dem Absetzen gilt die Höhe als geprüft (Markierung weg). Ein Klick auf das Höhenschild (z. B. «h = 7.00 m») öffnet ein Feld zur direkten Eingabe. Unter M1–M4 steht klein die Stelle «x = … m». Die Montagetemperatur T₁ ist nicht mehr als Startwert markiert (in der Regel +10 °C). Zeichnung: Masslinien an den Messpunkten mit Wert; «SOK ↓» und h₁/h₂ aussen neben dem Stützpunkt bzw. ohne Kreuzung mit dem Leiter. Die Rechnung ist unverändert.', 'Diagramme : en déplaçant un support, l’info « h₁ = … » s’affiche sans code ; une fois posé, la hauteur compte comme vérifiée (marquage supprimé). Un clic sur l’étiquette de hauteur (p. ex. « h = 7.00 m ») ouvre un champ de saisie directe. Sous M1–M4 figure en petit la position « x = … m ». La température de montage T₁ n’est plus marquée comme valeur de départ (en général +10 °C). Dessin : cotes aux points de mesure avec valeur ; « DRS ↓ » et h₁/h₂ à l’extérieur à côté du support ou sans croiser le conducteur. Le calcul est inchangé.', 'Diagramma: trascinando un sostegno, l’info «h₁ = …» appare senza codice; una volta posato, l’altezza conta come verificata (evidenziazione rimossa). Un clic sull’etichetta dell’altezza (p. es. «h = 7.00 m») apre un campo per l’immissione diretta. Sotto M1–M4 compare in piccolo la posizione «x = … m». La temperatura di montaggio T₁ non è più evidenziata come valore iniziale (di regola +10 °C). Disegno: quote ai punti di misura con valore; «PRF ↓» e h₁/h₂ all’esterno accanto al sostegno o senza incrociare il conduttore. Il calcolo è invariato.']],
   ['v7.5.1', '2026-12-10', ['Übersicht: Beim Ein- und Ausschalten des Diagramms «Zugkraft über Temperatur» verschiebt sich die Oberfläche nicht mehr. Das Diagramm zeigt als feine Linie auch den Verlauf mit abgenutztem (bzw. neuem) Fahrdraht; Lastfälle mit Eis sind beschriftet. Die Rechnung ist unverändert.', 'Vue d’ensemble : l’interface ne se décale plus lorsqu’on active ou désactive le diagramme « Traction selon la température ». Le diagramme montre aussi, en trait fin, la courbe avec fil de contact usé (ou neuf) ; les cas de charge avec glace sont annotés. Le calcul est inchangé.', 'Panoramica: l’interfaccia non si sposta più quando si attiva o disattiva il diagramma «Tiro in funzione della temperatura». Il diagramma mostra anche, con una linea sottile, la curva con filo di contatto usurato (o nuovo); i casi di carico con ghiaccio sono etichettati. Il calcolo è invariato.']],
   ['v7.5.0', '2026-12-07', ['N-FL: Hänger-Kontrolle. Bei hohen Temperaturen in kurzen Feldern tragen die Hänger nicht mehr; massgebend ist dann der Zug des unbelasteten Tragseils (H = max(H belastet, H unbelastet)), der Durchhang folgt weiter aus dem Kettenwerk. Wirkt bei T₁, T₂, T₃, allen Lastfällen und der Abstandsprüfung. Hinweis «Hänger entlastet» in Übersicht, Lastfall-Tabelle und PDF. Neues Diagramm «Zugkraft über Temperatur» (Schalter in der Übersicht) mit Lastfällen, T₁ und T₂; im Berechnungs-PDF mit Tabelle −20 … +80 °C. Ist die Zugkraft zu klein für ein gültiges Ergebnis, erscheint eine Meldung statt unsinniger Werte.', 'LC N : contrôle des pendules. À haute température dans les portées courtes, les pendules ne portent plus ; la traction du câble porteur non chargé est alors déterminante (H = max(H chargé, H non chargé)), la flèche découle toujours de la caténaire. S’applique à T₁, T₂, T₃, à tous les cas de charge et à la vérification des distances. Remarque « Pendules déchargés » dans l’aperçu, le tableau des cas de charge et le PDF. Nouveau diagramme « Traction selon la température » (interrupteur dans l’aperçu) avec cas de charge, T₁ et T₂ ; dans le PDF de calcul avec tableau −20 … +80 °C. Si la traction est trop faible pour un résultat valable, un message remplace les valeurs absurdes.', 'LC N: controllo dei pendini. Ad alte temperature nelle campate corte i pendini non portano più; è quindi determinante il tiro della fune portante non caricata (H = max(H caricata, H non caricata)), la freccia risulta sempre dalla catenaria. Vale per T₁, T₂, T₃, tutti i casi di carico e la verifica della distanza. Avviso «Pendini scarichi» nella panoramica, nella tabella dei casi di carico e nel PDF. Nuovo diagramma «Tiro in funzione della temperatura» (interruttore nella panoramica) con casi di carico, T₁ e T₂; nel PDF di calcolo con tabella −20 … +80 °C. Se il tiro è troppo basso per un risultato valido, appare un messaggio invece di valori assurdi.']],
   ['v7.4.2', '2026-11-30', ['Rechtsklick «H-Punkt hier setzen» ohne SOK m ü. M.: Höhe über SOK, Hinweis und Sprung zur SOK-Eingabe; nach der Eingabe setzt die App den H-Punkt an der gewählten Stelle. Fenster «Betreiberdaten»: Einleitung nennt die Regel ohne Datenpaket. Lizenz mit Ziffer «Herausgabe und Verantwortung». Die Validierung gilt für alle 7.4.x (Hinweis erst bei neuer Nebenversion).', 'Clic droit « Placer le point H ici » sans DRS en m s.n.m. : hauteur au-dessus du DRS, remarque et saut vers la saisie du DRS ; après la saisie, l’application place le point H à l’endroit choisi. Fenêtre « Données de l’exploitant » : l’introduction indique la règle sans paquet de données. Licence avec chiffre « Édition et responsabilité ». La validation s’applique à toutes les 7.4.x (remarque seulement à partir d’une nouvelle version secondaire).', 'Clic destro «Posizionare qui il punto H» senza PRF in m s.l.m.: altezza sopra il PRF, avviso e salto all’immissione del PRF; dopo l’immissione l’app posiziona il punto H nel punto scelto. Finestra «Dati del gestore»: l’introduzione indica la regola senza pacchetto dati. Licenza con cifra «Pubblicazione e responsabilità». La validazione vale per tutte le 7.4.x (avviso solo da una nuova versione secondaria).']],
