@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.5.2';
+const APP_VERSION = 'v7.6.0';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -3219,7 +3219,12 @@ function _zugkraftSperre(fotoAktiv = window._fotoTabActive) {
     document.getElementById('tension-wrap')?.classList.toggle('feld-hand', hand);
     // Reglage-Infobox oben (System): ausgegraut + Zusatzzeile, solange sie nicht wirkt
     document.getElementById('el-reglage-info')?.classList.toggle('inaktiv', hand);
-    zeigeElement(document.getElementById('el-reglage-inaktiv'), hand && istSichtbar(document.getElementById('el-reglage-info')));
+    const _inaktiv = document.getElementById('el-reglage-inaktiv');
+    if (_inaktiv && hand) {
+      const hv = parseFloat(el.value);
+      _inaktiv.textContent = t('ui.reglage.handwert').replace('{H}', Number.isFinite(hv) ? Math.round(hv).toLocaleString('de-CH') : '—');
+    }
+    zeigeElement(_inaktiv, hand && istSichtbar(document.getElementById('el-reglage-info')));
     zeigeElement(hw, reglage && !mode3pt && !fotoAktiv && !_hFromFoto);
   }
   _updateTensionResetBtn();
@@ -3678,7 +3683,7 @@ function updateSysModeUI(mode) {
   zeigeElement(fdSoll, false);   // Fd Solllage nicht mehr im Diagramm
 
   // Mittelspannweite: bei R-FL und bei Berechnungsart=Starr deaktivieren
-  const _rulingHidden = isRfl || elBerechnungsart === 'starr';
+  const _rulingHidden = isRfl || elBerechnungsart !== 'ausgleichend';
   zeigeElement(document.getElementById('seg-ruling'), !(_rulingHidden));
   if (_rulingHidden && spanMode === 'ruling') setSpanMode('single');
 
@@ -3686,6 +3691,7 @@ function updateSysModeUI(mode) {
   const baRow = document.getElementById('berechnungsart-row');
   zeigeElement(baRow, isEl || isNfl);
   if (isRfl && elBerechnungsart !== 'ausgleichend') elBerechnungsart = 'ausgleichend';
+  if (!isEl && elBerechnungsart === 'quersaite') elBerechnungsart = 'ausgleichend';
   _berechnungsartUI();
 }
 
@@ -3971,6 +3977,7 @@ function autoSelectElVariantBySpan(L) {
   const sel = document.getElementById('el-material-select')?.value;
   const mat = sel ? MATERIALS[sel] : null;
   if (!mat || !mat.auto_variant_by_span || !mat.H_reglage_variants) return;
+  if (elBerechnungsart === 'quersaite') return;   // Quersaite: H aus dem Datenpaket, keine Basiskraft-Varianten
   const idx = mat.H_reglage_variants.findIndex(v => L <= (v.c_max ?? Infinity));
   const newIdx = idx < 0 ? mat.H_reglage_variants.length - 1 : idx;
   if (newIdx !== elBasiskraftIdx) applyElVariant(newIdx);
@@ -4026,7 +4033,9 @@ function applyElVariant(idx) {
   // «Starr» (L_ref = 25 m) bzw. angepasste Bezugswerte: Tabelle wie bei setBerechnungsart
   // herleiten. Früher blieb hier die normale Tabelle stehen — nach dem Laden eines
   // Starr-Projekts oder einem Systemwechsel rechnete T₁ dann mit falschen Werten.
-  if (elBerechnungsart === 'starr' || elReglageHmaxOvr !== null || elReglageLrefOvr !== null) {
+  if (elBerechnungsart === 'quersaite' && !qsSeiltyp(sel)) { elBerechnungsart = 'ausgleichend'; _berechnungsartUI(); }
+  else _berechnungsartUI();   // Quersaite-Knopf je nach Leiter sperren
+  if (elBerechnungsart !== 'ausgleichend' || elReglageHmaxOvr !== null || elReglageLrefOvr !== null) {
     if (mat.E && mat.AK) { _applyReglageOvr(); return; }
   }
   _elReglageBoxAktualisieren();
@@ -4323,7 +4332,7 @@ function _pruefeProjektState(s) {
     sysMode:          [['nfl','rfl','el'],            'nfl'],
     spanMode:         [['single','ruling'],           'single'],
     lmFormula:        [['arith','ruling'],            'arith'],
-    elBerechnungsart: [['ausgleichend','starr'],      'ausgleichend'],
+    elBerechnungsart: [['ausgleichend','starr','quersaite'], 'ausgleichend'],
     yCInputMode:      [['sag','sok','mum'],           'sag'],
     drawingExtent:    [['sok','catenary','tragseil'], 'sok'],
   };
@@ -4427,6 +4436,8 @@ function _setProjectStateIntern(s) {
   sysMode = s.sysMode ?? 'nfl';
   // Berechnungsart vor updateSysModeUI setzen (damit Ruling-Span-Visibility korrekt)
   elBerechnungsart = s.elBerechnungsart ?? 'ausgleichend';
+  // Quersaite ohne passenden Datenpaket-Teil: wie «Ausgleichend» weiterrechnen
+  if (elBerechnungsart === 'quersaite' && (!qsDaten() || (s.sysMode ?? 'nfl') !== 'el')) elBerechnungsart = 'ausgleichend';
   _berechnungsartUI();
   mode3pt = false;  // kurz false, damit updateSysModeUI nichts zuruecksetzt
   updateSysModeUI(sysMode);
@@ -5461,7 +5472,12 @@ function updateH_Ts_ubFromT1() {
 
   const n = temps.length;
   let H_new = null;
-  if (T1 <= temps[0]) {
+  if (activePresetRef.quersaite && sysMode === 'el') {
+    // Quersaite: H bei T₁ genau aus der Zustandsgleichung (Bezug = Spannweite), keine Tabelle
+    const { mat, H_max, L_ref } = _reglageBase();
+    const H = mat ? _reglageH(mat, H_max, L_ref, T1) : null;
+    if (H > 0) H_new = Math.round(H);
+  } else if (T1 <= temps[0]) {
     H_new = vals[0];
   } else if (T1 >= temps[n - 1]) {
     // Lineare Extrapolation für T > Tabellenende (bis 80°C)
@@ -5501,23 +5517,39 @@ let elReglageOpen    = false;  // Edit-Panel geöffnet
 //   Ausgleichend: Zugkraft mit Mittelspannweite c_m (Excel: Eingabe «c_m»)
 //   Starr:        Zugkraft mit Projektspannweite c_proj des Feldes (Excel: «c_proj»),
 //                 Mittelspannweite gesperrt; beim Einzelleiter zusätzlich L_ref = 25 m
-let elBerechnungsart = 'ausgleichend'; // 'ausgleichend' | 'starr'
+let elBerechnungsart = 'ausgleichend'; // 'ausgleichend' | 'starr' | 'quersaite' (nur Einzelleiter, Datenpaket «Quersaiten»)
 
 function _berechnungsartUI() {
   const art = elBerechnungsart;
   document.getElementById('seg-ba-ausg')?.classList.toggle('active', art === 'ausgleichend');
   document.getElementById('seg-ba-starr')?.classList.toggle('active', art === 'starr');
+  const qsBtn = document.getElementById('seg-ba-qs');
+  if (qsBtn) {
+    qsBtn.classList.toggle('active', art === 'quersaite');
+    // Quersaite: nur Einzelleiter, nur mit Datenpaket-Teil «Quersaiten» und eingeschalteter Option
+    zeigeElement(qsBtn, sysMode === 'el' && !!qsDaten() && (qsOptionAn() || art === 'quersaite'));
+    const sel = document.getElementById('el-material-select')?.value;
+    qsBtn.disabled = !qsSeiltyp(sel) && art !== 'quersaite';
+    qsBtn.title = qsBtn.disabled ? t('qs.nicht.leiter') : '';
+  }
+  if (sysMode === 'el') {
+    // Basiskraft-Knöpfe (z. B. 5 kN / 7 kN) gelten nicht für die Quersaite
+    const mat = MATERIALS[document.getElementById('el-material-select')?.value];
+    zeigeElement(document.getElementById('el-basis-row'), art !== 'quersaite' && !!(mat?.H_reglage_variants?.length > 1 && !mat.auto_variant_by_span));
+  }
   const hint = document.getElementById('ba-hint');
-  if (hint) hint.textContent = t(art === 'starr' ? 'par.ba.hint.starr' : 'par.ba.hint.ausg');
+  if (hint) hint.textContent = t(art === 'starr' ? 'par.ba.hint.starr' : art === 'quersaite' ? 'par.ba.hint.qs' : 'par.ba.hint.ausg');
 }
+// Name der Berechnungsart (Übersicht, PDF) und Kennzeichen «abweichend»
+function _baName() { return t(elBerechnungsart === 'starr' ? 'par.ba.starr' : elBerechnungsart === 'quersaite' ? 'par.ba.qs' : 'par.ba.ausg'); }
 
 function setBerechnungsart(art) {
   elBerechnungsart = art;
   _berechnungsartUI();
   // Starr = nur Einzelspannweite (keine Mittelspannweite)
   const segRuling = document.getElementById('seg-ruling');
-  zeigeElement(segRuling, !(art === 'starr'));
-  if (art === 'starr' && spanMode === 'ruling') setSpanMode('single');
+  zeigeElement(segRuling, art === 'ausgleichend');
+  if (art !== 'ausgleichend' && spanMode === 'ruling') setSpanMode('single');
   if (sysMode === 'el') {
     // Manuelle L_ref-Overrides verwerfen (Reglage Einzelleiter)
     elReglageLrefOvr = null;
@@ -5548,12 +5580,15 @@ function _reglageBase() {
   const variant = mat.H_reglage_variants ? mat.H_reglage_variants[elBasiskraftIdx] : mat;
   const rawTbl  = variant?.H_reglage_table ?? mat.H_reglage_table ?? null;
   // Starr-Berechnungsart erzwingt L_ref=25 → Raw-Tabelle (bei Materiall-Lref) nicht verwenden
-  const useRaw  = rawTbl && elReglageHmaxOvr === null && elReglageLrefOvr === null && elBerechnungsart !== 'starr';
+  const qs      = elBerechnungsart === 'quersaite' ? qsSeiltyp(sel) : null;
+  const useRaw  = rawTbl && elReglageHmaxOvr === null && elReglageLrefOvr === null && elBerechnungsart === 'ausgleichend';
   const matKey  = sel + (mat.H_reglage_variants && mat.H_reglage_variants.length > 1 ? '_' + elBasiskraftIdx : '');
   const matEdit = _elMatEdits[matKey];
   const H_max   = elReglageHmaxOvr ?? matEdit?.H_max ?? (rawTbl ? rawTbl.vals[0] : elVorgabeN());
   const lrefStarr = elBerechnungsart === 'starr' ? 25 : null;
   const L_ref   = elReglageLrefOvr ?? lrefStarr ?? matEdit?.L_ref ?? (variant?.L_ref ?? mat.L_ref ?? 45);
+  // Quersaite: H bei −20 °C aus dem Datenpaket, Bezug = Spannweite des Feldes (starr)
+  if (qs) return { mat, variant, tbl: null, H_max: elReglageHmaxOvr ?? qs.H_m20, L_ref: elReglageLrefOvr ?? +getActiveSpan().toFixed(3), qs };
   return { mat, variant, tbl: useRaw ? rawTbl : null, H_max, L_ref };
 }
 
@@ -5571,7 +5606,14 @@ function _elReglageBoxAktualisieren() {
   const titel = document.getElementById('el-reglage-title');
   const notiz = document.getElementById('el-reglage-note');
   if (!titel || !notiz) return;
-  const { mat, variant, L_ref } = _reglageBase();
+  const { mat, variant, L_ref, H_max, qs } = _reglageBase();
+  if (qs) {
+    // Quersaite: Bezugswert H bei −20 °C, Bezug = Spannweite; Regulier-Hinweis aus dem Datenpaket
+    const d = qsDaten();
+    titel.innerHTML = `${t('qs.box.titel')}: H(−20 °C) = ${Math.round(H_max).toLocaleString('de-CH')} N  (c = ${fN(L_ref, 2)} m)`;
+    notiz.textContent = [d.regulieren_ab != null ? t('qs.regulieren').replace('{t}', _tGrad(d.regulieren_ab)) : '', d.quelle].filter(Boolean).join(' · ');
+    return;
+  }
   const H10 = _tabelleBeiT(activePresetRef?.H_Ts_ub_table, 10);
   titel.innerHTML = `${t('ui.reglage.bei')} +10 °C: H = ${H10 ? Math.round(H10).toLocaleString('de-CH') : '—'} N  (Lm = ${L_ref} m)`;
   const schl = document.getElementById('el-material-select')?.value + (mat?.H_reglage_variants?.length > 1 ? '_' + elBasiskraftIdx : '');
@@ -5669,8 +5711,9 @@ function _applyReglageOvr() {
     // die Reglagetabellen auf 100 N runden (bei Starr ergeben sich so die Werte
     // einer Starr-Reglagetabelle).
     const temps = [-20,-15,-10,-5,0,5,10,15,20,25,30,35,40];
-    const vals  = temps.map(T => _rundeReglage(_reglageH(mat, H_max, L_ref, T)));
-    activePresetRef = { H_Ts_ub_table: { temps, vals } };
+    const qs = elBerechnungsart === 'quersaite';   // Quersaite: genau (auf 1 N), nicht auf 100 N gerundet
+    const vals  = temps.map(T => qs ? Math.round(_reglageH(mat, H_max, L_ref, T) || 0) : _rundeReglage(_reglageH(mat, H_max, L_ref, T)));
+    activePresetRef = { H_Ts_ub_table: { temps, vals }, ...(qs ? { quersaite: true, L_ref, H_max } : {}) };
     updateH_Ts_ubFromT1();
   }
   _elReglageBoxAktualisieren();   // L_ref kann sich geändert haben (z.B. Berechnungsart)
@@ -6248,11 +6291,11 @@ function annahmenListe() {
   let leiter = opt?.textContent?.trim() || '—';
   if (isEl) {
     const m = MATERIALS[sel?.value]; const v = m?.H_reglage_variants?.[elBasiskraftIdx];
-    if (v?.label && m.H_reglage_variants.length > 1) leiter += ' · ' + v.label;
+    if (v?.label && m.H_reglage_variants.length > 1 && elBerechnungsart !== 'quersaite') leiter += ' · ' + v.label;
   }
   const ausProjekt = !!opt?.dataset?.ausProjekt, eigen = !isEl && String(sel?.value || '').startsWith('custom_');
   add(`${sysName(sysMode)} · ${leiter.replace(/^★\s*/, '')}${ausProjekt ? ` (${t('bd.aus.projekt')})` : eigen ? ` (${t('ann.eigen')})` : ''}`, ausProjekt || eigen ? 'abw' : '');
-  if (isNfl || isEl) add(t(elBerechnungsart === 'starr' ? 'par.ba.starr' : 'par.ba.ausg'), elBerechnungsart === 'starr' ? 'abw' : '');
+  if (isNfl || isEl) add(_baName(), elBerechnungsart !== 'ausgleichend' ? 'abw' : '');
   add(spanMode === 'ruling' ? `Lm = ${fN(c.Lm, 2)} m (${t('ann.felder').replace('{n}', spanCount)})` : `L = ${fN(c.L, 2)} m`);
   if (sysMode !== 'rfl') add(`${t('ann.montage')} T₁ = ${T(c.T1)}`);
   add(`${t('ann.nachweis')} T₂ = ${T(c.T2)}${c.ZL > 0 ? ` · ${t('ann.eis')} ${fN(c.ZL, 0)} N/m` : ''}`);
@@ -6310,6 +6353,8 @@ function berechnen() {
   }
   // Koordinaten LV95: Spannweite und SOK vor dem Einlesen setzen
   _koordAnwenden();
+  // Quersaite: Bezug = Spannweite → H bei T₁ bei jeder Rechnung zur aktuellen Spannweite herleiten
+  _qsMitSpannweite();
   // 3-Punkte-Modus: zuerst FH berechnen und ins tension-Feld schreiben,
   // damit readInputs() den korrekten Wert liest.
   if (mode3pt) {
@@ -8941,6 +8986,7 @@ ${hasAnyProbe ? `
 </div>` : ''}
 
 ${_pdfZugkraftTemperatur()}
+${_pdfQuersaite()}
 
 ${_pdfAbstandsnachweis()}
 
@@ -10719,7 +10765,7 @@ function abschnittOffenesFeld() {
   return abschnitt.masten.length >= 2 && Number.isInteger(abschnitt.offen)
     && abschnitt.offen < abschnittFelderAnzahl() ? abschnitt.offen : null;
 }
-const _abschnittStarr = () => sysMode !== 'rfl' && elBerechnungsart === 'starr';
+const _abschnittStarr = () => sysMode !== 'rfl' && elBerechnungsart !== 'ausgleichend';
 
 // Alle Felder rechnen (ohne die Anzeige zu verändern)
 function abschnittRechnen() {
@@ -11775,7 +11821,7 @@ function modell3d(stuetzpunkte = 100) {
     { name: t('exp.p.hoehen'), typ: 'text', wert: hasSok ? t('exp.p.hoehen.mum') : t('exp.p.hoehen.sok') },
   ];
   if (isNFL || isEl) eig.push({ name: t('par.berechnungsart'), typ: 'text',
-    wert: elBerechnungsart === 'starr' ? t('par.ba.starr') : t('par.ba.ausg') });
+    wert: _baName() });
   if (!isEl) eig.push({ name: t('par.sh'), typ: 'laenge', wert: sh });
   [['mast-num-left', 'exp.p.mast.li'], ['mast-num-right', 'exp.p.mast.re'],
    ['mast-km-left', 'exp.p.km.li'], ['mast-km-right', 'exp.p.km.re']]
@@ -13566,7 +13612,7 @@ function infoSeiteAktualisieren() {
   if (epBox) epBox.innerHTML = `<h2>${t('ep.titel')}</h2><table class="info-tab ep-tab">${epZeilen}</table>`
     + (ep.some(p => p.art) ? `<p class="info-legende">${t('ann.legende')}</p>` : '');
   const anm = document.getElementById('anm-box'); anm?.remove();
-  el.innerHTML = _lastfallTabelle() + zugkraftAbschnitt()
+  el.innerHTML = _lastfallTabelle() + zugkraftAbschnitt() + quersaiteAbschnitt()
     + `<section class="info-abschnitt"><h2>${t('info.kennwerte')}</h2><table class="info-tab">${zeilen.join('')}</table>${deltaLeg}</section>`
     + `<section class="info-abschnitt"><h2>${t('info.hinweise')}</h2><p class="info-text">${hinweise}</p></section>`
     + `<section class="info-abschnitt"><h2>${t('info.handbuch')}</h2><div class="info-links">${links}</div></section>`;
@@ -13590,12 +13636,12 @@ function eingabeparameterListe() {
   const sel = document.getElementById(isEl ? 'el-material-select' : 'preset-select');
   const opt = sel?.selectedOptions?.[0];
   let leiter = (opt?.textContent?.trim() || '—').replace(/^★\s*/, '');
-  if (isEl) { const m = MATERIALS[sel?.value]; const v = m?.H_reglage_variants?.[elBasiskraftIdx]; if (v?.label && m.H_reglage_variants.length > 1) leiter += ' · ' + v.label; }
+  if (isEl) { const m = MATERIALS[sel?.value]; const v = m?.H_reglage_variants?.[elBasiskraftIdx]; if (v?.label && m.H_reglage_variants.length > 1 && elBerechnungsart !== 'quersaite') leiter += ' · ' + v.label; }
   const ausProjekt = !!opt?.dataset?.ausProjekt, eigen = !isEl && String(sel?.value || '').startsWith('custom_');
   add(t('card.system'), sysName(sysMode));
   add(t(isEl ? 'sys.material' : 'sys.kombination'), leiter + (ausProjekt ? ` (${t('bd.aus.projekt')})` : eigen ? ` (${t('ann.eigen')})` : ''), ausProjekt || eigen ? 'abw' : '');
   if (!isEl && c.sh > 0) add(t('par.sh'), `${fN(c.sh, 2)} m`);
-  if (isNfl || isEl) add(t('ep.ba'), t(elBerechnungsart === 'starr' ? 'par.ba.starr' : 'par.ba.ausg'), elBerechnungsart === 'starr' ? 'abw' : '');
+  if (isNfl || isEl) add(t('ep.ba'), _baName(), elBerechnungsart !== 'ausgleichend' ? 'abw' : '');
   if (spanMode === 'ruling') add(t('info.lm'), `${fN(c.Lm, 2)} m (${t('ann.felder').replace('{n}', spanCount)})`);
   else add(t('val.feld.L'), `${fN(c.L, 2)} m`);
   if (sysMode !== 'rfl') add(t('val.feld.T1'), T(c.T1));
@@ -13897,6 +13943,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.6.0', '2026-12-15', ['Einzelleiter: neue Berechnungsart «Quersaite» (in den Optionen einschalten, nur mit Quersaiten-Vorgabe im Datenpaket). Zugkraft ab H bei −20 °C, Bezug = Spannweite; in der Übersicht und im PDF eine Tabelle mit Durchhang und Seilkraft (−20 … +40 °C, 0 °C mit Schnee) und dem Mindest-Leiterabstand; Hinweis, wenn T₁ unter der Regulier-Temperatur liegt. Datenpaket: Blätter «Quersaiten» und «Quersaiten-Abstand». Reglage-Box: bei H von Hand durchgestrichen mit dem Handwert.', 'Conducteur simple : nouveau mode de calcul « Transversal » (à activer dans les options, seulement avec une prescription pour transversaux dans le paquet de données). Effort à partir de H à −20 °C, référence = portée ; dans l’aperçu et le PDF un tableau avec flèche et effort (−20 … +40 °C, 0 °C avec neige) et la distance minimale entre conducteurs ; remarque si T₁ est inférieure à la température de réglage. Paquet de données : feuilles « Quersaiten » et « Quersaiten-Abstand ». Encadré de réglage : barré avec la valeur saisie si H est saisi à la main.', 'Conduttore singolo: nuovo modo di calcolo «Trasversale» (da attivare nelle opzioni, solo con prescrizioni per trasversali nel pacchetto dati). Tiro a partire da H a −20 °C, riferimento = campata; nella panoramica e nel PDF una tabella con freccia e tiro (−20 … +40 °C, 0 °C con neve) e la distanza minima tra conduttori; nota se T₁ è inferiore alla temperatura di regolazione. Pacchetto dati: fogli «Quersaiten» e «Quersaiten-Abstand». Riquadro di regolazione: barrato con il valore inserito se H è inserito a mano.']],
   ['v7.5.2', '2026-12-15', ['Diagramm: Beim Ziehen eines Stützpunkts zeigt der Infotext «h₁ = …» ohne Programmtext; nach dem Absetzen gilt die Höhe als geprüft (Markierung weg). Ein Klick auf das Höhenschild (z. B. «h = 7.00 m») öffnet ein Feld zur direkten Eingabe. Unter M1–M4 steht klein die Stelle «x = … m». Die Montagetemperatur T₁ ist nicht mehr als Startwert markiert (in der Regel +10 °C). Zeichnung: Masslinien an den Messpunkten mit Wert; «SOK ↓» und h₁/h₂ aussen neben dem Stützpunkt bzw. ohne Kreuzung mit dem Leiter. Die Rechnung ist unverändert.', 'Diagramme : en déplaçant un support, l’info « h₁ = … » s’affiche sans code ; une fois posé, la hauteur compte comme vérifiée (marquage supprimé). Un clic sur l’étiquette de hauteur (p. ex. « h = 7.00 m ») ouvre un champ de saisie directe. Sous M1–M4 figure en petit la position « x = … m ». La température de montage T₁ n’est plus marquée comme valeur de départ (en général +10 °C). Dessin : cotes aux points de mesure avec valeur ; « DRS ↓ » et h₁/h₂ à l’extérieur à côté du support ou sans croiser le conducteur. Le calcul est inchangé.', 'Diagramma: trascinando un sostegno, l’info «h₁ = …» appare senza codice; una volta posato, l’altezza conta come verificata (evidenziazione rimossa). Un clic sull’etichetta dell’altezza (p. es. «h = 7.00 m») apre un campo per l’immissione diretta. Sotto M1–M4 compare in piccolo la posizione «x = … m». La temperatura di montaggio T₁ non è più evidenziata come valore iniziale (di regola +10 °C). Disegno: quote ai punti di misura con valore; «PRF ↓» e h₁/h₂ all’esterno accanto al sostegno o senza incrociare il conduttore. Il calcolo è invariato.']],
   ['v7.5.1', '2026-12-10', ['Übersicht: Beim Ein- und Ausschalten des Diagramms «Zugkraft über Temperatur» verschiebt sich die Oberfläche nicht mehr. Das Diagramm zeigt als feine Linie auch den Verlauf mit abgenutztem (bzw. neuem) Fahrdraht; Lastfälle mit Eis sind beschriftet. Die Rechnung ist unverändert.', 'Vue d’ensemble : l’interface ne se décale plus lorsqu’on active ou désactive le diagramme « Traction selon la température ». Le diagramme montre aussi, en trait fin, la courbe avec fil de contact usé (ou neuf) ; les cas de charge avec glace sont annotés. Le calcul est inchangé.', 'Panoramica: l’interfaccia non si sposta più quando si attiva o disattiva il diagramma «Tiro in funzione della temperatura». Il diagramma mostra anche, con una linea sottile, la curva con filo di contatto usurato (o nuovo); i casi di carico con ghiaccio sono etichettati. Il calcolo è invariato.']],
   ['v7.5.0', '2026-12-07', ['N-FL: Hänger-Kontrolle. Bei hohen Temperaturen in kurzen Feldern tragen die Hänger nicht mehr; massgebend ist dann der Zug des unbelasteten Tragseils (H = max(H belastet, H unbelastet)), der Durchhang folgt weiter aus dem Kettenwerk. Wirkt bei T₁, T₂, T₃, allen Lastfällen und der Abstandsprüfung. Hinweis «Hänger entlastet» in Übersicht, Lastfall-Tabelle und PDF. Neues Diagramm «Zugkraft über Temperatur» (Schalter in der Übersicht) mit Lastfällen, T₁ und T₂; im Berechnungs-PDF mit Tabelle −20 … +80 °C. Ist die Zugkraft zu klein für ein gültiges Ergebnis, erscheint eine Meldung statt unsinniger Werte.', 'LC N : contrôle des pendules. À haute température dans les portées courtes, les pendules ne portent plus ; la traction du câble porteur non chargé est alors déterminante (H = max(H chargé, H non chargé)), la flèche découle toujours de la caténaire. S’applique à T₁, T₂, T₃, à tous les cas de charge et à la vérification des distances. Remarque « Pendules déchargés » dans l’aperçu, le tableau des cas de charge et le PDF. Nouveau diagramme « Traction selon la température » (interrupteur dans l’aperçu) avec cas de charge, T₁ et T₂ ; dans le PDF de calcul avec tableau −20 … +80 °C. Si la traction est trop faible pour un résultat valable, un message remplace les valeurs absurdes.', 'LC N: controllo dei pendini. Ad alte temperature nelle campate corte i pendini non portano più; è quindi determinante il tiro della fune portante non caricata (H = max(H caricata, H non caricata)), la freccia risulta sempre dalla catenaria. Vale per T₁, T₂, T₃, tutti i casi di carico e la verifica della distanza. Avviso «Pendini scarichi» nella panoramica, nella tabella dei casi di carico e nel PDF. Nuovo diagramma «Tiro in funzione della temperatura» (interruttore nella panoramica) con casi di carico, T₁ e T₂; nel PDF di calcolo con tabella −20 … +80 °C. Se il tiro è troppo basso per un risultato valido, appare un messaggio invece di valori assurdi.']],
@@ -14557,6 +14604,7 @@ function optionenOeffnen() {
       <button class="modal-close" type="button" onclick="document.getElementById('opt-modal').classList.remove('open')" aria-label="${t('ui.schliessen')}" title="${t('ui.schliessen')}">✕</button></div>
     <h3 class="opt-gruppe">${t('opt.g.eingabe')}</h3>
     ${zeile('startwerte', `<label class="schalter-zeile"><input type="checkbox" role="switch" ${startwerteMarkieren() ? 'checked' : ''} onchange="optionSetzen('startwerte', this.checked ? 'an' : 'aus')" aria-label="${escHtml(t('opt.startwerte'))}"><span class="schalter" aria-hidden="true"></span></label>`, 'opt.startwerte.x')}
+    ${zeile('quersaite', `<label class="schalter-zeile"><input type="checkbox" role="switch" ${qsOptionAn() ? 'checked' : ''} ${qsDaten() ? '' : 'disabled'} onchange="optionSetzen('quersaite', this.checked ? 'an' : 'aus')" aria-label="${escHtml(t('opt.quersaite'))}"><span class="schalter" aria-hidden="true"></span></label>`, qsDaten() ? 'opt.quersaite.x' : 'opt.quersaite.keine')}
     <h3 class="opt-gruppe">${t('opt.g.darstellung')}</h3>
     ${zeile('thema', seg('thema', _themaWahl(), [['auto', 'ui.thema.name.auto'], ['hell', 'ui.thema.name.hell'], ['dunkel', 'ui.thema.name.dunkel']]))}
     ${zeile('lastfaelle', seg('lastfaelle', _lfGrau() ? 'grau' : 'temperatur', [['grau', 'lf.farbe.grau'], ['temperatur', 'lf.farbe.temp']]))}
@@ -14573,7 +14621,8 @@ function optionSetzen(name, wert) {
   else if (name === 'lastfaelle') lfFarbeSetzen(wert);
   else if (name === 'ansicht') _optSetzen('dh_start_ansicht', wert);
   else if (name === 'seiten') _optSetzen('dh_start_seiten', wert);
-  if (name !== 'startwerte') optionenOeffnen();   // Auswahl neu zeichnen (Fenster bleibt offen)
+  else if (name === 'quersaite') { _optSetzen('dh_quersaite', wert); _berechnungsartUI(); }
+  if (name !== 'startwerte' && name !== 'quersaite') optionenOeffnen();   // Auswahl neu zeichnen (Fenster bleibt offen)
 }
 // Optionen › Ansicht beim Start
 (function () {
@@ -14998,3 +15047,93 @@ function _pdfZugkraftTemperatur() {
   <table class="cmp zt-tab"><tr><th>${t('zt.tab.T')}</th><th>${t('zt.tab.bel')}</th><th>${t('zt.tab.ub')}</th><th>${t('zt.tab.haenger')}</th><th>${t('zt.tab.H')}</th></tr>${zeilen}</table>
 </div>`;
 }
+
+
+// ══ Quersaite (Berechnungsart beim Einzelleiter, seit v7.6.0) ══════════════════
+// Freiwilliger Teil «quersaiten» im Datenpaket: Seiltypen mit H bei −20 °C, Lastfälle mit
+// Schnee, Mindest-Leiterabstand je Spannweite. Die Berechnungsart erscheint nur, wenn sie in
+// den Optionen eingeschaltet ist (Entscheid des Nutzers: «nicht so präsent wie die anderen»).
+// Rechnung wie «Starr»: Zustandsgleichung ab H(−20 °C), Bezug = Spannweite des Feldes.
+// Als Funktionen (nicht const): werden schon beim Aufbau der Oberfläche aufgerufen
+function qsDaten() { return betreiberDaten?.quersaiten?.seiltypen?.length ? betreiberDaten.quersaiten : null; }
+function qsSeiltyp(k) { return qsDaten()?.seiltypen.find(s => s.leiter === k) || null; }
+function qsOptionAn() { try { return localStorage.getItem('dh_quersaite') === 'an'; } catch (_) { return false; } }
+
+// Bei jeder Rechnung: H bei T₁ zur aktuellen Spannweite (Handwert und Foto-Wert bleiben)
+function _qsMitSpannweite() {
+  if (sysMode !== 'el' || elBerechnungsart !== 'quersaite' || !activePresetRef?.quersaite) return;
+  const { mat, H_max, L_ref, qs } = _reglageBase();
+  if (!qs || !mat?.E || !mat.AK) return;
+  if (activePresetRef.L_ref === L_ref && activePresetRef.H_max === H_max) return;
+  const temps = activePresetRef.H_Ts_ub_table.temps;
+  activePresetRef = { H_Ts_ub_table: { temps, vals: temps.map(T => Math.round(_reglageH(mat, H_max, L_ref, T) || 0)) }, quersaite: true, L_ref, H_max };
+  updateH_Ts_ubFromT1();
+  _elReglageBoxAktualisieren();
+}
+
+// Linear zwischen den Spannweiten der Tabelle; ausserhalb → null (kein Wert)
+function qsAbstand(leiter, L) {
+  const a = qsDaten()?.abstand, r = a?.[leiter];
+  if (!r || !(L > 0)) return null;
+  const c = a.spannweiten;
+  if (L < c[0] - 1e-9 || L > c[c.length - 1] + 1e-9) return null;
+  for (let i = 0; i < c.length; i++) {
+    if (Math.abs(L - c[i]) < 1e-9) return r[i];
+    if (i < c.length - 1 && L > c[i] && L < c[i + 1]) {
+      if (r[i] == null || r[i + 1] == null) return null;
+      return r[i] + (r[i + 1] - r[i]) * (L - c[i]) / (c[i + 1] - c[i]);
+    }
+  }
+  return null;
+}
+
+// Werte wie in der Quersaiten-Vorgabe: Durchhang und Seilkraft je Temperatur / Schnee-Lastfall,
+// ausgehend von H bei T₁ der laufenden Rechnung (gleich wie Diagramm und Lastfälle).
+function quersaiteWerte() {
+  const c = calcState, d = qsDaten();
+  if (!c || sysMode !== 'el' || elBerechnungsart !== 'quersaite' || !d) return null;
+  const leiter = document.getElementById('el-material-select')?.value;
+  if (!qsSeiltyp(leiter) || !(c.L > 0) || !(c.H_Ts > 0)) return null;
+  const q = c.q_Ts, L = c.L;
+  const fall = (T, schnee, text) => {
+    let H;
+    try { H = solveStateEq(q + schnee, L, c.H_Ts, c.EA, c.alpha, T - c.T1, q); } catch (e) { H = NaN; }
+    const a = H / (q + schnee);
+    const f = H > 0 ? a * (Math.cosh(L / (2 * a)) - 1) : NaN;   // Kettenlinie, Aufhängepunkte gleich hoch
+    return { T, schnee, text, H, f };
+  };
+  const reihen = [fall(-20, 0, ''), fall(0, 0, '')];
+  for (const lf of d.lastfaelle) if (lf.schnee > 0) reihen.push(fall(lf.T, lf.schnee, lf.text));
+  for (const T of [10, 20, 30, 40]) reihen.push(fall(T, 0, ''));
+  const ee = qsAbstand(leiter, L);
+  const abstand = ee == null ? null : { ee, eb: ee + (d.zuschlag_einfach_buendel || 0), bb: ee + (d.zuschlag_buendel_buendel || 0) };
+  return { reihen, abstand, L, T1: c.T1, reg: d.regulieren_ab, quelle: d.quelle, leiter, mitAbstand: !!d.abstand?.[leiter] };
+}
+function _qsFallText(r) {
+  return r.schnee > 0 ? `${_tGrad(r.T)}, ${t('qs.schnee').replace('{s}', fN(r.schnee, 0))}${r.text ? ` (${r.text})` : ''}` : _tGrad(r.T);
+}
+function _qsTabellen(w) {
+  const z = w.reihen.map(r => `<tr><td>${escHtml(_qsFallText(r))}</td><td>${isFinite(r.f) ? fN(r.f * 100, 0) : '—'}</td><td>${isFinite(r.H) ? fN(r.H, 0) : '—'}</td></tr>`).join('');
+  const ab = !w.mitAbstand ? '' : `<table class="info-tab qs-abstand"><thead><tr><th>${t('qs.abstand.titel')}</th><th>a<sub>min</sub> [cm]</th></tr></thead><tbody>
+    ${[['qs.abstand.ee', 'ee'], ['qs.abstand.eb', 'eb'], ['qs.abstand.bb', 'bb']].map(([k, f]) => `<tr><td>${t(k)}</td><td>${w.abstand ? fN(Math.ceil(w.abstand[f] - 1e-9), 0) : '—'}</td></tr>`).join('')}</tbody></table>
+    ${w.abstand ? '' : `<p class="info-legende">${t('qs.abstand.ausser')}</p>`}`;
+  const warn = w.reg != null && w.T1 < w.reg ? `<p class="info-legende qs-warn">${t('qs.warn.t1').replace('{t}', _tGrad(w.reg)).replace('{t1}', _tGrad(w.T1)).replace(/ °C/g, '\u00a0°C')}</p>` : '';
+  return `<table class="info-tab qs-tab"><thead><tr><th>${t('exp3d.lastfall')}</th><th>f [cm]</th><th>H [N]</th></tr></thead><tbody>${z}</tbody></table>
+    <p class="info-legende">${t('qs.legende').replace('{c}', fN(w.L, 2))}${w.reg != null ? ' ' + t('qs.regulieren').replace('{t}', _tGrad(w.reg)) + '.' : ''}</p>${warn}${ab}`;
+}
+// Übersicht (rechts)
+function quersaiteAbschnitt() {
+  const w = quersaiteWerte();
+  if (!w) return '';
+  return `<section class="info-abschnitt qs-abschnitt"><h2>${t('qs.titel')}</h2>${_qsTabellen(w)}</section>`;
+}
+// PDF (Rechengang)
+function _pdfQuersaite() {
+  const w = quersaiteWerte();
+  if (!w) return '';
+  return `
+<!-- ── Quersaite ── -->
+<h2 class="green">${t('qs.titel')}</h2>
+<div class="step qs-pdf">${_qsTabellen(w).replace(/class="info-tab[^"]*"/g, 'class="cmp"').replace(/class="info-legende[^"]*"/g, 'class="sub2"')}</div>`;
+}
+

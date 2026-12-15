@@ -45,7 +45,7 @@ test('Excel-Mappe: Schreiben und Lesen ergibt dieselben Daten', async () => {
   const bytes = xlsxSchreiben(BD.bdZuBlaettern(a));
   assert.equal(bytes[0], 0x50); assert.equal(bytes[1], 0x4B);      // ZIP
   const blaetter = await xlsxLesen(bytes);
-  assert.deepEqual(Object.keys(blaetter), ['Info', 'Einzelleiter', 'Kettenwerke', 'hf']);
+  assert.deepEqual(Object.keys(blaetter), ['Info', 'Einzelleiter', 'Kettenwerke', 'hf', 'Quersaiten', 'Quersaiten-Abstand']);
   const b = BD.bdPruefen(BD.bdAusBlaettern(blaetter), PRUEF);
   assert.deepEqual(b.fehler, []);
   assert.deepEqual(b.daten, a);
@@ -163,4 +163,27 @@ test('Ohne Datenpaket (v7.4): Beispielwerte nur Einzelleiter Cu 95, keine Ketten
   assert.equal(daten.kettenwerke.length, 0);
   // die Testdaten (bis v7.3 eingebaut) bleiben vollständig für die Tests
   assert.equal(TESTDATEN.kettenwerke.length, 4);
+});
+
+test('Quersaiten: freiwilliger Teil — gültig, ohne Quersaiten ebenfalls gültig, Fehler verständlich', () => {
+  const { daten, fehler } = BD.bdPruefen(TESTDATEN, PRUEF);
+  assert.deepEqual(fehler, []);
+  const q = daten.quersaiten;
+  assert.equal(q.seiltypen.length, 3);
+  assert.deepEqual(q.seiltypen[0], { leiter: 'cu95', H_m20: 1200 });
+  assert.deepEqual(q.lastfaelle.map(l => l.schnee), [6, 14]);
+  assert.deepEqual(q.abstand.spannweiten, [5, 10, 20, 40, 60]);
+  // ohne Quersaiten: Paket bleibt gültig, quersaiten = null
+  const ohne = kopie(TESTDATEN); delete ohne.quersaiten;
+  const o = BD.bdPruefen(ohne, PRUEF);
+  assert.deepEqual(o.fehler, []); assert.equal(o.daten.quersaiten, null);
+  // Fehler
+  const roh = kopie(TESTDATEN);
+  roh.quersaiten.seiltypen.push({ leiter: 'unbekannt', H_m20: 1000 }, { leiter: 'cu107', H_m20: '' });
+  roh.quersaiten.abstand.spannweiten = [5, 10, 8, 40, 60];
+  roh.quersaiten.abstand.cu95 = [30, 38];
+  roh.quersaiten.lastfaelle.push({ T: 'x', schnee: 1 });
+  const f = BD.bdPruefen(roh, PRUEF).fehler.join('\n');
+  for (const s of ['«unbekannt» ist unbekannt', 'cu107: H bei −20 °C fehlt', 'aufsteigend', 'cu95: Abstände passen nicht', 'Lastfall 3 ungültig'])
+    assert.ok(f.includes(s), `fehlt: ${s}\n${f}`);
 });

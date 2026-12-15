@@ -1388,8 +1388,12 @@ input.feld-gesperrt { color: var(--muted) !important; cursor: default; backgroun
 }
 .feld-knopf-reset:hover, .feld-knopf-reset:focus-visible { background: var(--warn-s); }
 /* Reglage-Infobox nicht wirksam (H freie Eingabe): ausgegraut + Zusatzzeile */
-.reglage-info-box.inaktiv, .reglage-info-box.inaktiv + .rgl-i { opacity: .38; }
-.rgl-inaktiv { margin-top: .3rem; font-size: var(--fs-xs); color: var(--warn); }
+/* H von Hand (Einzelleiter): Reglage gilt nicht — Box mit gelbem Rand, Angaben durchgestrichen,
+   darunter deutlich der Handwert (vorher nur blass; das ging unter) */
+.reglage-info-box.inaktiv { box-shadow: inset 3px 0 0 var(--warn); opacity: 1; }
+.reglage-info-box.inaktiv .info-title, .reglage-info-box.inaktiv .info-note { text-decoration: line-through; text-decoration-color: var(--warn); color: var(--tertiary); }
+.reglage-info-box.inaktiv + .rgl-i { opacity: .5; }
+.rgl-inaktiv { margin-top: .3rem; font-size: var(--fs-s); font-weight: 600; color: var(--warn); }
 /* Einzelleiter: H von Hand — Rahmen in Warnfarbe wie bei der Foto-Aufnahme */
 .input-wrap.feld-hand { outline: 2px solid var(--warn); outline-offset: -1px; border-radius: var(--r-2); }
 .feld-reglage-hw .sh-knopf { display: block; margin-top: .15rem; text-align: left; }
@@ -2927,3 +2931,7 @@ details.gleitet { overflow: hidden; }
 .zt-legende { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin-top: .35rem; font-size: var(--fs-xs); color: var(--text2); }
 .zt-legende span { display: inline-flex; align-items: center; gap: .3rem; }
 .lf-haenger { margin-left: .15rem; color: var(--warn-text); font-weight: 700; }
+
+/* ══ Quersaite (v7.6.0) ══ */
+.qs-abschnitt .qs-abstand { margin-top: var(--sp-2); }
+.qs-abschnitt .qs-warn { color: var(--warn); font-weight: 600; }
