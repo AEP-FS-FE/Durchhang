@@ -278,6 +278,13 @@ npm run test:sbb                                             # nur lokal: 42 Nod
 6. Releases: Tags `v1.0-stable`, `v4.0`, `vor-verbesserungen-2026-09-26` existieren.
    Tags kann Claude über den Proxy nicht pushen und Zweige nicht löschen — der Nutzer
    macht das auf GitHub (Releases bzw. «Delete branch»).
+10. **Einzelleiter, Feldneigung (offen, Entscheid des Nutzers 15.12.2026: später):** Punkt 3 aus dem Auftrag v7.5 —
+   Wärmedehnung und elastische Dehnung wie im Excel-Tool auf die Feldneigung beziehen (heute waagrechte Spannweite;
+   Abweichung bis 0.8 mm bei Δh/c = 0.05, bis 13.6 mm bei Δh/c = 0.20, V&V-Bericht Kap. 2.4). Vorher am Excel-Rechengang
+   prüfen, welche Grössen korrigiert werden. Ändert die Rechnung → neue Nebenversion und Validierung.
+11. **V&V-Bericht v7.6 (Entscheid 15.12.2026):** Ausgabe 1.2 lokal auf dem PC zusammen mit dem Prüfprotokoll;
+   Berechnungsart «Quersaite» ist **nicht** Gegenstand dieser Freigabe (wie hf_min / hf_max), eigene SBB-Prüfung
+   `tests-sbb/quersaiten.test.js` liegt vor.
 
 ---
 
@@ -336,12 +343,12 @@ npm run test:sbb                                             # nur lokal: 42 Nod
 | v7.5.1 | #90 | Schalter «Zugkraft über Temperatur»: Oberfläche verschiebt sich beim Umschalten nicht mehr (`.schalter-zeile` mit `position: relative`, Fokus ohne Scrollen). Feine Linie für die andere Abnutzung (`_zugkraftAndere`), Lastfälle mit Eis beschriftet (`_zugkraftMarken`). Rechnung unverändert, Validierung 7.5.x gilt weiter |
 | v7.5.2 | #92 | Diagramm: Ziehen-Infotext ohne HTML (h₁/h₂), gezogener Stützpunkt gilt als geprüft; Höhenschild anklickbar mit direkter Eingabe (`view.hoeheFeld`, `hoeheFeldBearbeiten`, mit SOK in m ü. M.); unter M1–M4 «x = … m» (`padB` 70); T₁ nicht mehr in `UNGEPRUEFT_FELDER` (meist +10 °C, Entscheid des Nutzers). Zeichnung: Masslinie am Messpunkt mit Wert (`text.mp-mass-text`, Entscheid des Nutzers, v7-Regel «ohne Text» aufgehoben); `_zeichnungEntflechten` meidet die Leiterkurven (`path.zl-leiter`); «SOK ↓» und h₁/h₂ zuerst aussen (`data-x2`), Höhen mit `data-nah` nur nahe Suche + heller Rand. Rechnung unverändert. |
 | v7.6.0 | #92 | **Neue Nebenversion (neue Berechnungsart → neue Validierung nötig).** Berechnungsart «Quersaite» beim Einzelleiter (`elBerechnungsart = 'quersaite'`, Knopf `#seg-ba-qs`, nur mit Option `dh_quersaite` = «an» und Datenpaket-Teil `quersaiten`, Entscheid des Nutzers: «nicht so präsent»). Rechnung wie Starr: `_reglageBase` liefert H(−20 °C) aus `quersaiten.seiltypen`, L_ref = Spannweite (`_qsMitSpannweite` bei jeder Rechnung), H bei T₁ genau (nicht auf 100 N gerundet). Übersicht/PDF: `quersaiteAbschnitt`/`_pdfQuersaite` (Durchhang Kettenlinie, Seilkraft mit Schnee aus Zustandsgleichung mit Zusatzlast ab H(T₁); Mindest-Leiterabstand linear interpoliert, Zuschläge Bündel). Abschnitt: wie Starr (gleiches H je Feld). Datenpaket: Blätter «Quersaiten», «Quersaiten-Abstand» (`bdPruefen`, `bdZuBlaettern`). SBB-Werte nur im lokalen Paket. Reglage-Box bei H von Hand durchgestrichen + «Gilt nicht – H von Hand: … N». Tests `tests/browser/quersaite.test.js`. |
-| v7.6.1 | – | Betreiberdaten: Teil-Datei nur mit Quersaiten (Excel ohne Blatt «Info» mit «Quersaiten»/«Quersaiten-Abstand», oder JSON mit `quersaiten` ohne `format`) wird nach Rückfrage zum aktiven Paket hinzugefügt (`bdTeilAusBlaettern`, `bdIstTeil`, `_bdTeilErgaenzen`); ohne geladenes Paket Hinweis. Rechnung unverändert (Validierung 7.6 gilt). SBB-Quersaitenprüfung nur lokal: `tests-sbb/quersaiten.test.js` (6 Spannweiten × 3 Seiltypen, 5 bekannte Abweichungen der Unterlage). |
+| v7.6.1 | #93 | Betreiberdaten: Teil-Datei nur mit Quersaiten (Excel ohne Blatt «Info» mit «Quersaiten»/«Quersaiten-Abstand», oder JSON mit `quersaiten` ohne `format`) wird nach Rückfrage zum aktiven Paket hinzugefügt (`bdTeilAusBlaettern`, `bdIstTeil`, `_bdTeilErgaenzen`); ohne geladenes Paket Hinweis. Rechnung unverändert (Validierung 7.6 gilt). SBB-Quersaitenprüfung nur lokal: `tests-sbb/quersaiten.test.js` (6 Spannweiten × 3 Seiltypen, 5 bekannte Abweichungen der Unterlage). |
 
 Issue #20: NIS (später).
 
 ## V&V und Dokumente (Stand v7.5.1, nur lokal in `VV-Dossier/`)
-- Prüfprotokoll je Version: `npm run pruefprotokoll` (für die Bilder/SBB-Tests mit dem aktuellen Paket: `SBB_DATEN=tests-sbb/sbb-daten.json`).
+- Prüfprotokoll je Version (Anleitung für den Nutzer: `uebergabe/PRUEFPROTOKOLL.md`): `npm run pruefprotokoll` (für die Bilder/SBB-Tests mit dem aktuellen Paket: `SBB_DATEN=tests-sbb/sbb-daten.json`).
 - V&V-Bericht (Word, SBB-Vorlage `vergleichsberechnungen/Vorlage SBB Bericht.docx`): `python3 tests-sbb/vv_bericht.py <bilder>`;
   Anleitung «Erste Schritte»: `python3 tests-sbb/anleitung.py <bilder>` (aktuell Version 1.1 für v7.5.1, Entwurf; Version,
   Status und Datum des Dokuments stehen im Skript als `DOK_VERSION`, `DOK_STATUS`, `DOK_GUELTIG`). Bilder und Werte erzeugen die Skripte in
