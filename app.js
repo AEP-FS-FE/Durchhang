@@ -2937,7 +2937,7 @@ async function _bdTeilErgaenzen(teil) {
   if (!akt) { _bdFehlerZeigen([t('bd.teil.ohne')]); return; }
   const ersetzt = !!betreiberDaten?.quersaiten;
   if (!await frageBestaetigung(t(ersetzt ? 'bd.teil.frage.ersetzen' : 'bd.teil.frage').replace('{d}', betreiberdatenText()),
-    { titel: t('bd.titel'), ok: t('bd.teil.ok') })) return;
+    { titel: t('bd.titel'), ok: t(ersetzt ? 'bd.teil.ok.ersetzen' : 'bd.teil.ok') })) return;
   const { daten, fehler } = bdPruefen({ ...akt, quersaiten: teil.quersaiten }, _bdPruefer());
   if (!daten || !daten.quersaiten) { _bdFehlerZeigen(fehler && fehler.length ? fehler : [t('bd.fehler.lesen')]); return; }
   try { localStorage.setItem(BD_SPEICHER, JSON.stringify(daten)); }
