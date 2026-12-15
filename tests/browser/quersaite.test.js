@@ -68,14 +68,15 @@ test('Quersaite: H aus H(−20 °C) und Spannweite, Tabelle, Abstand, Hinweis T�
   // Übersicht: Tabelle mit −20 °C = 1'200 N, Schnee-Lastfälle und Leiterabstand (30/38/55/85 cm bei 5/10/20/40 m → 85 cm)
   const qs = await seite.evaluate(() => { infoSeiteAktualisieren(); return [...document.querySelectorAll('.qs-abschnitt tr')].map(z => [...z.cells].map(c => c.textContent)); });
   assert.deepEqual(qs.find(z => z[0] === '−20 °C')?.[2], "1'200");
-  assert.ok(qs.some(z => /Schnee 6 N\/m \(Schneeklasse A\)/.test(z[0])));
+  assert.ok(qs.some(z => z[0] === '0 °C, Schnee 6 N/m'), 'Schnee-Lastfall ohne Text (Schneeklasse)');
+  assert.ok(!qs.some(z => /Schneeklasse/.test(z[0])));
   assert.ok(qs.some(z => /Schnee 14 N\/m/.test(z[0])));
   assert.deepEqual(qs.find(z => z[0] === 'Einfach / Einfach'), ['Einfach / Einfach', '85']);
   assert.deepEqual(qs.find(z => z[0] === 'Einfach / Bündel'), ['Einfach / Bündel', '95']);
   assert.deepEqual(qs.find(z => z[0] === 'Bündel / Bündel'), ['Bündel / Bündel', '105']);
   // Seilkraft mit Schnee = Zustandsgleichung mit Zusatzlast
   const schnee = await seite.evaluate(() => { const c = calcState; return Math.round(solveStateEq(c.q_Ts + 6, c.L, c.H_Ts, c.EA, c.alpha, 0 - c.T1, c.q_Ts)); });
-  assert.equal(qs.find(z => /Schneeklasse A/.test(z[0]))[2], schnee.toLocaleString('de-CH'));
+  assert.equal(qs.find(z => /Schnee 6 N\/m/.test(z[0]))[2], schnee.toLocaleString('de-CH'));
   // T₁ unter «regulieren ab» (+4 °C) → Hinweis
   await seite.evaluate(() => { const t1 = document.getElementById('temp1'); t1.value = '0'; t1.dispatchEvent(new Event('input', { bubbles: true })); berechnen(); infoSeiteAktualisieren(); });
   assert.match(await seite.locator('.qs-abschnitt .qs-warn').textContent(), /Regulieren erst ab \+4\s°C/);

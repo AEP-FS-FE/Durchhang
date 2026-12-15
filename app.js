@@ -15110,7 +15110,8 @@ function quersaiteWerte() {
   return { reihen, abstand, L, T1: c.T1, reg: d.regulieren_ab, quelle: d.quelle, leiter, mitAbstand: !!d.abstand?.[leiter] };
 }
 function _qsFallText(r) {
-  return r.schnee > 0 ? `${_tGrad(r.T)}, ${t('qs.schnee').replace('{s}', fN(r.schnee, 0))}${r.text ? ` (${r.text})` : ''}` : _tGrad(r.T);
+  // Ohne Text des Lastfalls (z. B. Schneeklasse) — Entscheid des Nutzers: nur Temperatur und Schneelast
+  return r.schnee > 0 ? `${_tGrad(r.T)}, ${t('qs.schnee').replace('{s}', fN(r.schnee, 0))}` : _tGrad(r.T);
 }
 function _qsTabellen(w) {
   const z = w.reihen.map(r => `<tr><td>${escHtml(_qsFallText(r))}</td><td>${isFinite(r.f) ? fN(r.f * 100, 0) : '—'}</td><td>${isFinite(r.H) ? fN(r.H, 0) : '—'}</td></tr>`).join('');
