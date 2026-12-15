@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.5.1';
+const APP_VERSION = 'v7.5.2';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -157,7 +157,7 @@ else _appSymbolEinrichten();
 
 // Canvas-Koordinatensystem — wird bei jedem Zeichnen aktualisiert
 const view = {
-  padL: 52, padR: 50, padT: 28, padB: 58, // Randabstände in CSS-px (rechts Platz für das Mastschild)
+  padL: 52, padR: 50, padT: 28, padB: 70, // Randabstände (unten: M1–M4 mit «x = …» und Achsenbeschriftung) in CSS-px (rechts Platz für das Mastschild)
   cw: 700, ch: 380,                         // CSS-Abmessungen des Canvas
   yHi: 0, scaleX: 1, scaleY: 1,            // Skalierung Realwelt → Canvas-px
   h1x: 0, h1y: 0, h2x: 0, h2y: 0,         // Ankerposition für Treffertest
@@ -6188,7 +6188,9 @@ const VAL_GRENZE = { L: 1000, h1: 200, h2: 200, T1: 200, T2: 200, sh: 20 };
 // geändert noch angetippt und verlassen wurde, ist es markiert. Geladene Projekte
 // gelten als geprüft. Vor dem PDF fragt die App nach, falls noch Felder markiert sind.
 const UNGEPRUEFT_FELDER = {
-  span: ['span', 'lm-display'], h1: ['h1'], h2: ['h2'], temp1: ['temp1'], temp2: ['temp2', 'temp2-slider'],
+  // T₁ (Montage) bewusst nicht: in der Regel +10 °C als mittlere Temperatur, weil die tatsächliche
+  // Montagetemperatur meist nicht bekannt ist (Entscheid des Nutzers)
+  span: ['span', 'lm-display'], h1: ['h1'], h2: ['h2'], temp2: ['temp2', 'temp2-slider'],
   leiter: ['preset-select', 'el-material-select'],
 };
 let _ungeprueft = new Set(Object.keys(UNGEPRUEFT_FELDER));
@@ -7317,6 +7319,7 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     const onRight = align === 'left';
     const bx = onRight ? px + gap : px - boxW - gap;
     const by = py - boxH / 2;
+    if (!_diagrammDruck) (view.hoeheFeld ||= {})[align === 'left' ? 'h1' : 'h2'] = { x: bx, y: by, w: boxW, h: boxH, ax: px, ay: py };
     ctx.fillStyle = DF.box;
     ctx.strokeStyle = DF.boxRand; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.roundRect(bx, by, boxW, boxH, 5); ctx.fill(); ctx.stroke();
@@ -7338,6 +7341,7 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
   const _mkL = _buildMastParts('left');
   const _mkR = _buildMastParts('right');
   view.mastFeld = {};
+  view.hoeheFeld = {};
   ctx.save();
   [[_mkL, cx(0), 'left'], [_mkR, cx(L), 'right']].forEach(([parts, npx, seite]) => {
     const leer = !parts.num && !parts.km;
@@ -7495,6 +7499,15 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
       ctx.beginPath(); ctx.roundRect(lx, ly, lw, lh, 8); ctx.fill();
       ctx.fillStyle = DF.box; ctx.textAlign = 'center';
       ctx.fillText(label, lx + lw / 2, ly + 12);
+      // darunter klein die Stelle «x = … m»; nahe Messpunkte: Text rückt neben den vorherigen
+      ctx.font = `600 10px ${DIAGRAMM_SCHRIFT}`;
+      const xTxt = `x = ${xv.toFixed(2)} m`, xw = ctx.measureText(xTxt).width;
+      let xm = Math.min(Math.max(lx + lw / 2, padL + xw / 2), padL + plotW - xw / 2);
+      const vorX = mLabels.length > 1 ? mLabels[mLabels.length - 2].xr : null;
+      if (vorX != null && xm - xw / 2 < vorX + 6) xm = vorX + 6 + xw / 2;
+      mLabels[mLabels.length - 1].xr = xm + xw / 2;
+      ctx.fillStyle = DF.achse;
+      ctx.fillText(xTxt, xm, ly + lh + 11);
       ctx.textAlign = 'left';
     }
 
@@ -8486,7 +8499,7 @@ function moveDrag(e) {
     tooltip.style.left = (clientX - tooltip.offsetWidth / 2) + 'px';
     tooltip.style.top  = (clientY - 44) + 'px';
     const _isH1    = drag.which === 'h1';
-    const _lbl     = _isH1 ? 'h<sub>1</sub>' : 'h<sub>2</sub>';
+    const _lbl     = _isH1 ? 'h\u2081' : 'h\u2082';   // als Zeichen – textContent zeigt kein HTML
     const _sokSide = _isH1 ? getSokMumLeft() : getSokMumRight();
     // h<sub>1</sub>/h<sub>2</sub> immer in Meter über SOK; SOK-Referenz als Zusatzinfo
     tooltip.textContent = _sokSide !== null
@@ -8498,6 +8511,7 @@ function moveDrag(e) {
 
 function endDrag() {
   if (!drag) return;
+  if (drag.which === 'h1' || drag.which === 'h2') ungeprueftBestaetigen(drag.which);   // im Diagramm gesetzt = geprüft
   const wasProbe = ['probe1','probe2','probe3','probe4'].includes(drag.which);
   const wasH = /^hp[1-4]$/.test(drag.which);
   drag = null;
@@ -13872,6 +13886,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.5.2', '2026-12-15', ['Diagramm: Beim Ziehen eines Stützpunkts zeigt der Infotext «h₁ = …» ohne Programmtext; nach dem Absetzen gilt die Höhe als geprüft (Markierung weg). Ein Klick auf das Höhenschild (z. B. «h = 7.00 m») öffnet ein Feld zur direkten Eingabe. Unter M1–M4 steht klein die Stelle «x = … m». Die Montagetemperatur T₁ ist nicht mehr als Startwert markiert (in der Regel +10 °C). Die Rechnung ist unverändert.', 'Diagramme : en déplaçant un support, l’info « h₁ = … » s’affiche sans code ; une fois posé, la hauteur compte comme vérifiée (marquage supprimé). Un clic sur l’étiquette de hauteur (p. ex. « h = 7.00 m ») ouvre un champ de saisie directe. Sous M1–M4 figure en petit la position « x = … m ». La température de montage T₁ n’est plus marquée comme valeur de départ (en général +10 °C). Le calcul est inchangé.', 'Diagramma: trascinando un sostegno, l’info «h₁ = …» appare senza codice; una volta posato, l’altezza conta come verificata (evidenziazione rimossa). Un clic sull’etichetta dell’altezza (p. es. «h = 7.00 m») apre un campo per l’immissione diretta. Sotto M1–M4 compare in piccolo la posizione «x = … m». La temperatura di montaggio T₁ non è più evidenziata come valore iniziale (di regola +10 °C). Il calcolo è invariato.']],
   ['v7.5.1', '2026-12-10', ['Übersicht: Beim Ein- und Ausschalten des Diagramms «Zugkraft über Temperatur» verschiebt sich die Oberfläche nicht mehr. Das Diagramm zeigt als feine Linie auch den Verlauf mit abgenutztem (bzw. neuem) Fahrdraht; Lastfälle mit Eis sind beschriftet. Die Rechnung ist unverändert.', 'Vue d’ensemble : l’interface ne se décale plus lorsqu’on active ou désactive le diagramme « Traction selon la température ». Le diagramme montre aussi, en trait fin, la courbe avec fil de contact usé (ou neuf) ; les cas de charge avec glace sont annotés. Le calcul est inchangé.', 'Panoramica: l’interfaccia non si sposta più quando si attiva o disattiva il diagramma «Tiro in funzione della temperatura». Il diagramma mostra anche, con una linea sottile, la curva con filo di contatto usurato (o nuovo); i casi di carico con ghiaccio sono etichettati. Il calcolo è invariato.']],
   ['v7.5.0', '2026-12-07', ['N-FL: Hänger-Kontrolle. Bei hohen Temperaturen in kurzen Feldern tragen die Hänger nicht mehr; massgebend ist dann der Zug des unbelasteten Tragseils (H = max(H belastet, H unbelastet)), der Durchhang folgt weiter aus dem Kettenwerk. Wirkt bei T₁, T₂, T₃, allen Lastfällen und der Abstandsprüfung. Hinweis «Hänger entlastet» in Übersicht, Lastfall-Tabelle und PDF. Neues Diagramm «Zugkraft über Temperatur» (Schalter in der Übersicht) mit Lastfällen, T₁ und T₂; im Berechnungs-PDF mit Tabelle −20 … +80 °C. Ist die Zugkraft zu klein für ein gültiges Ergebnis, erscheint eine Meldung statt unsinniger Werte.', 'LC N : contrôle des pendules. À haute température dans les portées courtes, les pendules ne portent plus ; la traction du câble porteur non chargé est alors déterminante (H = max(H chargé, H non chargé)), la flèche découle toujours de la caténaire. S’applique à T₁, T₂, T₃, à tous les cas de charge et à la vérification des distances. Remarque « Pendules déchargés » dans l’aperçu, le tableau des cas de charge et le PDF. Nouveau diagramme « Traction selon la température » (interrupteur dans l’aperçu) avec cas de charge, T₁ et T₂ ; dans le PDF de calcul avec tableau −20 … +80 °C. Si la traction est trop faible pour un résultat valable, un message remplace les valeurs absurdes.', 'LC N: controllo dei pendini. Ad alte temperature nelle campate corte i pendini non portano più; è quindi determinante il tiro della fune portante non caricata (H = max(H caricata, H non caricata)), la freccia risulta sempre dalla catenaria. Vale per T₁, T₂, T₃, tutti i casi di carico e la verifica della distanza. Avviso «Pendini scarichi» nella panoramica, nella tabella dei casi di carico e nel PDF. Nuovo diagramma «Tiro in funzione della temperatura» (interruttore nella panoramica) con casi di carico, T₁ e T₂; nel PDF di calcolo con tabella −20 … +80 °C. Se il tiro è troppo basso per un risultato valido, appare un messaggio invece di valori assurdi.']],
   ['v7.4.2', '2026-11-30', ['Rechtsklick «H-Punkt hier setzen» ohne SOK m ü. M.: Höhe über SOK, Hinweis und Sprung zur SOK-Eingabe; nach der Eingabe setzt die App den H-Punkt an der gewählten Stelle. Fenster «Betreiberdaten»: Einleitung nennt die Regel ohne Datenpaket. Lizenz mit Ziffer «Herausgabe und Verantwortung». Die Validierung gilt für alle 7.4.x (Hinweis erst bei neuer Nebenversion).', 'Clic droit « Placer le point H ici » sans DRS en m s.n.m. : hauteur au-dessus du DRS, remarque et saut vers la saisie du DRS ; après la saisie, l’application place le point H à l’endroit choisi. Fenêtre « Données de l’exploitant » : l’introduction indique la règle sans paquet de données. Licence avec chiffre « Édition et responsabilité ». La validation s’applique à toutes les 7.4.x (remarque seulement à partir d’une nouvelle version secondaire).', 'Clic destro «Posizionare qui il punto H» senza PRF in m s.l.m.: altezza sopra il PRF, avviso e salto all’immissione del PRF; dopo l’immissione l’app posiziona il punto H nel punto scelto. Finestra «Dati del gestore»: l’introduzione indica la regola senza pacchetto dati. Licenza con cifra «Pubblicazione e responsabilità». La validazione vale per tutte le 7.4.x (avviso solo da una nuova versione secondaria).']],
@@ -14137,6 +14152,66 @@ window.addEventListener('resize', () => {
     const s = treffer(p); if (s) { e.preventDefault(); mastFeldBearbeiten(s); }
   }, { capture: true, passive: false });
 })();
+// ── Höhenschild am Stützpunkt (h = … m bzw. … m ü. M.): Klick öffnet die Eingabe der Höhe ──
+// Der Kreis selbst bleibt zum Ziehen; nur das Schild daneben öffnet die Eingabe.
+(function () {
+  const cv = document.getElementById('main-canvas'); if (!cv) return;
+  const treffer = e => {
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    for (const k of ['h1', 'h2']) {
+      const f = view.hoeheFeld?.[k];
+      if (!f || (x - f.ax) ** 2 + (y - f.ay) ** 2 < 12 * 12) continue;   // Kreis: ziehen
+      if (x >= f.x - 2 && x <= f.x + f.w + 2 && y >= f.y - 2 && y <= f.y + f.h + 2) return k;
+    }
+    return null;
+  };
+  cv.addEventListener('mousedown', e => { if (treffer(e)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  cv.addEventListener('click', e => { const k = treffer(e); if (k) { e.stopImmediatePropagation(); e.preventDefault(); hoeheFeldBearbeiten(k); } }, true);
+  cv.parentElement?.addEventListener('mousemove', e => { if (e.target === cv && treffer(e)) cv.style.cursor = 'text'; });
+  cv.addEventListener('touchstart', e => { const p = e.touches?.[0]; if (p && treffer(p)) { e.stopImmediatePropagation(); e.preventDefault(); } }, { capture: true, passive: false });
+  cv.addEventListener('touchend', e => {
+    const p = e.changedTouches?.[0]; if (!p) return;
+    const k = treffer(p); if (k) { e.stopImmediatePropagation(); e.preventDefault(); hoeheFeldBearbeiten(k); }
+  }, { capture: true, passive: false });
+})();
+function hoeheFeldBearbeiten(k) {
+  document.getElementById('mast-feld-edit')?.remove();
+  const cv = document.getElementById('main-canvas'), f = view.hoeheFeld?.[k], feld = document.getElementById(k);
+  if (!cv || !f || !feld) return;
+  const sok = k === 'h1' ? getSokMumLeft() : getSokMumRight();
+  const h = parseFloat(feld.value) || 0;
+  // gleiche Grösse wie im Schild: mit SOK in m ü. M., sonst über SOK
+  const wert = sok !== null ? sok + h : h;
+  const einheit = sok !== null ? t('bp.mum.abbrev') : 'm ' + t('dyn.ueber.sok');
+  const r = cv.getBoundingClientRect();
+  const box = document.createElement('div'); box.id = 'mast-feld-edit'; box.className = 'mast-feld-edit';
+  box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', t('val.feld.' + k));
+  box.innerHTML = `<div class="mfe-titel">${t('val.feld.' + k)}</div>
+    <label>${escHtml(einheit)}<input type="number" class="mfe-h" step="0.01" inputmode="decimal" value="${wert.toFixed(2)}"></label>
+    <div class="mfe-knoepfe"><button type="button" class="rf-btn mfe-ab">${t('rf.abbrechen')}</button><button type="button" class="rf-btn pri mfe-ok">OK</button></div>`;
+  document.body.appendChild(box);
+  const bw = box.offsetWidth, bh = box.offsetHeight;
+  let left = r.left + f.x + f.w / 2 - bw / 2, top = r.top + f.y + f.h + 8;
+  left = Math.max(8, Math.min(left, innerWidth - bw - 8)); if (top + bh > innerHeight - 8) top = r.top + f.y - bh - 8;
+  Object.assign(box.style, { left: left + 'px', top: top + 'px' });
+  const zu = () => { box.remove(); document.removeEventListener('pointerdown', aussen, true); };
+  const ok = () => {
+    const v = parseFloat(String(box.querySelector('.mfe-h').value).replace(',', '.'));
+    if (Number.isFinite(v)) {
+      feld.value = (sok !== null ? v - sok : v).toFixed(2);
+      feld.dispatchEvent(new Event('input', { bubbles: true })); feld.dispatchEvent(new Event('change', { bubbles: true }));
+      ungeprueftBestaetigen(k);
+    }
+    zu(); if (typeof berechnen === 'function') berechnen();
+  };
+  const aussen = e => { if (!box.contains(e.target)) zu(); };
+  setTimeout(() => document.addEventListener('pointerdown', aussen, true), 0);
+  box.querySelector('.mfe-ok').addEventListener('click', ok);
+  box.querySelector('.mfe-ab').addEventListener('click', zu);
+  box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } else if (e.key === 'Escape') { e.preventDefault(); zu(); } });
+  const inp = box.querySelector('.mfe-h'); inp.focus(); inp.select();
+}
+
 function mastFeldBearbeiten(seite) {
   document.getElementById('mast-feld-edit')?.remove();
   const cv = document.getElementById('main-canvas'), f = view.mastFeld?.[seite]; if (!cv || !f) return;

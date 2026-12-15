@@ -53,7 +53,8 @@ test('B: Vorgabewerte markiert, bis sie angetippt oder geändert werden; Projekt
   const { seite, fehler, kontext } = await appOeffnen(browser, url);
   const markiert = () => seite.evaluate(() => ({ n: document.querySelectorAll('.ungeprueft').length, hw: !!document.getElementById('ungeprueft-hw').getClientRects().length, namen: ungeprueftNamen() }));
   let m = await markiert();
-  assert.equal(m.n, 6, 'Spannweite, h1, h2, T1, T2, Kettenwerk');
+  assert.equal(m.n, 5, 'Spannweite, h1, h2, T2, Kettenwerk — T1 (Montage, meist +10 °C) bewusst nicht');
+  assert.equal(await seite.evaluate(() => !!document.getElementById('temp1').closest('.ungeprueft')), false, 'T1 nicht markiert');
   assert.equal(m.hw, true);
   // Antippen und verlassen = bestätigt
   await seite.focus('#span'); await seite.focus('#h1');
@@ -180,7 +181,7 @@ test('Handbuch: eigener Knopf in der Kopfzeile; Abbildungen aus der App, nicht b
     assert.equal(r.inert, true);
     assert.equal(r.bild, true, 'Diagramm als Bild');
     assert.equal(r.breit, true, 'Abbildung passt in die Breite');
-    assert.equal(r.markiert, 6, 'Kopien zählen nicht als Vorgabefelder');
+    assert.equal(r.markiert, 5, 'Kopien zählen nicht als Vorgabefelder (5: ohne T1 seit v7.5.2)');
     assert.match(r.text, /^Abbildung: /);
     await seite.evaluate(() => setLang('fr')); await seite.waitForTimeout(100);
     assert.match(await seite.evaluate(() => [...document.querySelectorAll('#hb-text figure.hb-abb figcaption')].find(f => f.getClientRects().length).textContent), /^Illustration : /);

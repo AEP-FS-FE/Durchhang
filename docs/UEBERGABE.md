@@ -334,6 +334,7 @@ npm run test:sbb                                             # nur lokal: 42 Nod
 | v7.4.2 | #85 | H-Punkt ohne SOK (Sprung zur SOK, Setzen nach der Eingabe); Lizenz «Herausgabe und Verantwortung»; Validierung gilt je Haupt-/Nebenversion (7.4.x) |
 | v7.5.0 | #89 | Hänger-Kontrolle N-FL (Variante A), Hinweis «Hänger entlastet», Diagramm «Zugkraft über Temperatur», PDF-Tabelle −20 … +80 °C, Notbremse mit Meldung. Neue Nebenversion → neue Validierung |
 | v7.5.1 | #90 | Schalter «Zugkraft über Temperatur»: Oberfläche verschiebt sich beim Umschalten nicht mehr (`.schalter-zeile` mit `position: relative`, Fokus ohne Scrollen). Feine Linie für die andere Abnutzung (`_zugkraftAndere`), Lastfälle mit Eis beschriftet (`_zugkraftMarken`). Rechnung unverändert, Validierung 7.5.x gilt weiter |
+| v7.5.2 | – | Diagramm: Ziehen-Infotext ohne HTML (h₁/h₂), gezogener Stützpunkt gilt als geprüft; Höhenschild anklickbar mit direkter Eingabe (`view.hoeheFeld`, `hoeheFeldBearbeiten`, mit SOK in m ü. M.); unter M1–M4 «x = … m» (`padB` 70); T₁ nicht mehr in `UNGEPRUEFT_FELDER` (meist +10 °C, Entscheid des Nutzers). Rechnung unverändert. |
 
 Issue #20: NIS (später).
 
