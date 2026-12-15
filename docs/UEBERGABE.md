@@ -341,7 +341,7 @@ npm run test:sbb                                             # nur lokal: 42 Nod
 Issue #20: NIS (später).
 
 ## V&V und Dokumente (Stand v7.5.1, nur lokal in `VV-Dossier/`)
-- Prüfprotokoll je Version: `npm run pruefprotokoll` (für die Bilder/SBB-Tests mit dem aktuellen Paket: `SBB_DATEN=tests-sbb/sbb-daten.json`).
+- Prüfprotokoll je Version (Anleitung für den Nutzer: `uebergabe/PRUEFPROTOKOLL.md`): `npm run pruefprotokoll` (für die Bilder/SBB-Tests mit dem aktuellen Paket: `SBB_DATEN=tests-sbb/sbb-daten.json`).
 - V&V-Bericht (Word, SBB-Vorlage `vergleichsberechnungen/Vorlage SBB Bericht.docx`): `python3 tests-sbb/vv_bericht.py <bilder>`;
   Anleitung «Erste Schritte»: `python3 tests-sbb/anleitung.py <bilder>` (aktuell Version 1.1 für v7.5.1, Entwurf; Version,
   Status und Datum des Dokuments stehen im Skript als `DOK_VERSION`, `DOK_STATUS`, `DOK_GUELTIG`). Bilder und Werte erzeugen die Skripte in

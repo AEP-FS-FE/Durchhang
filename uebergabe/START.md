@@ -47,6 +47,8 @@ bash uebergabe/abgleich.sh --einrichten  # dasselbe + Prüfwerkzeuge einrichten 
 
 Das Skript hält an, wenn lokal noch nicht gesicherte Änderungen an Programmdateien vorliegen.
 
+Prüfprotokoll für eine neue Version (Validierung): Anleitung in `uebergabe/PRUEFPROTOKOLL.md`.
+
 ---
 
 ## 3. Erste Nachricht im neuen Chat (einfach einfügen)
