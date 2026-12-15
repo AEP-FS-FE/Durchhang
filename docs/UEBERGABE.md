@@ -278,6 +278,13 @@ npm run test:sbb                                             # nur lokal: 42 Nod
 6. Releases: Tags `v1.0-stable`, `v4.0`, `vor-verbesserungen-2026-09-26` existieren.
    Tags kann Claude über den Proxy nicht pushen und Zweige nicht löschen — der Nutzer
    macht das auf GitHub (Releases bzw. «Delete branch»).
+10. **Einzelleiter, Feldneigung (offen, Entscheid des Nutzers 15.12.2026: später):** Punkt 3 aus dem Auftrag v7.5 —
+   Wärmedehnung und elastische Dehnung wie im Excel-Tool auf die Feldneigung beziehen (heute waagrechte Spannweite;
+   Abweichung bis 0.8 mm bei Δh/c = 0.05, bis 13.6 mm bei Δh/c = 0.20, V&V-Bericht Kap. 2.4). Vorher am Excel-Rechengang
+   prüfen, welche Grössen korrigiert werden. Ändert die Rechnung → neue Nebenversion und Validierung.
+11. **V&V-Bericht v7.6 (Entscheid 15.12.2026):** Ausgabe 1.2 lokal auf dem PC zusammen mit dem Prüfprotokoll;
+   Berechnungsart «Quersaite» ist **nicht** Gegenstand dieser Freigabe (wie hf_min / hf_max), eigene SBB-Prüfung
+   `tests-sbb/quersaiten.test.js` liegt vor.
 
 ---
 
