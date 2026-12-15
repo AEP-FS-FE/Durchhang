@@ -187,3 +187,27 @@ test('Quersaiten: freiwilliger Teil — gültig, ohne Quersaiten ebenfalls gült
   for (const s of ['«unbekannt» ist unbekannt', 'cu107: H bei −20 °C fehlt', 'aufsteigend', 'cu95: Abstände passen nicht', 'Lastfall 3 ungültig'])
     assert.ok(f.includes(s), `fehlt: ${s}\n${f}`);
 });
+
+test('Quersaiten als eigene Datei (v7.6.1): Excel nur mit Quersaiten-Blättern und JSON nur mit «quersaiten» werden als Teil erkannt', async () => {
+  const { daten } = BD.bdPruefen(TESTDATEN, PRUEF);
+  const alle = BD.bdZuBlaettern(daten);
+  const nurQs = { Quersaiten: alle.Quersaiten, 'Quersaiten-Abstand': alle['Quersaiten-Abstand'] };
+  const b = await xlsxLesen(xlsxSchreiben(nurQs));
+  const teil = BD.bdTeilAusBlaettern(b);
+  assert.ok(teil, 'Teil erkannt');
+  assert.deepEqual(teil.quersaiten.abstand, daten.quersaiten.abstand);
+  assert.deepEqual(teil.quersaiten.seiltypen, daten.quersaiten.seiltypen);
+  // Ganze Mappe ist kein Teil; Mappe ohne Quersaiten auch nicht
+  assert.equal(BD.bdTeilAusBlaettern(alle), null);
+  assert.equal(BD.bdTeilAusBlaettern({ Einzelleiter: alle.Einzelleiter }), null);
+  assert.throws(() => BD.bdAusBlaettern(nurQs), /Blatt fehlt/);
+  // JSON
+  assert.equal(BD.bdIstTeil({ quersaiten: daten.quersaiten }), true);
+  assert.equal(BD.bdIstTeil(daten), false, 'ganzes Paket (mit «format») ist kein Teil');
+  assert.equal(BD.bdIstTeil({ titel: 'x' }), false);
+  // Ergänztes Paket ist gültig und enthält die Quersaiten
+  const ohne = JSON.parse(JSON.stringify(daten)); delete ohne.quersaiten;
+  const r = BD.bdPruefen({ ...ohne, quersaiten: teil.quersaiten }, PRUEF);
+  assert.deepEqual(r.fehler, []);
+  assert.deepEqual(r.daten.quersaiten.abstand, daten.quersaiten.abstand);
+});

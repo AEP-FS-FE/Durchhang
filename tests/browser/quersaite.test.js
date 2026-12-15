@@ -116,3 +116,41 @@ test('Quersaite: H von Hand bleibt bei Spannweitenänderung; Reglage-Box durchge
   assert.deepEqual(fehler, []);
   await kontext.close();
 });
+
+test('Quersaiten als eigene Datei laden: wird nach Rückfrage zum aktiven Datenpaket hinzugefügt (v7.6.1)', async () => {
+  const BD = require('../../betreiberdaten.js');
+  const { xlsxSchreiben } = require('../../xlsx.js');
+  const ohne = JSON.parse(JSON.stringify(TESTDATEN)); delete ohne.quersaiten;
+  const { seite, fehler, kontext } = await appOeffnen(browser, url, { daten: ohne });
+  assert.equal(await seite.evaluate(() => !!betreiberDaten.quersaiten), false);
+  const vorher = await seite.evaluate(() => ({ kw: betreiberDaten.kettenwerke.length, titel: betreiberDaten.titel }));
+  const alle = BD.bdZuBlaettern(BD.bdPruefen(TESTDATEN, { leiter: () => true, kombination: () => true }).daten);
+  const xlsx = Buffer.from(xlsxSchreiben({ Quersaiten: alle.Quersaiten, 'Quersaiten-Abstand': alle['Quersaiten-Abstand'] }));
+  await seite.evaluate(() => openBetreiberdaten());
+  await seite.setInputFiles('#bd-datei', { name: 'quersaiten.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: xlsx });
+  await seite.waitForSelector('#rf-ok', { state: 'visible' });
+  assert.match(await seite.locator('#rf-text').textContent(), /nur die Quersaiten/);
+  await seite.click('#rf-ok');
+  await seite.waitForFunction(() => !!betreiberDaten.quersaiten);
+  const nachher = await seite.evaluate(() => ({ kw: betreiberDaten.kettenwerke.length, titel: betreiberDaten.titel,
+    st: betreiberDaten.quersaiten.seiltypen.length, gespeichert: !!JSON.parse(localStorage.getItem('dh_betreiberdaten')).quersaiten }));
+  assert.deepEqual({ kw: nachher.kw, titel: nachher.titel }, vorher, 'Rest des Pakets unverändert');
+  assert.equal(nachher.st, 3);
+  assert.equal(nachher.gespeichert, true, 'im Gerät gespeichert');
+  // Option lässt sich jetzt einschalten
+  await seite.evaluate(() => optionenOeffnen());
+  assert.equal(await seite.locator('#opt-modal input[aria-label="Berechnungsart «Quersaite»"]').isDisabled(), false);
+  assert.deepEqual(fehler, []);
+  await kontext.close();
+});
+
+test('Quersaiten als eigene Datei ohne geladenes Datenpaket: verständlicher Hinweis, nichts geändert', async () => {
+  const { seite, fehler, kontext } = await appOeffnen(browser, url, { daten: false });
+  await seite.evaluate(() => openBetreiberdaten());
+  await seite.setInputFiles('#bd-datei', { name: 'quersaiten.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ quersaiten: TESTDATEN.quersaiten })) });
+  await seite.waitForFunction(() => /vollständiges Datenpaket/.test(document.getElementById('bd-fehler')?.textContent || ''));
+  assert.equal(await seite.evaluate(() => !!betreiberDaten.quersaiten), false);
+  assert.deepEqual(fehler, []);
+  await kontext.close();
+});
