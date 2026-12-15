@@ -18,6 +18,11 @@
  *                     normal: { H_Ts, quelle, werte_ub[13] | null },
  *                     starr?: { H_Ts, quelle, werte_ub[13] } }],
  *     hf: { … siehe HF_SCHLUESSEL },
+ *     quersaiten?: { quelle, regulieren_ab, zuschlag_einfach_buendel, zuschlag_buendel_buendel,   (freiwillig:
+ *                    lastfaelle: [{ T, schnee, text }],                  Schaltposten-Quersaiten, in der App
+ *                    seiltypen: [{ leiter, H_m20 }],                     erst über «Optionen» sichtbar;
+ *                    abstand: { spannweiten: [m], <leiter>: [cm] } },   Abstand = min. Leiterabstand
+ *                                                                        Einfach/Einfach je Spannweite)
  *     validierung?: { dokument, stand: 'JJJJ-MM-TT', app_version: 'vX.Y.Z', ergebnis, ablage,
  *                     pruefungen: [{ datum, text }] } }       (freiwillig: Verweis auf das
  *                                                               V&V-Dossier, das separat abgelegt ist)
@@ -131,7 +136,7 @@ function bdPruefen(roh, pruef = {}) {
     titel: _bdText(roh.titel) || 'Betreiberdaten',
     betreiber: _bdText(roh.betreiber), stand: _bdText(roh.stand), beispiel: roh.beispiel === true,
     quellen: {}, einzelleiter: { vorgabe_N: null, leiter: {} }, kettenwerke: [], hf: {},
-    validierung: null,
+    quersaiten: null, validierung: null,
   };
   if (d.stand && !/^\d{4}-\d{2}-\d{2}$/.test(d.stand)) fehler.push('Stand: Datum als JJJJ-MM-TT angeben.');
   for (const k of ['reglage', 'starr', 'spannweite', 'hf']) d.quellen[k] = _bdText(roh.quellen?.[k]);
@@ -192,6 +197,40 @@ function bdPruefen(roh, pruef = {}) {
     const w = _bdZahl(f ? roh.hf?.[g]?.[f] : roh.hf?.[g]);
     if (w == null) { fehler.push(`hf: Wert ${g}${f ? '.' + f : ''} fehlt.`); continue; }
     if (f) (d.hf[g] = d.hf[g] || {})[f] = w; else d.hf[g] = w;
+  }
+  // Quersaiten (freiwillig): Schaltposten-Quersaiten — starr, Bezug = Spannweite
+  const q = roh.quersaiten;
+  if (q && typeof q === 'object' && (Array.isArray(q.seiltypen) && q.seiltypen.length)) {
+    const wo = 'Quersaiten';
+    const qs = { quelle: _bdText(q.quelle), regulieren_ab: _bdLeer(q.regulieren_ab) ? null : _bdZahl(q.regulieren_ab),
+      zuschlag_einfach_buendel: _bdZahl(q.zuschlag_einfach_buendel) ?? 0, zuschlag_buendel_buendel: _bdZahl(q.zuschlag_buendel_buendel) ?? 0,
+      lastfaelle: [], seiltypen: [], abstand: null };
+    if (!_bdLeer(q.regulieren_ab) && qs.regulieren_ab == null) fehler.push(`${wo}: «regulieren ab» ungültig.`);
+    for (const [i, lf] of (Array.isArray(q.lastfaelle) ? q.lastfaelle : []).entries()) {
+      const T = _bdZahl(lf?.T), schnee = _bdZahl(lf?.schnee) ?? 0;
+      if (T == null || !(schnee >= 0)) { fehler.push(`${wo}: Lastfall ${i + 1} ungültig (T, Schnee).`); continue; }
+      qs.lastfaelle.push({ T, schnee, text: _bdText(lf.text) });
+    }
+    for (const st of q.seiltypen) {
+      const k = _bdText(st?.leiter), H = _bdZahl(st?.H_m20);
+      if (pruef.leiter && !pruef.leiter(k)) { fehler.push(`${wo}: Leiter «${k}» ist unbekannt.`); continue; }
+      if (!(H > 0)) { fehler.push(`${wo} ${k}: H bei −20 °C fehlt.`); continue; }
+      qs.seiltypen.push({ leiter: k, H_m20: H });
+    }
+    const a = q.abstand;
+    if (a && Array.isArray(a.spannweiten) && a.spannweiten.length) {
+      const c = a.spannweiten.map(_bdZahl);
+      if (c.some(x => !(x > 0)) || c.some((x, i) => i && x <= c[i - 1])) fehler.push(`${wo}: Spannweiten der Abstandstabelle aufsteigend angeben.`);
+      const ab = { spannweiten: c };
+      for (const st of qs.seiltypen) {
+        const r = Array.isArray(a[st.leiter]) ? a[st.leiter].map(x => (_bdLeer(x) ? null : _bdZahl(x))) : null;
+        if (!r) continue;
+        if (r.length !== c.length || r.some(x => x != null && !(x > 0))) { fehler.push(`${wo} ${st.leiter}: Abstände passen nicht zu den Spannweiten.`); continue; }
+        ab[st.leiter] = r;
+      }
+      qs.abstand = ab;
+    }
+    d.quersaiten = qs;
   }
   // Validierung (freiwillig): Verweis auf das V&V-Dossier
   const v = roh.validierung;
@@ -292,6 +331,18 @@ function bdZuBlaettern(d) {
   const hf = [['Parameter', 'Wert', 'Beschreibung'],
     ...HF_SCHLUESSEL.map(([g, f, b]) => [f ? `${g}.${f}` : g, f ? d.hf[g][f] : d.hf[g], b])];
   const bl = { Info: info, Einzelleiter: el, Kettenwerke: kw, hf };
+  if (d.quersaiten) {
+    const q = d.quersaiten;
+    bl.Quersaiten = [['Feld', 'Wert', 'Wert 2', 'Text'], ['Quelle', q.quelle, '', ''], ['Regulieren ab [°C]', q.regulieren_ab ?? '', '', ''],
+      ['Zuschlag Einfach/Bündel [cm]', q.zuschlag_einfach_buendel, '', ''], ['Zuschlag Bündel/Bündel [cm]', q.zuschlag_buendel_buendel, '', ''],
+      ...q.lastfaelle.map(l => ['Lastfall (T [°C], Schnee [N/m])', l.T, l.schnee, l.text]),
+      ...q.seiltypen.map(st => ['Seiltyp (Leiter, H bei −20 °C [N])', st.leiter, st.H_m20, ''])];
+    if (q.abstand) {
+      const lt = q.seiltypen.map(st => st.leiter).filter(k => q.abstand[k]);
+      bl['Quersaiten-Abstand'] = [['Spannweite [m]', ...lt],
+        ...q.abstand.spannweiten.map((c, i) => [c, ...lt.map(k => q.abstand[k][i] ?? '')])];
+    }
+  }
   if (d.validierung) {
     const v = d.validierung;
     bl.Validierung = [['Feld', 'Wert', 'Datum'], ['Dokument', v.dokument, ''], ['Stand (JJJJ-MM-TT)', v.stand, ''],
@@ -348,6 +399,29 @@ function bdAusBlaettern(b) {
   for (const z of zeilen(b.hf)) {
     const [g, f] = _bdText(z[0]).split('.');
     if (f) (roh.hf[g] = roh.hf[g] || {})[f] = z[1]; else roh.hf[g] = z[1];
+  }
+  // Quersaiten (freiwillige Blätter «Quersaiten» und «Quersaiten-Abstand»)
+  if (b.Quersaiten) {
+    const q = roh.quersaiten = { lastfaelle: [], seiltypen: [] };
+    for (const z of zeilen(b.Quersaiten)) {
+      const n = _bdText(z[0]);
+      if (n === 'Quelle') q.quelle = z[1];
+      else if (n.startsWith('Regulieren ab')) q.regulieren_ab = z[1];
+      else if (n.startsWith('Zuschlag Einfach/Bündel')) q.zuschlag_einfach_buendel = z[1];
+      else if (n.startsWith('Zuschlag Bündel/Bündel')) q.zuschlag_buendel_buendel = z[1];
+      else if (n.startsWith('Lastfall')) q.lastfaelle.push({ T: z[1], schnee: z[2], text: z[3] });
+      else if (n.startsWith('Seiltyp')) q.seiltypen.push({ leiter: _bdText(z[1]), H_m20: z[2] });
+    }
+    const ab = b['Quersaiten-Abstand'];
+    if (ab && ab[0]) {
+      const kopf = ab[0].map(_bdText);
+      q.abstand = { spannweiten: [] };
+      kopf.slice(1).forEach(k => { if (k) q.abstand[k] = []; });
+      for (const z of zeilen(ab)) {
+        q.abstand.spannweiten.push(z[0]);
+        kopf.slice(1).forEach((k, i) => { if (k) q.abstand[k].push(z[i + 1]); });
+      }
+    }
   }
   // Validierung (freiwilliges Blatt)
   if (b.Validierung) {

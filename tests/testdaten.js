@@ -469,6 +469,28 @@ const TESTDATEN = {
     "anhub": 80,
     "schwingung_oben_faktor": 0.8,
     "t_hinweis": 60
+  },
+  // Quersaiten: neutrale, frei gewählte Werte (keine Vorgabe eines Betreibers)
+  "quersaiten": {
+    "quelle": "Beispiel Quersaiten",
+    "regulieren_ab": 4,
+    "zuschlag_einfach_buendel": 10,
+    "zuschlag_buendel_buendel": 20,
+    "lastfaelle": [
+      { "T": 0, "schnee": 6, "text": "Schneeklasse A" },
+      { "T": 0, "schnee": 14, "text": "Schneeklasse B" }
+    ],
+    "seiltypen": [
+      { "leiter": "cu95", "H_m20": 1200 },
+      { "leiter": "cu150", "H_m20": 1900 },
+      { "leiter": "aldrey300", "H_m20": 1400 }
+    ],
+    "abstand": {
+      "spannweiten": [5, 10, 20, 40, 60],
+      "cu95": [30, 38, 55, 85, 120],
+      "cu150": [30, 38, 55, 85, 120],
+      "aldrey300": [32, 40, 57, 88, 118]
+    }
   }
 };
 module.exports = { TESTDATEN };

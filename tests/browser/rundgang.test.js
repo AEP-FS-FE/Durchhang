@@ -1982,3 +1982,42 @@ test('Lastfälle-Tabelle: H = Zugkraft im Tragseil wie im Ergebnis (N-FL, nicht 
   assert.deepEqual(fehler, []);
   await kontext.close();
 });
+
+test('Diagramm: Stützpunkt ziehen ohne Programmtext, danach geprüft; Höhenschild anklicken und Zahl eingeben; M1 mit «x = …»', async () => {
+  const { seite, fehler, kontext } = await appOeffnen(browser, url);
+  const cv = seite.locator('#main-canvas'), box = await cv.boundingBox();
+  // Messpunkt setzen und Beschriftungen auf der Zeichenfläche mitschreiben
+  const texte = await seite.evaluate(() => {
+    const e = document.getElementById('probe-x1'); e.value = '19.5'; e.dispatchEvent(new Event('input', { bubbles: true }));
+    const aus = [], ctx = document.getElementById('main-canvas').getContext('2d'), orig = ctx.fillText;
+    ctx.fillText = function (t, ...a) { aus.push(String(t)); return orig.call(this, t, ...a); };
+    berechnen(); ctx.fillText = orig; return aus;
+  });
+  assert.ok(texte.includes('M1') && texte.includes('x = 19.50 m'), 'M1 mit «x = 19.50 m» darunter');
+  // Linken Stützpunkt ziehen
+  const a = await seite.evaluate(() => [view.h1x, view.h1y]);
+  await seite.mouse.move(box.x + a[0], box.y + a[1]); await seite.mouse.down();
+  await seite.mouse.move(box.x + a[0], box.y + a[1] - 30, { steps: 5 });
+  const tip = await seite.evaluate(() => document.getElementById('drag-tooltip').innerText);
+  await seite.mouse.up();
+  assert.doesNotMatch(tip, /<|sub>/, `Infotext ohne Programmtext: ${tip}`);
+  assert.match(tip, /^h₁ = \d+\.\d\d m/);
+  assert.equal(await seite.evaluate(() => _ungeprueft.has('h1') || !!document.getElementById('h1').closest('.ungeprueft')), false, 'h1 nach dem Absetzen nicht mehr markiert');
+  // Höhenschild rechts anklicken → Eingabe → übernehmen
+  const f = await seite.evaluate(() => view.hoeheFeld.h2);
+  await seite.mouse.click(box.x + f.x + f.w / 2, box.y + f.y + f.h / 2);
+  const ed = await seite.evaluate(() => { const e = document.getElementById('mast-feld-edit'); return e && { wert: e.querySelector('input').value, fokus: document.activeElement === e.querySelector('input') }; });
+  assert.deepEqual(ed, { wert: '7.00', fokus: true }, 'Klick aufs Höhenschild öffnet die Eingabe');
+  await seite.keyboard.press('Control+A'); await seite.keyboard.type('7.40'); await seite.keyboard.press('Enter');
+  const r = await seite.evaluate(() => ({ h2: document.getElementById('h2').value, markiert: _ungeprueft.has('h2'), zu: !document.getElementById('mast-feld-edit') }));
+  assert.deepEqual(r, { h2: '7.40', markiert: false, zu: true });
+  // mit SOK: Eingabe in m ü. M.
+  await seite.evaluate(() => { for (const [id, v] of [['sok-mum-left', '500'], ['sok-mum-right', '500']]) { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } berechnen(); });
+  const f2 = await seite.evaluate(() => view.hoeheFeld.h2);
+  await seite.mouse.click(box.x + f2.x + f2.w / 2, box.y + f2.y + f2.h / 2);
+  assert.equal(await seite.evaluate(() => document.querySelector('#mast-feld-edit input').value), '507.40');
+  await seite.keyboard.press('Control+A'); await seite.keyboard.type('507.10'); await seite.keyboard.press('Enter');
+  assert.equal(await seite.evaluate(() => document.getElementById('h2').value), '7.10');
+  assert.deepEqual(fehler, []);
+  await kontext.close();
+});
