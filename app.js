@@ -6953,6 +6953,15 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
   // Undurchsichtiger Hintergrund (v7.6.2): Bildschirm wie die Karte, PDF weiss
   ctx.fillStyle = _diagrammDruck ? '#ffffff' : (getComputedStyle(canvas).backgroundColor || '#ffffff');
   ctx.fillRect(0, 0, CW, CH);
+  // Gerade Linien scharf (v7.6.2): Waagrechte und senkrechte Linien werden auf ganze Bildpunkte gelegt
+  // und ihre Strichbreite auf ganze Bildpunkte gerundet — sonst verteilt der Browser einen 1-px-Strich
+  // auf zwei halb helle Bildpunkte und er wirkt unscharf. Im PDF (3-fach gezeichnet) unverändert.
+  const _lw = w => _diagrammDruck ? w : Math.max(1, Math.round(w * dpr)) / dpr;
+  const _px = (v, w = 1) => {
+    if (_diagrammDruck) return v;
+    const d = Math.max(1, Math.round(w * dpr)), o = d % 2 ? 0.5 : 0;
+    return (Math.round(v * dpr - o) + o) / dpr;
+  };
 
   const catY  = (x, c) => kettenY(c, x);
   // Zeichenkoordinate (m ü. M. wenn SOK gesetzt)
@@ -7037,9 +7046,9 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
   }
 
   // ── Grid ──
-  ctx.strokeStyle = DF.raster; ctx.lineWidth = 1;
+  ctx.strokeStyle = DF.raster; ctx.lineWidth = _lw(1);
   for (let i = 0; i <= 6; i++) {
-    const gx = padL + (i / 6) * plotW;
+    const gx = _px(padL + (i / 6) * plotW);
     ctx.beginPath(); ctx.moveTo(gx, padT); ctx.lineTo(gx, padT + plotH); ctx.stroke();
   }
 
@@ -7050,7 +7059,7 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     const yVal = yLo + (i / ySteps) * (yHi - yLo);
     const gy = cy(yVal);
     ctx.strokeStyle = DF.raster;
-    ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(padL + plotW, gy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(padL, _px(gy)); ctx.lineTo(padL + plotW, _px(gy)); ctx.stroke();
     ctx.fillStyle = DF.achse;
     ctx.fillText(yVal.toFixed(1), padL - 5, gy + 3.5);
   }
@@ -7128,10 +7137,11 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
   }
 
   // ── Support poles ──
-  ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 4]); ctx.lineWidth = _lw(1.5);
   [[0, h1d], [L, h2d]].forEach(([xv, yv]) => {
     ctx.strokeStyle = DF.t1;
-    ctx.beginPath(); ctx.moveTo(cx(xv), cy(yv)); ctx.lineTo(cx(xv), padT + plotH); ctx.stroke();
+    const sx = _px(cx(xv), 1.5);
+    ctx.beginPath(); ctx.moveTo(sx, cy(yv)); ctx.lineTo(sx, padT + plotH); ctx.stroke();
   });
   ctx.setLineDash([]);
 
@@ -7286,9 +7296,9 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     const m = tiefpunktMass(x => catYD(x, c), c, h1d, h2d, L);
     if (!m) return;
     const { x0, yBot, yRef: yChord } = m;
-    const [bx, by, ty] = [cx(x0), cy(yBot), cy(yChord)];
+    const [bx, by, ty] = [_px(cx(x0), 1.2), cy(yBot), cy(yChord)];
     // Arrow line
-    ctx.setLineDash([3, 3]); ctx.strokeStyle = color; ctx.lineWidth = 1.2;
+    ctx.setLineDash([3, 3]); ctx.strokeStyle = color; ctx.lineWidth = _lw(1.2);
     ctx.beginPath(); ctx.moveTo(bx, ty); ctx.lineTo(bx, by); ctx.stroke();
     ctx.setLineDash([]);
     // Arrowheads
@@ -7312,8 +7322,8 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     const m = tiefpunktMass(x => catYD(x, c), c, h1d, h2d, L);
     if (!m) return;
     const { x0, yBot, yRef: yChord } = m;
-    const [bx, by, ty] = [cx(x0), cy(yBot), cy(yChord)];
-    ctx.setLineDash([3, 3]); ctx.strokeStyle = color; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.5;
+    const [bx, by, ty] = [_px(cx(x0), 1.2), cy(yBot), cy(yChord)];
+    ctx.setLineDash([3, 3]); ctx.strokeStyle = color; ctx.lineWidth = _lw(1.2); ctx.globalAlpha = 0.5;
     ctx.beginPath(); ctx.moveTo(bx, ty); ctx.lineTo(bx, by); ctx.stroke();
     ctx.setLineDash([]); ctx.globalAlpha = 1;
   }
@@ -7324,9 +7334,9 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
   if (mpBezug !== 'sehne') {
     const refY = cy(mpBezugHoehe(0, h1d, h2d, L));
     ctx.save();
-    ctx.setLineDash([8, 5]); ctx.strokeStyle = DF.sehne; ctx.lineWidth = 1;
+    ctx.setLineDash([8, 5]); ctx.strokeStyle = DF.sehne; ctx.lineWidth = _lw(1);
     ctx.globalAlpha = 0.45;
-    ctx.beginPath(); ctx.moveTo(padL, refY); ctx.lineTo(padL + plotW, refY); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(padL, _px(refY)); ctx.lineTo(padL + plotW, _px(refY)); ctx.stroke();
     ctx.setLineDash([]); ctx.globalAlpha = 1; ctx.restore();
   }
   if (!anyProbe) {
@@ -7434,8 +7444,8 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     const nmY  = padT + plotH + 7;
     const boxX = Math.max(2, Math.min(npx - boxW / 2, CW - boxW - 2));   // mittig auf der Achse
     // kurzer Strich von der Achse zum Schild
-    ctx.strokeStyle = DF.rahmen; ctx.lineWidth = 1; ctx.setLineDash([]);
-    ctx.beginPath(); ctx.moveTo(npx, padT + plotH); ctx.lineTo(npx, nmY); ctx.stroke();
+    ctx.strokeStyle = DF.rahmen; ctx.lineWidth = _lw(1); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(_px(npx), padT + plotH); ctx.lineTo(_px(npx), nmY); ctx.stroke();
     ctx.beginPath(); ctx.roundRect(boxX, nmY, boxW, boxH, 5);
     if (leer) {
       ctx.setLineDash([3, 3]); ctx.strokeStyle = DF.dim; ctx.globalAlpha = .55; ctx.lineWidth = 1; ctx.stroke();
@@ -7494,9 +7504,10 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     ctx.save();
     ctx.setLineDash([5, 4]);
     ctx.strokeStyle = color;
-    ctx.lineWidth   = isDragging ? 2 : 1.5;
+    const lwP = isDragging ? 2 : 1.5;
+    ctx.lineWidth   = _lw(lwP);
     ctx.globalAlpha = isDragging ? 1 : 0.75;
-    ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + plotH); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(_px(px, lwP), padT); ctx.lineTo(_px(px, lwP), padT + plotH); ctx.stroke();
     ctx.setLineDash([]); ctx.globalAlpha = 1; ctx.restore();
 
     const cProbe = (sysMode === 'nfl' && c2_vem_draw) ? c2_vem_draw : c2;
@@ -7592,8 +7603,8 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     const refY  = cy(refD);
     const wireY = cy(y2);
     if (Math.abs(refY - wireY) > 4) {
-      ctx.setLineDash([3, 3]); ctx.strokeStyle = dotColor; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(px, refY); ctx.lineTo(px, wireY); ctx.stroke();
+      ctx.setLineDash([3, 3]); ctx.strokeStyle = dotColor; ctx.lineWidth = _lw(1.2);
+      ctx.beginPath(); ctx.moveTo(_px(px, 1.2), refY); ctx.lineTo(_px(px, 1.2), wireY); ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = dotColor;
       ctx.beginPath(); ctx.moveTo(px, wireY - 1);
@@ -13975,7 +13986,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
-  ['v7.6.2', '2026-12-17', ['Diagramm: schärfere Schrift – die Zeichenfläche hat einen festen Hintergrund, damit der Browser die Schrift wie im übrigen Bildschirm glättet (v. a. unter Windows). Die Rechnung ist unverändert.', 'Diagramme : texte plus net – la surface de dessin a un fond fixe, afin que le navigateur lisse le texte comme le reste de l’écran (surtout sous Windows). Le calcul est inchangé.', 'Diagramma: testo più nitido – la superficie di disegno ha uno sfondo fisso, così il browser leviga il testo come nel resto dello schermo (soprattutto su Windows). Il calcolo è invariato.']],
+  ['v7.6.2', '2026-12-17', ['Diagramm: schärfere Schrift – die Zeichenfläche hat einen festen Hintergrund, damit der Browser die Schrift wie im übrigen Bildschirm glättet (v. a. unter Windows); waagrechte und senkrechte Linien (Raster, Stützpunkte, Masslinien) liegen genau auf den Bildpunkten und wirken schärfer. Die Rechnung ist unverändert.', 'Diagramme : texte plus net – la surface de dessin a un fond fixe, afin que le navigateur lisse le texte comme le reste de l’écran (surtout sous Windows) ; les lignes horizontales et verticales (grille, points d’appui, cotes) tombent exactement sur les pixels et paraissent plus nettes. Le calcul est inchangé.', 'Diagramma: testo più nitido – la superficie di disegno ha uno sfondo fisso, così il browser leviga il testo come nel resto dello schermo (soprattutto su Windows); le linee orizzontali e verticali (griglia, punti d’appoggio, quote) cadono esattamente sui pixel e appaiono più nitide. Il calcolo è invariato.']],
   ['v7.6.1', '2026-12-15', ['Betreiberdaten: Eine Datei, die nur die Quersaiten enthält (Excel mit den Blättern «Quersaiten» und «Quersaiten-Abstand» oder JSON mit «quersaiten»), wird nach Rückfrage zum aktiven Datenpaket hinzugefügt; der Rest des Pakets bleibt unverändert. Die Rechnung ist unverändert.', 'Données de l’exploitant : un fichier qui ne contient que les transversaux (Excel avec les feuilles « Quersaiten » et « Quersaiten-Abstand » ou JSON avec « quersaiten ») est ajouté au paquet de données actif après confirmation ; le reste du paquet reste inchangé. Le calcul est inchangé.', 'Dati del gestore: un file che contiene solo i trasversali (Excel con i fogli «Quersaiten» e «Quersaiten-Abstand» o JSON con «quersaiten») viene aggiunto al pacchetto dati attivo dopo conferma; il resto del pacchetto rimane invariato. Il calcolo è invariato.']],
   ['v7.6.0', '2026-12-15', ['Einzelleiter: neue Berechnungsart «Quersaite» (in den Optionen einschalten, nur mit Quersaiten-Vorgabe im Datenpaket). Zugkraft ab H bei −20 °C, Bezug = Spannweite; in der Übersicht und im PDF eine Tabelle mit Durchhang und Seilkraft (−20 … +40 °C, 0 °C mit Schnee) und dem Mindest-Leiterabstand; Hinweis, wenn T₁ unter der Regulier-Temperatur liegt. Datenpaket: Blätter «Quersaiten» und «Quersaiten-Abstand». Reglage-Box: bei H von Hand durchgestrichen mit dem Handwert.', 'Conducteur simple : nouveau mode de calcul « Transversal » (à activer dans les options, seulement avec une prescription pour transversaux dans le paquet de données). Effort à partir de H à −20 °C, référence = portée ; dans l’aperçu et le PDF un tableau avec flèche et effort (−20 … +40 °C, 0 °C avec neige) et la distance minimale entre conducteurs ; remarque si T₁ est inférieure à la température de réglage. Paquet de données : feuilles « Quersaiten » et « Quersaiten-Abstand ». Encadré de réglage : barré avec la valeur saisie si H est saisi à la main.', 'Conduttore singolo: nuovo modo di calcolo «Trasversale» (da attivare nelle opzioni, solo con prescrizioni per trasversali nel pacchetto dati). Tiro a partire da H a −20 °C, riferimento = campata; nella panoramica e nel PDF una tabella con freccia e tiro (−20 … +40 °C, 0 °C con neve) e la distanza minima tra conduttori; nota se T₁ è inferiore alla temperatura di regolazione. Pacchetto dati: fogli «Quersaiten» e «Quersaiten-Abstand». Riquadro di regolazione: barrato con il valore inserito se H è inserito a mano.']],
   ['v7.5.2', '2026-12-15', ['Diagramm: Beim Ziehen eines Stützpunkts zeigt der Infotext «h₁ = …» ohne Programmtext; nach dem Absetzen gilt die Höhe als geprüft (Markierung weg). Ein Klick auf das Höhenschild (z. B. «h = 7.00 m») öffnet ein Feld zur direkten Eingabe. Unter M1–M4 steht klein die Stelle «x = … m». Die Montagetemperatur T₁ ist nicht mehr als Startwert markiert (in der Regel +10 °C). Zeichnung: Masslinien an den Messpunkten mit Wert; «SOK ↓» und h₁/h₂ aussen neben dem Stützpunkt bzw. ohne Kreuzung mit dem Leiter. Die Rechnung ist unverändert.', 'Diagramme : en déplaçant un support, l’info « h₁ = … » s’affiche sans code ; une fois posé, la hauteur compte comme vérifiée (marquage supprimé). Un clic sur l’étiquette de hauteur (p. ex. « h = 7.00 m ») ouvre un champ de saisie directe. Sous M1–M4 figure en petit la position « x = … m ». La température de montage T₁ n’est plus marquée comme valeur de départ (en général +10 °C). Dessin : cotes aux points de mesure avec valeur ; « DRS ↓ » et h₁/h₂ à l’extérieur à côté du support ou sans croiser le conducteur. Le calcul est inchangé.', 'Diagramma: trascinando un sostegno, l’info «h₁ = …» appare senza codice; una volta posato, l’altezza conta come verificata (evidenziazione rimossa). Un clic sull’etichetta dell’altezza (p. es. «h = 7.00 m») apre un campo per l’immissione diretta. Sotto M1–M4 compare in piccolo la posizione «x = … m». La temperatura di montaggio T₁ non è più evidenziata come valore iniziale (di regola +10 °C). Disegno: quote ai punti di misura con valore; «PRF ↓» e h₁/h₂ all’esterno accanto al sostegno o senza incrociare il conduttore. Il calcolo è invariato.']],
