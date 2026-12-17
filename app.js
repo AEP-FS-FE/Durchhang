@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.6.1';
+const APP_VERSION = 'v7.6.2';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -201,6 +201,10 @@ function escHtml(v) {
 
 // Schmaler Bildschirm (Handy) — gleiche Grenze wie die CSS-Regeln @media (max-width: 600px)
 const _handyBreite = () => !!window.matchMedia?.('(max-width: 600px)').matches;
+// Zeichenfläche des Diagramms undurchsichtig (v7.6.2): Nur dann glättet der Browser die Schrift
+// wie im übrigen Bildschirm (unter Windows ClearType); bei durchsichtigem Hintergrund wirkt sie weicher.
+// Der Hintergrund wird deshalb bei jedem Zeichnen selbst gefüllt (drawCanvas).
+function _diagrammCtx(cv) { return cv.getContext('2d', { alpha: false }); }
 function zeigeElement(el, sichtbar) {
   // Bewusst direkter Zugriff auf style.display — dies ist die einzige Stelle
   // im Programm, an der er stehen darf.
@@ -6940,13 +6944,15 @@ function drawCanvas(c1, c2, L, h1, h2, sh, keepScale = false, c2_vem_draw = null
     canvas.width  = cssW * dpr;
     canvas.height = cssH * dpr;
   }
-  const ctx = canvas.getContext('2d');
+  const ctx = _diagrammCtx(canvas);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // Zeichenraum = CSS-Pixel
   const CW = cssW, CH = cssH;
   // CSS-Abmessungen im view-Objekt speichern (für Interaktion)
   view.cw = CW;
   view.ch = CH;
-  ctx.clearRect(0, 0, CW, CH);
+  // Undurchsichtiger Hintergrund (v7.6.2): Bildschirm wie die Karte, PDF weiss
+  ctx.fillStyle = _diagrammDruck ? '#ffffff' : (getComputedStyle(canvas).backgroundColor || '#ffffff');
+  ctx.fillRect(0, 0, CW, CH);
 
   const catY  = (x, c) => kettenY(c, x);
   // Zeichenkoordinate (m ü. M. wenn SOK gesetzt)
@@ -13948,7 +13954,7 @@ function _lastfallUeberlagern() {
   const kurven = _lfAnsicht === null ? [] : _lastfallKurven();
   const k = kurven[_lfAnsicht];
   if (!k || !calcState) { box?.remove(); return; }
-  const cv = document.getElementById('main-canvas'), ctx = cv.getContext('2d'), dpr = window.devicePixelRatio || 1;
+  const cv = document.getElementById('main-canvas'), ctx = _diagrammCtx(cv), dpr = window.devicePixelRatio || 1;
   const L = calcState.L, sL = getSokMumLeft(), sR = getSokMumRight(), mitSok = sL !== null || sR !== null;
   const sok = x => mitSok ? (sL ?? sR) + ((sR ?? sL) - (sL ?? sR)) * x / L : 0;
   const cx = x => view.padL + x * view.scaleX, cy = y => view.padT + (view.yHi - y) * view.scaleY;
@@ -13969,6 +13975,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.6.2', '2026-12-17', ['Diagramm: schärfere Schrift – die Zeichenfläche hat einen festen Hintergrund, damit der Browser die Schrift wie im übrigen Bildschirm glättet (v. a. unter Windows). Die Rechnung ist unverändert.', 'Diagramme : texte plus net – la surface de dessin a un fond fixe, afin que le navigateur lisse le texte comme le reste de l’écran (surtout sous Windows). Le calcul est inchangé.', 'Diagramma: testo più nitido – la superficie di disegno ha uno sfondo fisso, così il browser leviga il testo come nel resto dello schermo (soprattutto su Windows). Il calcolo è invariato.']],
   ['v7.6.1', '2026-12-15', ['Betreiberdaten: Eine Datei, die nur die Quersaiten enthält (Excel mit den Blättern «Quersaiten» und «Quersaiten-Abstand» oder JSON mit «quersaiten»), wird nach Rückfrage zum aktiven Datenpaket hinzugefügt; der Rest des Pakets bleibt unverändert. Die Rechnung ist unverändert.', 'Données de l’exploitant : un fichier qui ne contient que les transversaux (Excel avec les feuilles « Quersaiten » et « Quersaiten-Abstand » ou JSON avec « quersaiten ») est ajouté au paquet de données actif après confirmation ; le reste du paquet reste inchangé. Le calcul est inchangé.', 'Dati del gestore: un file che contiene solo i trasversali (Excel con i fogli «Quersaiten» e «Quersaiten-Abstand» o JSON con «quersaiten») viene aggiunto al pacchetto dati attivo dopo conferma; il resto del pacchetto rimane invariato. Il calcolo è invariato.']],
   ['v7.6.0', '2026-12-15', ['Einzelleiter: neue Berechnungsart «Quersaite» (in den Optionen einschalten, nur mit Quersaiten-Vorgabe im Datenpaket). Zugkraft ab H bei −20 °C, Bezug = Spannweite; in der Übersicht und im PDF eine Tabelle mit Durchhang und Seilkraft (−20 … +40 °C, 0 °C mit Schnee) und dem Mindest-Leiterabstand; Hinweis, wenn T₁ unter der Regulier-Temperatur liegt. Datenpaket: Blätter «Quersaiten» und «Quersaiten-Abstand». Reglage-Box: bei H von Hand durchgestrichen mit dem Handwert.', 'Conducteur simple : nouveau mode de calcul « Transversal » (à activer dans les options, seulement avec une prescription pour transversaux dans le paquet de données). Effort à partir de H à −20 °C, référence = portée ; dans l’aperçu et le PDF un tableau avec flèche et effort (−20 … +40 °C, 0 °C avec neige) et la distance minimale entre conducteurs ; remarque si T₁ est inférieure à la température de réglage. Paquet de données : feuilles « Quersaiten » et « Quersaiten-Abstand ». Encadré de réglage : barré avec la valeur saisie si H est saisi à la main.', 'Conduttore singolo: nuovo modo di calcolo «Trasversale» (da attivare nelle opzioni, solo con prescrizioni per trasversali nel pacchetto dati). Tiro a partire da H a −20 °C, riferimento = campata; nella panoramica e nel PDF una tabella con freccia e tiro (−20 … +40 °C, 0 °C con neve) e la distanza minima tra conduttori; nota se T₁ è inferiore alla temperatura di regolazione. Pacchetto dati: fogli «Quersaiten» e «Quersaiten-Abstand». Riquadro di regolazione: barrato con il valore inserito se H è inserito a mano.']],
   ['v7.5.2', '2026-12-15', ['Diagramm: Beim Ziehen eines Stützpunkts zeigt der Infotext «h₁ = …» ohne Programmtext; nach dem Absetzen gilt die Höhe als geprüft (Markierung weg). Ein Klick auf das Höhenschild (z. B. «h = 7.00 m») öffnet ein Feld zur direkten Eingabe. Unter M1–M4 steht klein die Stelle «x = … m». Die Montagetemperatur T₁ ist nicht mehr als Startwert markiert (in der Regel +10 °C). Zeichnung: Masslinien an den Messpunkten mit Wert; «SOK ↓» und h₁/h₂ aussen neben dem Stützpunkt bzw. ohne Kreuzung mit dem Leiter. Die Rechnung ist unverändert.', 'Diagramme : en déplaçant un support, l’info « h₁ = … » s’affiche sans code ; une fois posé, la hauteur compte comme vérifiée (marquage supprimé). Un clic sur l’étiquette de hauteur (p. ex. « h = 7.00 m ») ouvre un champ de saisie directe. Sous M1–M4 figure en petit la position « x = … m ». La température de montage T₁ n’est plus marquée comme valeur de départ (en général +10 °C). Dessin : cotes aux points de mesure avec valeur ; « DRS ↓ » et h₁/h₂ à l’extérieur à côté du support ou sans croiser le conducteur. Le calcul est inchangé.', 'Diagramma: trascinando un sostegno, l’info «h₁ = …» appare senza codice; una volta posato, l’altezza conta come verificata (evidenziazione rimossa). Un clic sull’etichetta dell’altezza (p. es. «h = 7.00 m») apre un campo per l’immissione diretta. Sotto M1–M4 compare in piccolo la posizione «x = … m». La temperatura di montaggio T₁ non è più evidenziata come valore iniziale (di regola +10 °C). Disegno: quote ai punti di misura con valore; «PRF ↓» e h₁/h₂ all’esterno accanto al sostegno o senza incrociare il conduttore. Il calcolo è invariato.']],
