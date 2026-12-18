@@ -364,7 +364,7 @@ Issue #20: NIS (später).
   Status und Datum des Dokuments stehen im Skript als `DOK_VERSION`, `DOK_STATUS`, `DOK_GUELTIG`). Bilder und Werte erzeugen die Skripte in
   `tests-sbb/vv-werkzeuge/` (Ablauf in `LIESMICH.md` dort).
 - Ab v7.5.0: V&V-Bericht mit dem Skill «fachbericht-stil» (`~/.claude/skills/fachbericht-stil/`, SBB-Layout, Akzent Indigo,
-  Word + PDF): Quelle in `VV-Dossier/bericht_v7.6_quelle/` (`python3 text.py farbig`; v7.5.0 im Archiv; dort ist `bericht.py` korrigiert: keine leere Seite nach vollem Inhaltsverzeichnis), Prüfung mit `pruefen.py` des Skills
-  und unabhängiger Durchsicht (Prüfnotiz liegt dabei). Skizzen (Abb. 1–5, 38, 40, 42) mit `python3 abb.py farbig`; Abb. 6, 39, 41 aus dem Berichtsvorschlag, 7–37 Bildschirmfotos.
+  Word + PDF): Quelle in `VV-Dossier/bericht_v7.6_quelle/` (`python3 text.py farbig`, danach `python3 sbb_vorlage.py`: setzt den Inhalt wie die Anleitung in die echte SBB-Vorlage `vergleichsberechnungen/Vorlage SBB Bericht.docx` und schreibt Word + PDF (LibreOffice) nach `VV-Dossier/`; v7.5.0 im Archiv; dort ist `bericht.py` korrigiert: keine leere Seite nach vollem Inhaltsverzeichnis), Prüfung mit `pruefen.py` des Skills
+  und unabhängiger Durchsicht (Prüfnotiz liegt dabei). Skizzen (Abb. 1–5, 38, 40, 42) mit `python3 abb.py farbig`; Abb. 6, 39, 41 mit `python3 abb_d.py farbig` (Werte aus Zahlenbeispiel D.5), 7–37 Bildschirmfotos.
 - Kontrolle der Word-Dateien: LibreOffice (`soffice --headless --convert-to pdf`), Seiten mit `pdftoppm` ansehen.
 - Validierung gilt je Haupt-/Nebenversion (z. B. 7.6.x); Datenpaket (Blatt «Validierung») nach Änderung nach `Grundlagen SBB/` kopieren (root, `sudo cp`).
