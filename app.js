@@ -3,7 +3,7 @@
    Rechenmodulen und i18n.js, vor den Dialogen). Funktionen bleiben global, weil die
    Bedienelemente sie über onclick="…" aufrufen. */
 // Programmversion — erscheint in PDF und Exporten (auch in sw.js / package.json nachführen)
-const APP_VERSION = 'v7.6.2';
+const APP_VERSION = 'v7.6.3';
 // Versionsnummer in Fusszeile und Handbuch immer aus APP_VERSION (stand vorher fest auf v3.9.3)
 document.addEventListener('DOMContentLoaded', () =>
   document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION; }));
@@ -1655,7 +1655,7 @@ function _extractExifGps(buf) {
       ctx.beginPath(); ctx.moveTo(px_L2 - r*2.5, chordY_L2); ctx.lineTo(px_L2 + r*2.5, chordY_L2); ctx.stroke();
       // Label oben
       const Lv = parseFloat(document.getElementById('foto-L')?.value);
-      const lblL2 = Lv > 0 ? `L/2 = ${(Lv/2).toFixed(0)} m` : 'L/2';
+      const lblL2 = Lv > 0 ? `c/2 = ${(Lv/2).toFixed(0)} m` : 'c/2';
       ctx.font = `${fs * 0.72}px Arial`; ctx.fillStyle = 'rgba(37,99,235,0.75)';
       ctx.textAlign = 'center'; ctx.fillText(lblL2, px_L2, r * 2.2); ctx.textAlign = 'left';
     }
@@ -2181,7 +2181,7 @@ function _extractExifGps(buf) {
 
     // L_ref-Hinweis
     const lrefEl = document.getElementById('foto-lref-note');
-    if (lrefEl) lrefEl.textContent = lref ? `L₀ = ${lref} m` : 'kein Reglagewert';
+    if (lrefEl) lrefEl.textContent = lref ? `c₀ = ${lref} m` : 'kein Reglagewert';
 
     // «H bei T₂ = X°C» Label mit aktueller Temperatur
     const hTLabel = document.getElementById('foto-H-bei-T-label');
@@ -2192,7 +2192,7 @@ function _extractExifGps(buf) {
     if (spanHint && r && lref) {
       const Leff = r.L;
       if (Math.abs(Leff - lref) > 0.5) {
-        spanHint.textContent = `ⓘ Soll: L₀ = ${lref} m · Ist gemessen: L = ${Leff} m`;
+        spanHint.textContent = `ⓘ Soll: c₀ = ${lref} m · Ist gemessen: c = ${Leff} m`;
         zeigeElement(spanHint, true);
       } else {
         zeigeElement(spanHint, false);
@@ -2526,7 +2526,7 @@ function _extractExifGps(buf) {
       const h1Str = fr.h_P1 != null ? `, h₁ = ${fr.h_P1.toFixed(2)} m` : '';
       const h2Str = fr.h_P2 != null ? `, h₂ = ${fr.h_P2.toFixed(2)} m` : '';
       wb.innerHTML = `${t('foto.uebernommen')} &mdash; H = ${(H10.H/1000).toFixed(2)} kN ${t('foto.bei.temp')} 10 °C, ` +
-                     `L = ${fr.L} m, T₂ = ${fr.T1} °C${h1Str}${h2Str}.`;
+                     `c = ${fr.L} m, T₂ = ${fr.T1} °C${h1Str}${h2Str}.`;
       wb.classList.remove('hidden');
       setTimeout(() => wb.classList.add('hidden'), 6000);
     }
@@ -4165,7 +4165,7 @@ function rebuildSpanList() {
     const row = document.createElement('div');
     row.className = 'span-row';
     row.setAttribute('data-span-idx', i);
-    row.innerHTML = `<label>L<sub>${i+1}</sub></label>
+    row.innerHTML = `<label>c<sub>${i+1}</sub></label>
       <div class="input-wrap">
         <input type="number" id="span-${i}" value="${val}" min="0.1" step="0.1" oninput="updateLm();if(!drag)berechnenEntprellt();" onchange="updateLm();berechnen();">
         <span class="input-unit">m</span>
@@ -5645,7 +5645,7 @@ function _elReglageBoxAktualisieren() {
     return;
   }
   const H10 = _tabelleBeiT(activePresetRef?.H_Ts_ub_table, 10);
-  titel.innerHTML = `${t('ui.reglage.bei')} +10 °C: H = ${H10 ? Math.round(H10).toLocaleString('de-CH') : '—'} N  (Lm = ${L_ref} m)`;
+  titel.innerHTML = `${t('ui.reglage.bei')} +10 °C: H = ${H10 ? Math.round(H10).toLocaleString('de-CH') : '—'} N  (c<sub>m</sub> = ${L_ref} m)`;
   const schl = document.getElementById('el-material-select')?.value + (mat?.H_reglage_variants?.length > 1 ? '_' + elBasiskraftIdx : '');
   if (mat && _rglIstAngepasst(schl)) { notiz.textContent = t('ui.reglage.angepasst.box'); return; }
   notiz.textContent = !mat ? '' : (variant?.H_reglage != null)
@@ -5720,7 +5720,7 @@ function renderReglageEditPanel() {
     ? `<table class="rtbl">
         <thead><tr>
           <th>T</th><th>H [N]</th>
-          <th>f [m] <span style="font-weight:400;opacity:.6">(L = ${L_ref} m)</span></th>
+          <th>f [m] <span style="font-weight:400;opacity:.6">(c = ${L_ref} m)</span></th>
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>`
@@ -5851,7 +5851,7 @@ function renderReglageElTable() {
       <thead><tr>
         <th class="c-left">${t('ui.material')}</th>
         <th class="c-right">H (−20 °C)</th>
-        <th class="c-right">L ref</th>
+        <th class="c-right">c<sub>ref</sub></th>
         <th class="c-right">H (+10 °C) <span style="font-weight:400;font-size:.65rem">${t('ui.berechnet')}</span></th>
       </tr></thead>
       <tbody>${tBody}</tbody>
@@ -5867,7 +5867,7 @@ function renderReglageElTable() {
         <th class="c-left">${t('ui.material')}</th>
         <th class="c-right">H (−20 °C)</th>
         <th class="c-right">H (+10 °C)</th>
-        <th class="c-ctr">L ref</th>
+        <th class="c-ctr">c<sub>ref</sub></th>
         ${thNote}
       </tr></thead>
       <tbody>${tBody}</tbody>
@@ -6326,7 +6326,7 @@ function annahmenListe() {
   const ausProjekt = !!opt?.dataset?.ausProjekt, eigen = !isEl && String(sel?.value || '').startsWith('custom_');
   add(`${sysName(sysMode)} · ${leiter.replace(/^★\s*/, '')}${ausProjekt ? ` (${t('bd.aus.projekt')})` : eigen ? ` (${t('ann.eigen')})` : ''}`, ausProjekt || eigen ? 'abw' : '');
   if (isNfl || isEl) add(_baName(), elBerechnungsart !== 'ausgleichend' ? 'abw' : '');
-  add(spanMode === 'ruling' ? `Lm = ${fN(c.Lm, 2)} m (${t('ann.felder').replace('{n}', spanCount)})` : `L = ${fN(c.L, 2)} m`);
+  add(spanMode === 'ruling' ? `cₘ = ${fN(c.Lm, 2)} m (${t('ann.felder').replace('{n}', spanCount)})` : `c = ${fN(c.L, 2)} m`);
   if (sysMode !== 'rfl') add(`${t('ann.montage')} T₁ = ${T(c.T1)}`);
   add(`${t('ann.nachweis')} T₂ = ${T(c.T2)}${c.ZL > 0 ? ` · ${t('ann.eis')} ${fN(c.ZL, 0)} N/m` : ''}`);
   if (typeof _hFromFoto !== 'undefined' && _hFromFoto) add(t('ann.h.foto'), 'abw');
@@ -8767,7 +8767,7 @@ function buildPdfSectionHtml(projName, canvasImg) {
   <h1>${t('pdf.title')} &nbsp;(${sysName(isEl ? 'el' : isNFL ? 'nfl' : 'rfl')})</h1>
   <p>${t('pdf.erstellt')}: ${new Date().toLocaleString(currentLang === 'fr' ? 'fr-FR' : currentLang === 'it' ? 'it-IT' : 'de-DE')} &nbsp;|&nbsp;
      ${isEl ? matTs : matTs + ' + ' + matFd} &nbsp;|&nbsp;
-     ${spanMode === 'ruling' ? `Lm = ${Lm.toFixed(2)} m` : `L = ${f3(L)} m`}
+     ${spanMode === 'ruling' ? `c<sub>m</sub> = ${Lm.toFixed(2)} m` : `c = ${f3(L)} m`}
      ${!isEl ? `&nbsp;|&nbsp; sh = ${sh} m` : ''}</p>
 </div></div>
 
@@ -8778,7 +8778,7 @@ ${_annahmenPdf()}
 <h2>${t('pdf.eingabewerte')}</h2>
 <div class="step"><table class="inp">
   <tr><td>${t('pdf.systemtyp')}</td><td><strong>${isEl ? t('pdf.sys.el') : isNFL ? t('pdf.sys.nfl') : t('pdf.sys.rfl')}</strong></td></tr>
-  <tr><td>${t('pdf.berechnungsmodell')}</td><td>${spanMode === 'ruling' ? `${t('pdf.span.ruling')} &nbsp; Lm = ${Lm.toFixed(2)} m &nbsp;|&nbsp; L = ${f3(L)} m` : `${t('pdf.span.single')} &nbsp; L = ${f3(L)} m`}</td></tr>
+  <tr><td>${t('pdf.berechnungsmodell')}</td><td>${spanMode === 'ruling' ? `${t('pdf.span.ruling')} &nbsp; c<sub>m</sub> = ${Lm.toFixed(2)} m &nbsp;|&nbsp; c = ${f3(L)} m` : `${t('pdf.span.single')} &nbsp; c = ${f3(L)} m`}</td></tr>
   <tr><td>${t('pdf.hoehendiff')}</td><td>Δh = h<sub>2</sub> − h<sub>1</sub> = ${f3(h2)} − ${f3(h1)} = ${f3(dh)} m</td></tr>
   ${isEl
     ? `<tr><td>${t('res.leiter.label')}</td><td><strong>${matTs}</strong> &nbsp; q = ${q_Ts.toFixed(4)} N/m${EA !== null ? ` &nbsp;|&nbsp; E·A = ${(EA/1e6).toFixed(2)} MN &nbsp;|&nbsp; α = ${(alpha*1e6).toFixed(1)}×10⁻⁶ /K` : ''}</td></tr>
@@ -8856,7 +8856,7 @@ ${isNFL_xl ? `
 <div class="step">
   <p class="sub2">${t('pdf.bezug.text')}</p>
   <p class="sub"><em class="r">(gk<sub>x</sub> / x)² − (gk<sub>0</sub> / H<sub>ub</sub>)² − G · (α·(10 °C − T<sub>1</sub>) + (x − H<sub>ub</sub>) / (E·A)) = 0</em></p>
-  <p class="sub2">G = 24/Lm² + (gk<sub>0</sub>/H<sub>ub</sub>)² &nbsp;|&nbsp; gk<sub>x</sub> = MFL = ${flCombo.MFL.toFixed(4)} N/m &nbsp;|&nbsp; gk<sub>0</sub> = MTS = ${flCombo.MTS.toFixed(4)} N/m &nbsp;|&nbsp; Lm = ${f3(Lm)} m</p>
+  <p class="sub2">G = 24/c<sub>m</sub>² + (gk<sub>0</sub>/H<sub>ub</sub>)² &nbsp;|&nbsp; gk<sub>x</sub> = MFL = ${flCombo.MFL.toFixed(4)} N/m &nbsp;|&nbsp; gk<sub>0</sub> = MTS = ${flCombo.MTS.toFixed(4)} N/m &nbsp;|&nbsp; c<sub>m</sub> = ${f3(Lm)} m</p>
   <p class="sub">H<sub>ub</sub> = ${fN(H_Ts_ub,0)} N ${t('pdf.bei')} T<sub>1</sub> = ${T1} °C &nbsp;→&nbsp; H<sub>Ts,10 °C</sub> = <strong class="r">${fN(H_Ts,0)} N</strong> &nbsp;<em style="color:var(--muted);font-size:.82em">(${t('pdf.gerundet.10')})</em></p>
 </div>
 <div class="step">
@@ -8925,18 +8925,18 @@ ${isNFL && flCombo ? `
 <div class="step">
   <p><strong>${t('pdf.fd.kombi')}</strong></p>
   <p class="sub2">${t('pdf.fd.kombibody')}</p>
-  <p class="sub"><em class="w">q<sub>vem</sub> = gk<sub>x</sub> + gk<sub>0</sub>·H<sub>Fd</sub>/F<sub>0</sub>${ZL > 0 ? ' + Z<sub>L</sub>' : ''}</em> &nbsp;&nbsp;F<sub>0</sub> = ${t('pdf.r.f0')}</p>
-  <p class="sub"><em class="w">L<sub>T1</sub> = L + 2·|Δh|·(H<sub>Ts,2</sub>+H<sub>Fd</sub>) / (L·q<sub>vem</sub>)</em> &nbsp;&nbsp;[VEM 7.82] &nbsp;|Δh| = |h<sub>2</sub>−h<sub>1</sub>| &nbsp;→ L<sub>T1</sub> ≥ L ${t('pdf.r.immer')}</p>
+  <p class="sub"><em class="w">q<sub>vem</sub> = gk<sub>x</sub> + gk<sub>0</sub>·H<sub>Fd</sub>/H<sub>0</sub>${ZL > 0 ? ' + Z<sub>L</sub>' : ''}</em> &nbsp;&nbsp;H<sub>0</sub> = ${t('pdf.r.f0')}</p>
+  <p class="sub"><em class="w">L<sub>T1</sub> = c + 2·|Δh|·(H<sub>Ts,2</sub>+H<sub>Fd</sub>) / (c·q<sub>vem</sub>)</em> &nbsp;&nbsp;[VEM 7.82] &nbsp;|Δh| = |h<sub>2</sub>−h<sub>1</sub>| &nbsp;→ L<sub>T1</sub> ≥ c ${t('pdf.r.immer')}</p>
   <p class="sub"><em class="w">f<sub>Fd</sub> = L<sub>T1</sub>² / 8 · q<sub>vem</sub> / (H<sub>Ts,2</sub> + H<sub>Fd</sub>)</em> &nbsp;&nbsp;[VEM 7.66]</p>
   <p class="sub2" style="color:var(--akz)">${t('pdf.r.kombiniert')}</p>
 </div>
 <div class="step">
   <p><strong>${t('pdf.berechn.werte')}</strong></p>
   <p class="sub">MFL = ${flCombo.MFL.toFixed(5)} N/m</p>
-  <p class="sub">F<sub>0</sub> = ${fN(H_Ts,0)} N &nbsp;(${t('pdf.r.f0.bezug')})</p>
+  <p class="sub">H<sub>0</sub> = ${fN(H_Ts,0)} N &nbsp;(${t('pdf.r.f0.bezug')})</p>
   <p class="sub">H<sub>Ts,2</sub> = ${fN(c2.H,0)} N &nbsp;(${t('pdf.r.tszug')} T<sub>2</sub> = ${T2} °C)</p>
   <p class="sub">H<sub>Fd</sub> = ${fN(H_Fd,0)} N &nbsp;(konstant)</p>
-  <p class="sub">q<sub>vem</sub> = gk<sub>x</sub> + gk<sub>0</sub>·H<sub>Fd</sub>/F<sub>0</sub>${ZL > 0 ? ' + Z<sub>L</sub>' : ''}
+  <p class="sub">q<sub>vem</sub> = gk<sub>x</sub> + gk<sub>0</sub>·H<sub>Fd</sub>/H<sub>0</sub>${ZL > 0 ? ' + Z<sub>L</sub>' : ''}
     = ${q_ges.toFixed(4)} + ${flCombo.MFL.toFixed(4)} × ${fN(H_Fd,0)}/${fN(H_Ts,0)}${ZL > 0 ? ` + ${ZL.toFixed(4)}` : ''}
     = <strong class="r">${(calcState.q_vem_vem ?? (flCombo.MFL*(1+H_Fd/H_Ts)+ZL)).toFixed(4)} N/m</strong></p>
   ${(()=>{ const _qv=calcState.q_vem_vem ?? (flCombo.MFL*(1+H_Fd/H_Ts)+ZL), _absDH=Math.abs(h2-h1),
@@ -8945,7 +8945,7 @@ ${isNFL && flCombo ? `
       ? `<p class="sub">|Δh| = |h<sub>2</sub> − h<sub>1</sub>| = |${fN(h2,2)} − ${fN(h1,2)}| = <strong class="r">${fN(_absDH,2)} m</strong></p>
          <p class="sub">L<sub>T1</sub> = ${fN(L,2)} + 2×${fN(_absDH,2)}×(${fN(c2.H,0)}+${fN(H_Fd,0)}) / (${fN(L,2)}×${_qv.toFixed(4)})
            = <strong class="r">${f3(_LT1)} m</strong> &nbsp;<em style="color:var(--muted);font-size:.82em">(VEM 7.82, L<sub>T1</sub> ≥ L)</em></p>`
-      : `<p class="sub">|Δh| = 0 → L<sub>T1</sub> = L = ${fN(L,2)} m</p>`; })()}
+      : `<p class="sub">|Δh| = 0 → L<sub>T1</sub> = c = ${fN(L,2)} m</p>`; })()}
   <p class="sub">f<sub>Fd,1</sub> = L² / 8 × q<sub>vem</sub> / (H<sub>Ts,1</sub> + H<sub>Fd</sub>) = <strong class="r">${f3(c1.sag)} m</strong></p>
   <p class="sub">f<sub>Fd,2</sub> = L<sub>T1</sub>² / 8 × q<sub>vem</sub> / (H<sub>Ts,2</sub> + H<sub>Fd</sub>) = <strong class="w">${f3(c2.sag)} m</strong>${ZL > 0 ? ' &nbsp;<em style="color:var(--akz)">(inkl. Eislast)</em>' : ''}</p>
 </div>` : ''}
@@ -9412,7 +9412,7 @@ function _zeichnungBauen(stripInSvg) {
   <line x1="${sx(0).toFixed(2)}" y1="${(spanDimY-1.5*symSc).toFixed(2)}" x2="${sx(0).toFixed(2)}" y2="${(spanDimY+1.5*symSc).toFixed(2)}" stroke="${Z.massStrich}" stroke-width="${(0.28*symSc).toFixed(3)}"/>
   <line x1="${sx(0).toFixed(2)}" y1="${spanDimY.toFixed(2)}" x2="${sx(L).toFixed(2)}" y2="${spanDimY.toFixed(2)}" stroke="${Z.massStrich}" stroke-width="${(0.28*symSc).toFixed(3)}"/>
   <line x1="${sx(L).toFixed(2)}" y1="${(spanDimY-1.5*symSc).toFixed(2)}" x2="${sx(L).toFixed(2)}" y2="${(spanDimY+1.5*symSc).toFixed(2)}" stroke="${Z.massStrich}" stroke-width="${(0.28*symSc).toFixed(3)}"/>
-  <text x="${((sx(0)+sx(L))/2).toFixed(2)}" y="${(spanDimY-1.5).toFixed(2)}" font-size="${fs(2.4)}" text-anchor="middle" fill="${Z.massL}">L = ${L.toFixed(2)} m</text>`;
+  <text x="${((sx(0)+sx(L))/2).toFixed(2)}" y="${(spanDimY-1.5).toFixed(2)}" font-size="${fs(2.4)}" text-anchor="middle" fill="${Z.massL}">c = ${L.toFixed(2)} m</text>`;
   }
 
   // Masslinie am Tiefpunkt (T₂) — Bezug wie im Diagramm und bei den Messpunkten (mpBezug):
@@ -9927,7 +9927,7 @@ function _zeichnungBauen(stripInSvg) {
   const _grpName  = _grpEntry?.name  || '';
   const dateS  = new Date().toLocaleDateString(currentLang === 'fr' ? 'fr-CH' : currentLang === 'it' ? 'it-CH' : 'de-CH');
   const sysLbl = sysName(isNFL ? 'nfl' : isRFL ? 'rfl' : 'el');
-  const mainTitle = `${sysLbl}  ·  L = ${L} m`;
+  const mainTitle = `${sysLbl}  ·  c = ${L} m`;
   const t3v_pdf = c3data ? (v => isNaN(v) ? 80 : v)(parseFloat(document.getElementById('temp3')?.value)) : null;
   // Projekt- / Dateiname-Zeile (Zeile 2)
   const _nameParts = [_grpName, _docName].filter(Boolean);
@@ -9935,7 +9935,7 @@ function _zeichnungBauen(stripInSvg) {
   // Parameter-Zeile (Zeile 3)
   const _vScalePdf = Math.round(scale / (vEx || 1));
   const _sagPdf    = cDisp.sag;
-  let _paramLine = `h&#x2081; = ${h1.toFixed(2)} m    h&#x2082; = ${h2.toFixed(2)} m    f = ${_sagPdf.toFixed(2)} m    L = ${L.toFixed(2)} m    ${t('draw.masstab')} H 1:${scale}    ${t('draw.masstab')} V 1:${_vScalePdf}${vEx > 1 ? `  (${vEx}×)` : ''}    T&#x2081; = ${T1}°C    T&#x2082; = ${T2}°C`;
+  let _paramLine = `h&#x2081; = ${h1.toFixed(2)} m    h&#x2082; = ${h2.toFixed(2)} m    f = ${_sagPdf.toFixed(2)} m    c = ${L.toFixed(2)} m    ${t('draw.masstab')} H 1:${scale}    ${t('draw.masstab')} V 1:${_vScalePdf}${vEx > 1 ? `  (${vEx}×)` : ''}    T&#x2081; = ${T1}°C    T&#x2082; = ${T2}°C`;
   if (c3data && t3v_pdf !== null) _paramLine += `    T&#x2083; = ${t3v_pdf}°C`;
   _paramLine += `    ${escHtml(mpBezugText())}`;
   const titleSvg = stripInSvg ? `
@@ -11537,7 +11537,7 @@ function abschnittAktualisieren() {
     : erg.Lm ? t('abs.lm').replace('{lm}', fN(erg.Lm, 2)).replace('{formel}', lmFormula === 'arith' ? t('lm.arith') : t('lm.ruling')) : '';
   let html = `<p class="abs-h4">${t('abs.felder')}${_mehrereStraenge() ? ` — ${escHtml(_strangName(sA, abschnitt.aktiv))}` : ''} <span class="abs-lm">${lmTxt}</span></p>
     <div class="abs-scroll"><table class="abs-tab abs-erg"><thead><tr>
-      <th>${t('abs.sp.feld')}</th><th>L [m]</th><th>${t('abs.sp.f')}</th><th>${t('abs.sp.H')}</th>
+      <th>${t('abs.sp.feld')}</th><th>c [m]</th><th>${t('abs.sp.f')}</th><th>${t('abs.sp.H')}</th>
       <th>${t('abs.sp.tief')} [${einh}]</th>${sysMode !== 'el' ? `<th>${t('abs.sp.fd')} [${einh}]</th>` : ''}
       <th>${t('abs.sp.hind')}</th><th><span class="nur-vorlesen">${t('abs.oeffnen')}</span></th></tr></thead><tbody>`;
   erg.felder.forEach(f => {
@@ -11640,7 +11640,7 @@ function _abschnittProfil(alle, absolut) {
   // Felder des aktiven Strangs: Klickfläche, SOK, Feldlänge
   FA.forEach(({ f, s0, s1 }) => {
     svg += `<rect x="${sx(s0)}" y="${pt}" width="${sx(s1) - sx(s0)}" height="${H - pt - pb}" class="abs-feld${abschnittOffenesFeld() === f.i ? ' offen' : ''}"
-      onclick="abschnittFeldOeffnen(${f.i})"><title>${t('abs.sp.feld')} ${f.i + 1}: ${escHtml(f.a.name)}–${escHtml(f.b.name)} · L = ${fN(f.L, 2)} m</title></rect>`;
+      onclick="abschnittFeldOeffnen(${f.i})"><title>${t('abs.sp.feld')} ${f.i + 1}: ${escHtml(f.a.name)}–${escHtml(f.b.name)} · c = ${fN(f.L, 2)} m</title></rect>`;
     if (absolut) svg += `<line x1="${sx(s0)}" y1="${sy(sok(f, 0))}" x2="${sx(s1)}" y2="${sy(sok(f, f.L))}" class="abs-sok"/>`;
     svg += `<text x="${sx((s0 + s1) / 2)}" y="${H - 8}" class="abs-achse" text-anchor="middle">${fN(f.L, 1)} m</text>`;
   });
@@ -11873,7 +11873,7 @@ function modell3d(stuetzpunkte = 100) {
   eig.push({ name: t('exp.p.quelle'), typ: 'text', wert: `Durchhang ${APP_VERSION}` });
 
   const mastL = txt('mast-num-left'), mastR = txt('mast-num-right');
-  const feld = mastL || mastR ? `${mastL || '?'} – ${mastR || '?'}` : `L = ${fN(L, 2)} m`;
+  const feld = mastL || mastR ? `${mastL || '?'} – ${mastR || '?'}` : `c = ${fN(L, 2)} m`;
   const dateiname = `durchhang_${sysName(sysMode)}_${(mastL || mastR) ? `${mastL}-${mastR}` : fN(L, 1) + 'm'}`
     .replace(/[^\w.\-]+/g, '_');
   return { achse, hasSok, L, absY, catY, c1, cDisp,
@@ -12021,7 +12021,7 @@ function exportDxf(opt = {}) {
     linien.push({ layer: 'VERMASSUNG', punkte: [P(0, unter), P(L, unter)] });
     linien.push({ layer: 'VERMASSUNG', punkte: [P(0, unter - 0.2), P(0, unter + 0.2)] });
     linien.push({ layer: 'VERMASSUNG', punkte: [P(L, unter - 0.2), P(L, unter + 0.2)] });
-    if (!achse) texte.push({ layer: 'VERMASSUNG', p: P(L / 2 - 1.5, unter + 0.12), h: th, text: `L = ${fN(L, 2)} m` });
+    if (!achse) texte.push({ layer: 'VERMASSUNG', p: P(L / 2 - 1.5, unter + 0.12), h: th, text: `c = ${fN(L, 2)} m` });
     const tm = tiefpunktMass(x => absY(x, catY(x, cDisp)), cDisp, absY(0, h1), absY(L, h2), L);
     if (tm) {
       const rel = yAbs => yAbs - absY(tm.x0, 0);
@@ -12314,10 +12314,10 @@ const _hfTemp = T => (T > 0 ? '+' : T < 0 ? '−' : '') + Math.abs(T) + ' °C';
 function _hfFestText() {
   const e = hfEingabe, c = calcState;
   if (sysMode === 'el' || !c) return escHtml(t('hf.msg.el'));
-  const teile = [sysName(sysMode), `L = ${fN(c.L, 2)} m`];
+  const teile = [sysName(sysMode), `c = ${fN(c.L, 2)} m`];
   if (sysMode === 'nfl') {
     teile.push(escHtml(e.kombi ? HF_KOMBINATIONEN[e.kombi] : (e.kombiName || '—')));
-    teile.push(`L<sub>m</sub> = ${fN(e.Lm, 2)} m`,
+    teile.push(`c<sub>m</sub> = ${fN(e.Lm, 2)} m`,
       `${t('hf.hub')} ${fN(e.H_ub, 0)} N ${t('hf.bei')} T<sub>1</sub> = ${_hfTemp(e.T_montage)}`,
       `H<sub>Fd</sub> ${fN(e.H_Fd, 0)} N`);
   }
@@ -12662,7 +12662,7 @@ function hfPdf() {
   const jn = b => (b ? t('hf.ja') : t('hf.nein'));
   const ein = [
     [t('hf.typ'), sysName(e.typ)], [t('hf.c'), e.c + ' m'], [t('hf.v'), e.v + ' km/h'], [t('hf.bue'), jn(e.bue)],
-    ...(e.typ === 'nfl' ? [[t('sys.kombination'), HF_KOMBINATIONEN[e.kombi]], ['L<sub>m</sub>', fN(e.Lm, 2) + ' m'],
+    ...(e.typ === 'nfl' ? [[t('sys.kombination'), HF_KOMBINATIONEN[e.kombi]], ['c<sub>m</sub>', fN(e.Lm, 2) + ' m'],
       [t('hf.hub'), fN(e.H_ub, 0) + ' N'], [t('hf.tm'), _hfTemp(e.T_montage)], ['H<sub>Fd</sub>', fN(e.H_Fd, 0) + ' N']]
       : [[t('hf.rfl.zug.kurz'), '12 kN / 10 kN']]),
     [t('hf.un'), e.un + ' kV'], [t('hf.ebv'), 'EBV ' + e.ebv], [t('hf.schotter'), jn(e.schotter)],
@@ -13986,6 +13986,7 @@ function _lastfallUeberlagern() {
 
 // ── Protokoll der Versionen (Klick auf die Versionsnummer in der Statuszeile) ──
 const PROTOKOLL = [
+  ['v7.6.3', '2026-12-18', ['Einheitliche Formelzeichen wie im V&V-Bericht: Spannweite c statt L (Mittelspannweite cₘ, Bezugsspannweite c_ref), Temperatur T statt ϑ (Grenztemperatur T_G im Diagramm «Zugkraft über Temperatur»), Zug des belasteten Tragseils bei 10 °C H₀ statt F₀ – in Oberfläche, PDF, Zeichnung und Handbuch. Gespeicherte Projekte und CSV-Dateien bleiben gültig. Die Rechnung ist unverändert.', 'Symboles unifiés comme dans le rapport V&V : portée c au lieu de L (portée moyenne cₘ, portée de référence c_réf), température T au lieu de ϑ (température limite T_G dans le diagramme « Traction selon la température »), traction du câble porteur chargé à 10 °C H₀ au lieu de F₀ – dans l’interface, le PDF, le dessin et le manuel. Les projets enregistrés et les fichiers CSV restent valables. Le calcul est inchangé.', 'Simboli uniformi come nel rapporto V&V: campata c invece di L (campata media cₘ, campata di riferimento c_rif), temperatura T invece di ϑ (temperatura limite T_G nel diagramma «Tiro in funzione della temperatura»), tiro della fune portante caricata a 10 °C H₀ invece di F₀ – nell’interfaccia, nel PDF, nel disegno e nel manuale. I progetti salvati e i file CSV restano validi. Il calcolo è invariato.']],
   ['v7.6.2', '2026-12-17', ['Diagramm: schärfere Schrift – die Zeichenfläche hat einen festen Hintergrund, damit der Browser die Schrift wie im übrigen Bildschirm glättet (v. a. unter Windows); waagrechte und senkrechte Linien (Raster, Stützpunkte, Masslinien) liegen genau auf den Bildpunkten und wirken schärfer. Die Rechnung ist unverändert.', 'Diagramme : texte plus net – la surface de dessin a un fond fixe, afin que le navigateur lisse le texte comme le reste de l’écran (surtout sous Windows) ; les lignes horizontales et verticales (grille, points d’appui, cotes) tombent exactement sur les pixels et paraissent plus nettes. Le calcul est inchangé.', 'Diagramma: testo più nitido – la superficie di disegno ha uno sfondo fisso, così il browser leviga il testo come nel resto dello schermo (soprattutto su Windows); le linee orizzontali e verticali (griglia, punti d’appoggio, quote) cadono esattamente sui pixel e appaiono più nitide. Il calcolo è invariato.']],
   ['v7.6.1', '2026-12-15', ['Betreiberdaten: Eine Datei, die nur die Quersaiten enthält (Excel mit den Blättern «Quersaiten» und «Quersaiten-Abstand» oder JSON mit «quersaiten»), wird nach Rückfrage zum aktiven Datenpaket hinzugefügt; der Rest des Pakets bleibt unverändert. Die Rechnung ist unverändert.', 'Données de l’exploitant : un fichier qui ne contient que les transversaux (Excel avec les feuilles « Quersaiten » et « Quersaiten-Abstand » ou JSON avec « quersaiten ») est ajouté au paquet de données actif après confirmation ; le reste du paquet reste inchangé. Le calcul est inchangé.', 'Dati del gestore: un file che contiene solo i trasversali (Excel con i fogli «Quersaiten» e «Quersaiten-Abstand» o JSON con «quersaiten») viene aggiunto al pacchetto dati attivo dopo conferma; il resto del pacchetto rimane invariato. Il calcolo è invariato.']],
   ['v7.6.0', '2026-12-15', ['Einzelleiter: neue Berechnungsart «Quersaite» (in den Optionen einschalten, nur mit Quersaiten-Vorgabe im Datenpaket). Zugkraft ab H bei −20 °C, Bezug = Spannweite; in der Übersicht und im PDF eine Tabelle mit Durchhang und Seilkraft (−20 … +40 °C, 0 °C mit Schnee) und dem Mindest-Leiterabstand; Hinweis, wenn T₁ unter der Regulier-Temperatur liegt. Datenpaket: Blätter «Quersaiten» und «Quersaiten-Abstand». Reglage-Box: bei H von Hand durchgestrichen mit dem Handwert.', 'Conducteur simple : nouveau mode de calcul « Transversal » (à activer dans les options, seulement avec une prescription pour transversaux dans le paquet de données). Effort à partir de H à −20 °C, référence = portée ; dans l’aperçu et le PDF un tableau avec flèche et effort (−20 … +40 °C, 0 °C avec neige) et la distance minimale entre conducteurs ; remarque si T₁ est inférieure à la température de réglage. Paquet de données : feuilles « Quersaiten » et « Quersaiten-Abstand ». Encadré de réglage : barré avec la valeur saisie si H est saisi à la main.', 'Conduttore singolo: nuovo modo di calcolo «Trasversale» (da attivare nelle opzioni, solo con prescrizioni per trasversali nel pacchetto dati). Tiro a partire da H a −20 °C, riferimento = campata; nella panoramica e nel PDF una tabella con freccia e tiro (−20 … +40 °C, 0 °C con neve) e la distanza minima tra conduttori; nota se T₁ è inferiore alla temperatura di regolazione. Pacchetto dati: fogli «Quersaiten» e «Quersaiten-Abstand». Riquadro di regolazione: barrato con il valore inserito se H è inserito a mano.']],
@@ -14806,7 +14807,7 @@ function _uiSchemaSvg() {
     + txt(122, 107, 'R-FL', { fs: 7.5, a: 'middle', op: .6 }) + txt(188, 107, 'N-FL', { fs: 7.5, a: 'middle', op: .6 })
     + box(26, 116, 188, 13) + strich(32, 120.5, 90) + box(26, 135, 188, 12, { f: .05 }) + box(26, 152, 188, 12, { f: .05 });
   s += karte('2.2', 176, 44, t('us.2.2.t')) + feld(26, 199, 90, true) + feld(124, 199, 90, true) + txt(40, 208, 'T₁', { fs: 8, op: .7 }) + txt(138, 208, 'T₂', { fs: 8, op: .7 });
-  s += karte('2.3', 226, 54, t('us.2.3.t')) + box(26, 245, 188, 12, { f: .05 }) + feld(26, 262, 188, true) + txt(40, 271, 'L', { fs: 8, op: .7 });
+  s += karte('2.3', 226, 54, t('us.2.3.t')) + box(26, 245, 188, 12, { f: .05 }) + feld(26, 262, 188, true) + txt(40, 271, 'c', { fs: 8, op: .7 });
   s += karte('2.4', 286, 56, t('us.2.4.t')) + feld(26, 305, 90, true) + feld(124, 305, 90, true) + txt(40, 314, 'h₁', { fs: 8, op: .7 }) + txt(138, 314, 'h₂', { fs: 8, op: .7 })
     + strich(26, 328, 150, .15);
   s += box(18, 348, 204, 16, { s: .18 }) + nr(34, 356, '2.5') + txt(52, 360, t('us.2.5.t'), { fs: 9.5, b: true, op: .85 });
@@ -14993,7 +14994,7 @@ function zugkraftDiagrammSvg(v, punkte, { id = 'zt', b = 320, h = 200 } = {}) {
     o.push(`<line x1="${xx}" x2="${xx}" y1="${h - pb}" y2="${h - pb + 3}" style="stroke:${F.achse}"/>`);
     o.push(`<text x="${xx}" y="${h - pb + 13}" text-anchor="middle" style="fill:${F.muted}">${String(T).replace('-', '−')}</text>`);
   }
-  o.push(`<text x="${b - pr}" y="${h - 3}" text-anchor="end" style="fill:${F.muted}">ϑ [°C]</text>`);
+  o.push(`<text x="${b - pr}" y="${h - 3}" text-anchor="end" style="fill:${F.muted}">T [°C]</text>`);
   o.push(`<text x="${pl - 4}" y="${h - 3}" text-anchor="end" style="fill:${F.muted}">H [kN]</text>`);
   // Bereich «Hänger entlastet»
   if (v.T_grenz !== null) {
@@ -15018,7 +15019,7 @@ function zugkraftDiagrammSvg(v, punkte, { id = 'zt', b = 320, h = 200 } = {}) {
     const links = xg > b / 2;
     besetzt.push(links ? [xg - 66, yg + 4, xg, yg + 18] : [xg, yg + 4, xg + 66, yg + 18]);
     o.push(`<circle class="zt-grenz" cx="${xg.toFixed(1)}" cy="${yg.toFixed(1)}" r="3.2" style="fill:${F.akz};stroke:${F.grund}" stroke-width="1.2"/>`);
-    o.push(`<text x="${(xg + (links ? -6 : 6)).toFixed(1)}" y="${(yg + 14).toFixed(1)}" text-anchor="${links ? 'end' : 'start'}" style="fill:${F.akz}">ϑ<tspan dy="2" font-size="8">G</tspan><tspan dy="-2"> ≈ ${Math.round(v.T_grenz)} °C</tspan></text>`);
+    o.push(`<text x="${(xg + (links ? -6 : 6)).toFixed(1)}" y="${(yg + 14).toFixed(1)}" text-anchor="${links ? 'end' : 'start'}" style="fill:${F.akz}">T<tspan dy="2" font-size="8">G</tspan><tspan dy="-2"> ≈ ${Math.round(v.T_grenz)} °C</tspan></text>`);
   }
   // Lastfälle (Punkte) und T₁ / T₂ (Ringe mit Bezeichnung)
   for (const p of punkte.filter(p => p.art === 'lf'))
@@ -15069,7 +15070,7 @@ function zugkraftAbschnitt() {
 function _pdfHaengerKontrolle() {
   const c = calcState;
   if (!c || sysMode !== 'nfl' || !c.flCombo) return '';
-  const zeile = (lbl, T, hg) => !hg ? '' : `<p class="sub">${lbl} = ${_tGrad(T)} &nbsp;→&nbsp; H<sub>bel</sub> = ${fN(hg.H_bel, 0)} N · H<sub>ub</sub>(ϑ) = ${fN(hg.H_ub, 0)} N &nbsp;→&nbsp; H = <strong class="r">${fN(hg.H, 0)} N</strong>${hg.grenzfall ? ` &nbsp;<strong class="pdf-haenger" style="color:var(--warn)">${t('haenger.entlastet')}</strong>` : ''}</p>`;
+  const zeile = (lbl, T, hg) => !hg ? '' : `<p class="sub">${lbl} = ${_tGrad(T)} &nbsp;→&nbsp; H<sub>bel</sub> = ${fN(hg.H_bel, 0)} N · H<sub>ub</sub>(T) = ${fN(hg.H_ub, 0)} N &nbsp;→&nbsp; H = <strong class="r">${fN(hg.H, 0)} N</strong>${hg.grenzfall ? ` &nbsp;<strong class="pdf-haenger" style="color:var(--warn)">${t('haenger.entlastet')}</strong>` : ''}</p>`;
   const t3 = c.haenger3 && c.T3 !== c.T2 ? zeile('T<sub>3</sub>', c.T3, c.haenger3) : '';
   return `<div class="step">
   <p><strong>${t('pdf.haenger.titel')}</strong></p>

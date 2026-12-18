@@ -26,7 +26,7 @@ test('A: «Gerechnet mit» zeigt die Annahmen; Abweichungen und Beispielwerte ma
   let a = await annahmen(seite);
   assert.ok(a.some(x => /^N-FL · /.test(x.txt)), 'System und Kettenwerk');
   assert.ok(a.some(x => x.txt === 'Ausgleichend' && !x.art));
-  assert.ok(a.some(x => /^L = 45/.test(x.txt)));
+  assert.ok(a.some(x => /^c = 45/.test(x.txt)));   // seit v7.6.3: Spannweite c statt L
   assert.ok(a.some(x => /Montage T₁ = \+10 °C/.test(x.txt)));
   assert.ok(a.some(x => /Fahrdraht neu/.test(x.txt)));
   assert.ok(a.some(x => /Beispielwerte – keine Vorgabe/.test(x.txt) && x.art === 'krit'), 'Beispielwerte rot');
