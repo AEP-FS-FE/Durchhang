@@ -253,7 +253,7 @@ test('Fahrdrahthöhe hf_min / hf_max: Beispielfall, Sprachen, PDF, Speichern', a
   assert.equal(r.offen, true);
   assert.deepEqual(r.fest, { kombi: 'stcu50_cu107', Lm: 30, c: 30, H_ub: 1500, T_montage: 10, H_Fd: 9000 });
   assert.equal(r.keineFelder, true, 'feste Werte nicht separat eingebbar');
-  assert.match(r.zusammenfassung, /Aus der Durchhang-Berechnung \(fest\): N-FL · L = 30.00 m · StCu 50 \+ Cu 107 · Lm = 30.00 m · Ts unbelastet \(Montage\) 1'500 N bei T1 = \+10 °C · HFd 9'000 N/);
+  assert.match(r.zusammenfassung, /Aus der Durchhang-Berechnung \(fest\): N-FL · c = 30.00 m · StCu 50 \+ Cu 107 · cm = 30.00 m · Ts unbelastet \(Montage\) 1'500 N bei T1 = \+10 °C · HFd 9'000 N/);
   assert.equal(r.cFrei, true);
   assert.equal(r.cAusL, true, 'c folgt L (33.4 m → 34 m)');
   assert.deepEqual(r.excel.map(s => s.split(' mm')[0]), ["4'856", "6'087"]);   // Beispiel-Parameter (SBB-Fall: lokal)
