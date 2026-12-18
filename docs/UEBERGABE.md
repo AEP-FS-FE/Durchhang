@@ -284,7 +284,10 @@ npm run test:sbb                                             # nur lokal: 42 Nod
    prüfen, welche Grössen korrigiert werden. Ändert die Rechnung → neue Nebenversion und Validierung.
 11. **V&V-Bericht v7.6 (Entscheid 15.12.2026):** Ausgabe 1.2 lokal auf dem PC zusammen mit dem Prüfprotokoll;
    Berechnungsart «Quersaite» ist **nicht** Gegenstand dieser Freigabe (wie hf_min / hf_max), eigene SBB-Prüfung
-   `tests-sbb/quersaiten.test.js` liegt vor.
+   `tests-sbb/quersaiten.test.js` liegt vor. **Erstellt am 18.12.2026** (Entwurf, Freigabe beim Nutzer offen), siehe
+   Abschnitt «V&V und Dokumente». Für eine spätere Freigabe der Quersaite: 5 Seilkräfte der Unterlage weichen ab
+   (vermutlich Abschreibfehler, Liste im V&V-Bericht 3.3) — mit der Fachstelle klären.
+12. **Schärfere Schrift v7.6.2:** Wirkung am Windows-PC des Nutzers noch nicht bestätigt (siehe Zeile v7.6.2).
 
 ---
 
@@ -344,18 +347,23 @@ npm run test:sbb                                             # nur lokal: 42 Nod
 | v7.5.2 | #92 | Diagramm: Ziehen-Infotext ohne HTML (h₁/h₂), gezogener Stützpunkt gilt als geprüft; Höhenschild anklickbar mit direkter Eingabe (`view.hoeheFeld`, `hoeheFeldBearbeiten`, mit SOK in m ü. M.); unter M1–M4 «x = … m» (`padB` 70); T₁ nicht mehr in `UNGEPRUEFT_FELDER` (meist +10 °C, Entscheid des Nutzers). Zeichnung: Masslinie am Messpunkt mit Wert (`text.mp-mass-text`, Entscheid des Nutzers, v7-Regel «ohne Text» aufgehoben); `_zeichnungEntflechten` meidet die Leiterkurven (`path.zl-leiter`); «SOK ↓» und h₁/h₂ zuerst aussen (`data-x2`), Höhen mit `data-nah` nur nahe Suche + heller Rand. Rechnung unverändert. |
 | v7.6.0 | #92 | **Neue Nebenversion (neue Berechnungsart → neue Validierung nötig).** Berechnungsart «Quersaite» beim Einzelleiter (`elBerechnungsart = 'quersaite'`, Knopf `#seg-ba-qs`, nur mit Option `dh_quersaite` = «an» und Datenpaket-Teil `quersaiten`, Entscheid des Nutzers: «nicht so präsent»). Rechnung wie Starr: `_reglageBase` liefert H(−20 °C) aus `quersaiten.seiltypen`, L_ref = Spannweite (`_qsMitSpannweite` bei jeder Rechnung), H bei T₁ genau (nicht auf 100 N gerundet). Übersicht/PDF: `quersaiteAbschnitt`/`_pdfQuersaite` (Durchhang Kettenlinie, Seilkraft mit Schnee aus Zustandsgleichung mit Zusatzlast ab H(T₁); Mindest-Leiterabstand linear interpoliert, Zuschläge Bündel). Abschnitt: wie Starr (gleiches H je Feld). Datenpaket: Blätter «Quersaiten», «Quersaiten-Abstand» (`bdPruefen`, `bdZuBlaettern`). SBB-Werte nur im lokalen Paket. Reglage-Box bei H von Hand durchgestrichen + «Gilt nicht – H von Hand: … N». Tests `tests/browser/quersaite.test.js`. |
 | v7.6.1 | #93 | Betreiberdaten: Teil-Datei nur mit Quersaiten (Excel ohne Blatt «Info» mit «Quersaiten»/«Quersaiten-Abstand», oder JSON mit `quersaiten` ohne `format`) wird nach Rückfrage zum aktiven Paket hinzugefügt (`bdTeilAusBlaettern`, `bdIstTeil`, `_bdTeilErgaenzen`); ohne geladenes Paket Hinweis. Rechnung unverändert (Validierung 7.6 gilt). SBB-Quersaitenprüfung nur lokal: `tests-sbb/quersaiten.test.js` (6 Spannweiten × 3 Seiltypen, 5 bekannte Abweichungen der Unterlage). |
-| v7.6.2 | – | Diagramm schärfer: Zeichenfläche undurchsichtig (`_diagrammCtx` = `getContext('2d', { alpha: false })`, Hintergrund in `drawCanvas` selbst gefüllt: Bildschirm Kartenfarbe, PDF weiss), damit der Browser die Schrift wie im übrigen Bildschirm glättet (Windows ClearType). In der Cloud nicht sichtbar prüfbar (kein ClearType); Wirkung beim Nutzer kontrollieren, sonst zurücknehmen. Zudem gerade Linien scharf: `_lw`/`_px` in `drawCanvas` legen waagrechte/senkrechte Striche (Raster, Stützpunkte, Durchhang-Masslinie, Referenzlinie, Messpunkt-Linien, Strich zum Stützpunkt-Schild) auf ganze Bildpunkte und runden die Strichbreite (gemessen: bei 100 % vorher 2 blasse Bildpunkte, jetzt 1 voller; PDF unverändert). Kurven bleiben geglättet. Rechnung unverändert. |
+| v7.6.2 | #95 | Diagramm schärfer: Zeichenfläche undurchsichtig (`_diagrammCtx` = `getContext('2d', { alpha: false })`, Hintergrund in `drawCanvas` selbst gefüllt: Bildschirm Kartenfarbe, PDF weiss), damit der Browser die Schrift wie im übrigen Bildschirm glättet (Windows ClearType). In der Cloud nicht sichtbar prüfbar (kein ClearType); Wirkung beim Nutzer kontrollieren, sonst zurücknehmen. Zudem gerade Linien scharf: `_lw`/`_px` in `drawCanvas` legen waagrechte/senkrechte Striche (Raster, Stützpunkte, Durchhang-Masslinie, Referenzlinie, Messpunkt-Linien, Strich zum Stützpunkt-Schild) auf ganze Bildpunkte und runden die Strichbreite (gemessen: bei 100 % vorher 2 blasse Bildpunkte, jetzt 1 voller; PDF unverändert). Kurven bleiben geglättet. Rechnung unverändert. |
 
 Issue #20: NIS (später).
 
-## V&V und Dokumente (Stand v7.5.1, nur lokal in `VV-Dossier/`)
+## V&V und Dokumente (Stand v7.6.2, nur lokal in `VV-Dossier/`)
+- Stand 18.12.2026: Prüfprotokoll v7.6.2 270/270 (mit dem Datenpaket inkl. Teil «Quersaiten»), V&V-Bericht v7.6 Ausgabe 1.2 und
+  Anleitung «Erste Schritte» Version 1.2 als Entwurf; Datenpaket mit Blatt «Validierung» v7.6.2 und Teil «quersaiten»
+  (Entscheid des Nutzers: Quersaiten ins Paket, obwohl nicht Gegenstand der Freigabe). Ältere Fassungen in `VV-Dossier/Archiv/`.
+  Eigene Unterlagen des Nutzers liegen in `Unterlagen lokal/` (nur lokal, nicht im Repository).
 - Prüfprotokoll je Version (Anleitung für den Nutzer: `uebergabe/PRUEFPROTOKOLL.md`): `npm run pruefprotokoll` (für die Bilder/SBB-Tests mit dem aktuellen Paket: `SBB_DATEN=tests-sbb/sbb-daten.json`).
+  Quersaiten-Prüfdaten gehören nach `tests-sbb/quersaiten/`. Datenpaket nachführen: `tests-sbb/vv-werkzeuge/validierung_nachfuehren_v7.6.js`.
 - V&V-Bericht (Word, SBB-Vorlage `vergleichsberechnungen/Vorlage SBB Bericht.docx`): `python3 tests-sbb/vv_bericht.py <bilder>`;
-  Anleitung «Erste Schritte»: `python3 tests-sbb/anleitung.py <bilder>` (aktuell Version 1.1 für v7.5.1, Entwurf; Version,
+  Anleitung «Erste Schritte»: `python3 tests-sbb/anleitung.py <bilder>` (aktuell Version 1.2 für v7.6.2, Entwurf; Version,
   Status und Datum des Dokuments stehen im Skript als `DOK_VERSION`, `DOK_STATUS`, `DOK_GUELTIG`). Bilder und Werte erzeugen die Skripte in
   `tests-sbb/vv-werkzeuge/` (Ablauf in `LIESMICH.md` dort).
 - Ab v7.5.0: V&V-Bericht mit dem Skill «fachbericht-stil» (`~/.claude/skills/fachbericht-stil/`, SBB-Layout, Akzent Indigo,
-  Word + PDF): Quelle in `VV-Dossier/bericht_v7.5.0_quelle/` (`python3 text.py farbig`), Prüfung mit `pruefen.py` des Skills
+  Word + PDF): Quelle in `VV-Dossier/bericht_v7.6_quelle/` (`python3 text.py farbig`; v7.5.0 im Archiv; dort ist `bericht.py` korrigiert: keine leere Seite nach vollem Inhaltsverzeichnis), Prüfung mit `pruefen.py` des Skills
   und unabhängiger Durchsicht (Prüfnotiz liegt dabei). Skizzen (Abb. 1–5, 38, 40, 42) mit `python3 abb.py farbig`; Abb. 6, 39, 41 aus dem Berichtsvorschlag, 7–37 Bildschirmfotos.
 - Kontrolle der Word-Dateien: LibreOffice (`soffice --headless --convert-to pdf`), Seiten mit `pdftoppm` ansehen.
-- Validierung gilt je Haupt-/Nebenversion (7.4.x); Datenpaket (Blatt «Validierung») nach Änderung nach `Grundlagen SBB/` kopieren (root, `sudo cp`).
+- Validierung gilt je Haupt-/Nebenversion (z. B. 7.6.x); Datenpaket (Blatt «Validierung») nach Änderung nach `Grundlagen SBB/` kopieren (root, `sudo cp`).
